@@ -273,6 +273,7 @@ func _make_prop(id: int) -> void:
 	s.collision_mask = 0
 	s.set_meta("prop", id)
 	if spec.has("radius"):
+		s.set_meta("round", true)
 		var c := CylinderShape3D.new()
 		c.radius = spec.radius * p.scale
 		c.height = spec.height * p.scale

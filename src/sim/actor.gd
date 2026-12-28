@@ -94,9 +94,24 @@ func _walk(dt: float) -> void:
 			velocity.y = Rules.JUMP
 			sim.event.emit({"type": "jump", "actor": id})
 	move_and_slide()
+	_slip(want, dt)
 	var lim := Island.HALF - 3.0
 	global_position.x = clampf(global_position.x, -lim, lim)
 	global_position.z = clampf(global_position.z, -lim, lim)
+
+## Trunks stop a fighter who runs straight at them. Nobody wants that, so push gently past.
+func _slip(want: Vector3, dt: float) -> void:
+	if not is_on_wall() or want == Vector3.ZERO:
+		return
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		if hit.get_collider() is Node and hit.get_collider().has_meta("round"):
+			var n := hit.get_normal()
+			n.y = 0.0
+			if want.dot(n) < 0:
+				var side := n.normalized().cross(Vector3.UP)
+				move_and_collide(side * (1.0 if side.dot(want) >= 0 else -1.0) * want.length() * 0.6 * dt)
+			return
 
 func _select(i: int) -> void:
 	if i == weapon or tiers[i] == 0:

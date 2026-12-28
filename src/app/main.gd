@@ -14,6 +14,7 @@ var camera := ChaseCamera.new()
 var fighters: Array[ActorView] = []
 var footwork: Footwork
 var watched: Actor
+var pause_unfocused := true # tests switch this off
 var playing := false        # a match is on screen, running or paused
 var _hud_layer := CanvasLayer.new()
 var _fps := Label.new()
@@ -229,7 +230,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_setting("window")
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and playing:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and playing and pause_unfocused:
 		pause()
 
 ## ---- settings ----
