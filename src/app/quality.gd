@@ -4,7 +4,7 @@ class_name Quality
 const LEVELS := ["low", "medium", "high"]
 const TABLE := {
 	# integrated graphics of old laptops: no real shadows, few plants, lower inner resolution
-	"low": {"scale": 0.7, "msaa": 0, "shadows": 0, "shadow_range": 0.0, "grass": 0.0, "far_detail": 60.0, "water": 0, "glow": false, "particles": 0.5, "clouds": 0},
+	"low": {"scale": 0.7, "msaa": 0, "shadows": 0, "shadow_range": 0.0, "grass": 0.12, "far_detail": 60.0, "water": 0, "glow": false, "particles": 0.5, "clouds": 0},
 	"medium": {"scale": 0.9, "msaa": 0, "shadows": 2048, "shadow_range": 45.0, "grass": 0.4, "far_detail": 100.0, "water": 1, "glow": false, "particles": 1.0, "clouds": 1},
 	"high": {"scale": 1.0, "msaa": 2, "shadows": 4096, "shadow_range": 80.0, "grass": 1.0, "far_detail": 160.0, "water": 1, "glow": true, "particles": 1.0, "clouds": 1}}
 
