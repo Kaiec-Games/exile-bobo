@@ -207,7 +207,7 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 		_weapons[_weapon].visible = true
 		_draw = 0.0 if _fresh else 1.0
 	var tier: int = clampi(actor.tiers[_weapon], 1, 3)
-	_weapon_mat.set_shader_parameter("suit", Look.TIERS[tier - 1])
+	_weapon_mat.set_shader_parameter("suit", Look.TIERS[tier])
 	if _fresh:
 		_move = local
 		_hip_world = yaw

@@ -224,7 +224,7 @@ func go() -> void:
 			m.rotation.y = PI / 2 + 0.25
 			var mat := ShaderMaterial.new()
 			mat.shader = ActorView.SHADER
-			mat.set_shader_parameter("suit", Look.TIERS[i])
+			mat.set_shader_parameter("suit", Look.TIERS[maxi(i, 1)])
 			mat.set_shader_parameter("lamp", Look.FOAM)
 			for c in m.find_children("*", "MeshInstance3D", true, false):
 				c.material_override = mat
