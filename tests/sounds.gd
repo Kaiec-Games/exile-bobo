@@ -1,5 +1,5 @@
 extends SceneTree
-## Renders every sound to WAV and then plays a mock match through the pool.
+## Checks the stored sounds, writes them as WAV if OUT is set, and then plays a mock match through the pool.
 ##   OUT=/abs/dir tests/run.sh --headless -s tests/sounds.gd
 func _initialize() -> void: go()
 
@@ -12,24 +12,12 @@ func go() -> void:
 	root.add_child(cam)
 	cam.current = true
 	s.setup(func(id: int) -> Vector3: return Vector3(id * 4.0, 1.0, -5.0))
-	var t0 := Time.get_ticks_msec()
-	var worst := 0
-	var last := Time.get_ticks_usec()
-	var first := 0
-	while not Sounds.complete():
-		await process_frame
-		var now := Time.get_ticks_usec()
-		worst = maxi(worst, now - last)
-		last = now
-		if first == 0 and Sounds.stream_of("rattler") != null:
-			first = Time.get_ticks_msec() - t0
-	print("rattler ready after %d ms, everything after %d ms, longest main frame while computing %.1f ms" % [first, Time.get_ticks_msec() - t0, worst / 1000.0])
 	var bytes := 0
-	for n in Synth.EFFECTS + Synth.AMBIENT + ["music_calm", "music_tense"]:
+	for n in Synth.all():
 		var w := Sounds.stream_of(n)
 		bytes += w.data.size()
 		if out != "":
-			w.save_to_wav(out + "/" + n + ".wav")
+			Synth.sound(n).save_to_wav(out + "/" + n + ".wav")
 	print("sample memory %.1f MB" % (bytes / 1048576.0))
 	s.music(true)
 	for i in 10:

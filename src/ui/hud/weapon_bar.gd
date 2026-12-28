@@ -7,10 +7,21 @@ const BUILD := [[Rules.Kind.WALL, "Q", "Sail"], [Rules.Kind.RAMP, "E", "Gangway"
 var me: Actor
 var building := 0           # Rules.Kind being placed
 var _poor := 0.0
+var fingers := false:        # weapon slots only, without key names
+	set(on):
+		fingers = on
+		queue_redraw()
 
 func _init() -> void:
 	super()
 	place(Vector2(1, 1), Vector2(-784, -130), Vector2(760, 110))
+
+func slot_at(at: Vector2) -> int:
+	var p := (get_global_transform().affine_inverse() * at) - Vector2(-2, 6)
+	if not is_visible_in_tree() or p.y < 0 or p.y > SLOT.y + 24:
+		return -1
+	var i := floori(p.x / (SLOT.x + 12))
+	return i if i >= 0 and i < 4 else -1
 
 func short_of_timber() -> void:
 	_poor = 1.0
@@ -44,8 +55,9 @@ func _draw() -> void:
 		else:
 			p.panel(r, Color(UiTheme.PANEL_TOP, 0.55), Color(UiTheme.PANEL_LOW, 0.6), 15, 9, 0, 3, 0.15)
 		UiIcons.weapon(p, i, r.position + Vector2(48, 36), 27.0, Color("f4f8ff") if has else Color(0.75, 0.82, 0.95, 0.25))
-		p.disc(r.position + Vector2(16, 6), 12, UiTheme.DEEP)
-		texts.append([r.position + Vector2(16, 6), str(i + 1), UiTheme.PAPER if has else UiTheme.MUTED, false])
+		if not fingers:
+			p.disc(r.position + Vector2(16, 6), 12, UiTheme.DEEP)
+			texts.append([r.position + Vector2(16, 6), str(i + 1), UiTheme.PAPER if has else UiTheme.MUTED, false])
 		if has and i > 0:
 			var empty: bool = me.ammo[i] == 0
 			texts.append([r.position + Vector2(46, 64), "%d/%d" % [me.ammo[i], Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
@@ -55,7 +67,7 @@ func _draw() -> void:
 			p.poly(UiPaint.outline(bar.grow(2), 4, 2), UiTheme.DEEP)
 			p.bar(bar, _reload_share(), UiTheme.PICK_TOP, UiTheme.PICK_LOW, 2)
 	var poor := me.timber < Rules.BUILD_COST
-	for i in BUILD.size():
+	for i in (0 if fingers else BUILD.size()):
 		var kind: int = BUILD[i][0]
 		var on := building == kind
 		var r := Rect2(Vector2(440 + i * 108, 24.0 - (12.0 if on else 0.0)), Vector2(96, 82))

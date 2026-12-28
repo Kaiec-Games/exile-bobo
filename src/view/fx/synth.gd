@@ -25,6 +25,15 @@ const EFFECTS := ["rattler", "horn", "glass", "swing", "weapon", "reload", "relo
 const AMBIENT := ["surf", "wind", "gull_a", "gull_b"]
 
 ## ---- basic pieces ----
+## Names of all sounds, in assets/sounds after tools/bake_sounds.gd has run.
+static func all() -> Array:
+	return ["ui_hover", "ui_click", "ui_back"] + EFFECTS + AMBIENT + ["music_calm", "music_tense"]
+
+static func sound(name: String) -> AudioStreamWAV:
+	if name.begins_with("music_"):
+		return music(name == "music_tense")
+	return ambient(name) if AMBIENT.has(name) else effect(name)
+
 static func buf(sec: float, sr := SR) -> PackedFloat32Array:
 	var b := PackedFloat32Array()
 	b.resize(int(sec * sr))

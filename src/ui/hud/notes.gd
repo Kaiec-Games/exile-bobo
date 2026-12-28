@@ -48,6 +48,7 @@ class Plate extends Control:
 		p.flush(self)
 		UiTheme.write(self, Vector2(r.get_center().x + extra * 0.5, -1.5), text, size_px, col, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
+var feed_at := Vector2(22, 250)  # from the top right corner
 var _feed: Array[Plate] = []
 var _pickups: Array[Plate] = []
 var _banner := Plate.new()
@@ -83,16 +84,16 @@ func _init() -> void:
 	_watch.size_px = 24
 	for p in [_banner, _water, _watch]:
 		add_child(p)
-	resized.connect(_layout)
+	resized.connect(layout)
 
 func reset() -> void:
 	for p in get_children():
 		p.visible = false
 		p.text = ""
 
-func _layout() -> void:
+func layout() -> void:
 	for i in LINES:
-		_feed[i].position = Vector2(size.x - 22, 250 + i * 37)
+		_feed[i].position = Vector2(size.x - feed_at.x, feed_at.y + i * 37)
 	for i in _pickups.size():
 		_pickups[i].position = Vector2(size.x * 0.5, size.y - 176 - i * 42)
 	_banner.position = Vector2(size.x * 0.5, size.y * 0.19)

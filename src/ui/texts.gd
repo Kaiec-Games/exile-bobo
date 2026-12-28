@@ -16,6 +16,8 @@ const DE := {
 	"Frame limit": "Bildratenlimit", "Display rate": "Wie Bildschirm", "Unlimited": "Unbegrenzt",
 	"Show frame rate": "Bildrate anzeigen", "Off": "Aus", "On": "An",
 	"Effects volume": "Geräusche", "Music volume": "Musik",
+	"Loading": "Lädt …", "Look speed": "Umsehen: Tempo", "Turn the device sideways": "Bitte das Gerät quer halten",
+	"Left thumb: move": "Linker Daumen: laufen", "Right thumb: look around": "Rechter Daumen: umsehen", "Tap a weapon to choose it": "Waffe antippen: wählen",
 	"Mouse speed": "Mausempfindlichkeit", "Invert vertical look": "Blick vertikal umkehren",
 	"Opponents": "Gegner", "Easy": "Leicht", "Normal": "Normal", "Hard": "Schwer",
 	"Language": "Sprache", "Automatic": "Automatisch",

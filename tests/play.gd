@@ -19,7 +19,7 @@ func key(k: Key, on: bool) -> void:
 	Input.parse_input_event(e)
 
 func shot(n: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw() # a covered window is not drawn by itself
 	if out: root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
 
 func wait(s: float) -> void:
@@ -27,6 +27,7 @@ func wait(s: float) -> void:
 
 func go() -> void:
 	await process_frame
+	if not DisplayServer.window_can_draw(): print("note  window is covered, frame times mean nothing")
 	m = load("res://main.tscn").instantiate()
 	m.pause_unfocused = false
 	root.add_child(m)

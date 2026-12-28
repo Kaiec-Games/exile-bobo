@@ -18,6 +18,12 @@ static func use(l: String) -> void:
 ## First guess from the graphics chip; the game corrects it by measuring.
 static func guess() -> String:
 	var n := RenderingServer.get_video_adapter_name().to_lower()
+	if Device.handheld:
+		for strong in ["adreno (tm) 7", "adreno (tm) 8", "mali-g71", "mali-g72", "immortalis", "apple"]:
+			# the older Mali-G71 and G72 share their first digits with the G710 and G720
+			if n.contains(strong) and not (n + " ").contains(strong + " mc") and not n.ends_with(strong if strong.begins_with("mali") else "?"):
+				return "medium"
+		return "low"
 	if n.contains("intel") and not n.contains("arc"):
 		return "low"
 	if n.contains("llvmpipe") or n.contains("swiftshader") or n.contains("microsoft basic"):
@@ -28,6 +34,9 @@ static func guess() -> String:
 
 static func apply_viewport(v: Viewport) -> void:
 	v.scaling_3d_scale = now.scale
+	if Device.handheld: # small screens have more pixels than anyone can see
+		var win := v.get_window().size if v.get_window() else Vector2i(1280, 720)
+		v.scaling_3d_scale = clampf(800.0 / maxf(mini(win.x, win.y), 1.0), 0.4, now.scale)
 	v.msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}[now.msaa]
 	RenderingServer.directional_shadow_atlas_set_size(maxi(now.shadows, 256), true)
 

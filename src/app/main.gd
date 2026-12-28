@@ -18,6 +18,8 @@ var pause_unfocused := true # tests switch this off
 var playing := false        # a match is on screen, running or paused
 var _hud_layer := CanvasLayer.new()
 var _fps := Label.new()
+var _turn: ColorRect        # asks for landscape
+var _pad := TouchPad.new()
 var _bots_only := false     # --watch: no player, for looking and measuring
 var _clock := 0.0
 
@@ -27,6 +29,7 @@ func _ready() -> void:
 	Menus.apply_language()
 	_bots_only = OS.get_cmdline_user_args().has("--watch")
 	add_child(camera)
+	input.use_pad(_pad)
 	add_child(input)
 	add_child(governor)
 	governor.level_changed.connect(_apply_graphics)
@@ -35,6 +38,7 @@ func _ready() -> void:
 	add_child(sounds)
 	_hud_layer.layer = 1
 	add_child(_hud_layer)
+	_hud_layer.add_child(_pad)
 	var top := CanvasLayer.new()
 	top.layer = 2
 	add_child(top)
@@ -42,6 +46,14 @@ func _ready() -> void:
 	top.add_child(menus)
 	_fps.position = Vector2(12, 8)
 	top.add_child(_fps)
+	_pad.slot_at = func(at: Vector2) -> int: return hud.slot_at(at)
+	_pad.pause.connect(pause)
+	_turn = _cover(top, tr("Turn the device sideways"))
+	(_turn.get_child(0) as Label).add_theme_font_size_override("font_size", 76)
+	_turn.visible = false
+	_load_behind(_cover(top, tr("Loading")))
+	get_viewport().size_changed.connect(_arrange)
+	get_tree().quit_on_go_back = false
 	menus.play.connect(play)
 	menus.resume.connect(resume)
 	menus.leave.connect(leave)
@@ -50,7 +62,8 @@ func _ready() -> void:
 	_choose_level()
 	_new_island()
 	for k in ["window", "fps", "show_fps", "sound", "music"]:
-		_setting(k)
+		if k != "window" or not Device.web: # refused before the first click, see play()
+			_setting(k)
 	menus.open("home")
 	sounds.music(true)
 	if _bots_only:
@@ -85,6 +98,8 @@ func _new_island() -> void:
 	_hud_layer.add_child(hud)
 	hud.setup(session.sim, session.me)
 	hud.visible = false
+	_hud_layer.move_child(hud, 0)
+	_arrange()
 	session.sim.event.connect(_on_event)
 	footwork = Footwork.new(session.sim, fx, sounds)
 	watched = session.me
@@ -100,6 +115,8 @@ func _seed() -> int:
 func play() -> void:
 	if session.sim.tick > 0:
 		_new_island()
+	if Device.web:
+		_setting("window") # browsers allow it only right after a click
 	# opponents may have been changed in the menu after the island was made
 	session.sim.bot_level = Menus.setting("bots")
 	playing = true
@@ -122,6 +139,8 @@ func pause() -> void:
 func resume() -> void:
 	session.pause(false)
 	menus.close()
+	if Device.web:
+		_setting("window")
 	input.set_active(true)
 
 func leave() -> void:
@@ -207,9 +226,78 @@ func _process(dt: float) -> void:
 	else:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt)
 	hud.building = input.building
+	if input.active and Device.touch:
+		input.slow = _near_opponent()
+	if input.mouse_lost():
+		pause()
 	_preview(sim)
 	if _fps.visible:
 		_fps.text = "%d fps  %s  %d%%" % [Engine.get_frames_per_second(), Quality.level, roundi(get_viewport().scaling_3d_scale * 100)]
+
+## Half speed while an opponent is close to the crosshair: thumbs are less exact than a mouse.
+func _near_opponent() -> float:
+	var ahead := -camera.global_basis.z
+	for a in session.sim.actors:
+		if a != session.me and a.alive:
+			var d := a.position + Vector3.UP - camera.position
+			if d.length_squared() < 3600.0 and d.normalized().dot(ahead) > 0.9965:
+				return 0.5
+	return 1.0
+
+## ---- fingers or mouse, shape of the screen ----
+## Letters and digits mean a keyboard; phones send keys for back and volume, too.
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch and ev.pressed:
+		_use_touch(true)
+	elif (ev is InputEventKey and ev.pressed and ev.physical_keycode in range(KEY_SPACE, KEY_Z + 1)) or (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
+		_use_touch(false)
+
+func _use_touch(on: bool) -> void:
+	if on == Device.touch:
+		return
+	Device.touch = on
+	_arrange()
+	if input.active:
+		input.set_active(true)
+
+func _arrange() -> void:
+	var inset := Device.insets(get_viewport())
+	if hud:
+		hud.arrange(Device.touch, inset)
+	_pad.arrange(inset)
+	var s := get_viewport().get_visible_rect().size
+	_turn.visible = Device.handheld and s.y > s.x
+	if _turn.visible:
+		pause()
+
+## A plain page with one line of text above everything else.
+func _cover(to: Node, text: String) -> ColorRect:
+	var c := ColorRect.new()
+	c.color = Color("14233f") # like the start screen
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	to.add_child(c)
+	var l := Label.new()
+	l.theme = UiTheme.theme()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 76 if to.get_viewport().get_visible_rect().size.y > 1280 else 34)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.add_child(l)
+	return c
+
+## The first picture of the island takes seconds on slow graphics (shaders are compiled), so say so before it.
+func _load_behind(cover: ColorRect) -> void:
+	var v := get_viewport()
+	v.disable_3d = true
+	for i in 3:
+		await get_tree().process_frame
+	v.disable_3d = false
+	for i in 2:
+		await get_tree().process_frame
+	cover.queue_free()
+	governor.settle()
 
 func _preview(sim: MatchSim) -> void:
 	var t := {}
@@ -230,6 +318,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_setting("window")
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST: # Android
+		if input.active:
+			pause()
+		elif menus.page == "home":
+			get_tree().quit()
+		elif menus.visible:
+			menus.back()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and playing and pause_unfocused:
 		pause()
 
@@ -266,7 +361,7 @@ func _setting(key: String) -> void:
 			_apply_graphics()
 		"window":
 			var full: bool = Menus.setting("window") == "fullscreen"
-			if DisplayServer.get_name() != "headless" and not OS.get_cmdline_args().has("--resolution"):
+			if Device.can_fullscreen() and DisplayServer.get_name() != "headless" and not OS.get_cmdline_args().has("--resolution"):
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED)
 		"fps":
 			var f: int = Menus.setting("fps")

@@ -53,6 +53,23 @@ func setup(match_sim: MatchSim, own: Actor) -> void:
 		part.queue_redraw()
 	_process(0.0)
 
+## Moves everything out of the way of two thumbs. `inset` is the room lost to a camera cutout, left and right.
+func arrange(fingers: bool, inset := Vector2.ZERO) -> void:
+	_weapons.fingers = fingers
+	_notes.feed_at = Vector2(22 + inset.y, 190 if fingers else 250)
+	_notes.layout()
+	if fingers:
+		_tide.move(Vector2.ZERO, Vector2(8 + inset.x, 6), 0.75)
+		_vitals.move(Vector2.ZERO, Vector2(208 + inset.x, 4), 0.75)
+		_minimap.move(Vector2(1, 0), Vector2(-167 - inset.y, 16), 0.75)
+		_weapons.move(Vector2(0.5, 1), Vector2(-196, -96), 0.8)
+	else:
+		for part in [_tide, _vitals, _minimap, _weapons]:
+			part.move()
+
+func slot_at(at: Vector2) -> int:
+	return _weapons.slot_at(at)
+
 ## Who the camera follows after the own fighter is out.
 func watch(actor: Actor) -> void:
 	watched = actor

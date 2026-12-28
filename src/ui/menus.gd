@@ -12,7 +12,7 @@ signal settings_changed(key: String)
 ## Every setting and its default, stored with Prefs. scale 0 = from the graphics level, fps 0 = display, -1 = unlimited.
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
-	"sound": 80, "music": 60, "mouse": 1.0, "invert_y": false, "bots": 1, "language": "auto"}
+	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "invert_y": false, "bots": 1, "language": "auto"}
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
@@ -29,7 +29,7 @@ var _result := {}
 var _body: Control
 
 static func setting(key: String) -> Variant:
-	return Prefs.value(key, DEFAULTS[key])
+	return Prefs.value(key, Device.default(key, DEFAULTS[key]))
 
 static func apply_language() -> void:
 	Texts.install()
@@ -210,7 +210,8 @@ func _home() -> Control:
 	var first := _button(column, tr("Play"), func(): play.emit(), "PrimaryButton", 38, Vector2(330, 88))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(330, 62))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
-	_button(column, tr("Quit"), func(): quit.emit(), "PlainButton", 23, Vector2(330, 54))
+	if Device.can_quit():
+		_button(column, tr("Quit"), func(): quit.emit(), "PlainButton", 23, Vector2(330, 54))
 	var n: int = Prefs.value("matches", 0)
 	if n > 0:
 		column.add_child(_label(tr("Matches won: %d of %d") % [Prefs.value("wins", 0), n], 19, UiTheme.MUTED, false, 5))
@@ -311,14 +312,18 @@ func _settings() -> Control:
 			for s in [50, 60, 70, 80, 90, 100]:
 				scales.append([s, "%d %%" % s])
 			_choice(rows, "scale", "3D resolution", scales)
-			_choice(rows, "window", "Display", [["window", tr("Window")], ["fullscreen", tr("Full screen")]])
+			if Device.can_fullscreen():
+				_choice(rows, "window", "Display", [["window", tr("Window")], ["fullscreen", tr("Full screen")]])
 			_choice(rows, "fps", "Frame limit", [[0, tr("Display rate")], [30, "30"], [60, "60"], [120, "120"], [-1, tr("Unlimited")]])
 			_choice(rows, "show_fps", "Show frame rate", [[false, tr("Off")], [true, tr("On")]])
 		"Sound":
 			_slider(rows, "sound", "Effects volume", 0, 100, 5, func(v): return "%d %%" % v)
 			_slider(rows, "music", "Music volume", 0, 100, 5, func(v): return "%d %%" % v)
 		"Controls":
-			_slider(rows, "mouse", "Mouse speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
+			if Device.touch:
+				_slider(rows, "touch", "Look speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
+			if not Device.handheld:
+				_slider(rows, "mouse", "Mouse speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
 			_choice(rows, "invert_y", "Invert vertical look", [[false, tr("Off")], [true, tr("On")]])
 		"Game":
 			_choice(rows, "bots", "Opponents", [[0, tr("Easy")], [1, tr("Normal")], [2, tr("Hard")]])
@@ -402,7 +407,9 @@ func _help() -> Control:
 	var keys := _box(true, 9)
 	keys.custom_minimum_size.x = 440
 	sides.add_child(keys)
-	for k in [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"],
+	if Device.touch:
+		_fingers(keys)
+	for k in [] if Device.touch else [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"],
 			[[tr("Left click")], "Shoot or strike"], [[tr("Right click")], "Aim"], [["1", "2", "3", "4"], "Choose weapon"],
 			[["R"], "Reload"], [["Q"], "Sail (wall)"], [["E"], "Gangway (ramp)"], [["F"], "Raft (floor)"], [["Esc"], "Pause"]]:
 		var row := _box(false, 8)
@@ -436,6 +443,24 @@ func _help() -> Control:
 		block.add_child(t)
 		rules.add_child(block)
 	return column.find_child("Back", true, false)
+
+## The touch controls with the pictures on their buttons.
+func _fingers(to: Node) -> void:
+	for t in ["Left thumb: move", "Right thumb: look around", "Tap a weapon to choose it"]:
+		to.add_child(_label(tr(t), 19))
+	for k in [["fire", "Shoot or strike"], ["aim", "Aim"], ["jump", "Jump"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["pause", "Pause"]]:
+		var row := _box(false, 14)
+		var icon := Control.new()
+		icon.custom_minimum_size = Vector2(44, 42)
+		icon.draw.connect(func():
+			var p := UiPaint.new()
+			TouchPad.button(p, k[0], Vector2(22, 21), 20)
+			p.flush(icon))
+		row.add_child(icon)
+		var l := _label(tr(k[1]), 19)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(l)
+		to.add_child(row)
 
 ## ---- licenses ----
 func _licenses() -> Control:

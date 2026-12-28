@@ -1,16 +1,13 @@
 class_name Sounds
 extends Node3D
-## All audio of the game. Sounds are computed once per run in a worker thread (Synth); until one is
-## ready it is simply silent. Players are pooled: nothing is created while playing.
+## All audio of the game. The files in assets/sounds are computed by Synth (tools/bake_sounds.gd).
+## Players are pooled: nothing is created while playing.
 
 const VOICES := 20      # positioned
 const OWN_VOICES := 10  # own actions, interface
 const SPREAD := 0.06    # random pitch
 
 static var _bank := {}
-static var _lock := Mutex.new()
-static var _task := -1
-static var _abort := false
 
 var _position := Callable()
 var _voices: Array[AudioStreamPlayer3D] = []
@@ -52,16 +49,12 @@ func _ready() -> void:
 	_surf = _flat(&"Effects")
 	_wind = _flat(&"Effects")
 	_music = _flat(&"Music")
-	_generate()
+	for n in Synth.all(): # not in the middle of a match
+		stream_of(n)
 
 func _exit_tree() -> void:
 	for p in get_children():
 		p.stop()
-	if _task >= 0:
-		_abort = true
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_abort = false
 
 func _flat(bus: StringName) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -81,38 +74,10 @@ static func _buses() -> void:
 				limit.ceiling_db = -2.0
 				AudioServer.add_bus_effect(i, limit)
 
-## ---- generation ----
-static func _generate() -> void:
-	if _task < 0 and not _bank.has("music_tense"):
-		_task = WorkerThreadPool.add_task(_work, false, "sounds")
-
-static func _work() -> void:
-	# effects first, they are needed soonest; the two music layers take longest
-	var jobs: Array = []
-	for n in ["ui_hover", "ui_click", "ui_back"] + Synth.EFFECTS:
-		jobs.append([n, Synth.effect.bind(n)])
-	for n in Synth.AMBIENT:
-		jobs.append([n, Synth.ambient.bind(n)])
-	jobs.append(["music_calm", Synth.music.bind(false)])
-	jobs.append(["music_tense", Synth.music.bind(true)])
-	for j in jobs:
-		if _abort:
-			return
-		if stream_of(j[0]) == null:
-			var s: AudioStreamWAV = j[1].call()
-			_lock.lock()
-			_bank[j[0]] = s
-			_lock.unlock()
-
 static func stream_of(name: String) -> AudioStreamWAV:
-	_lock.lock()
-	var s: AudioStreamWAV = _bank.get(name)
-	_lock.unlock()
-	return s
-
-## True once everything has been computed (tests, loading screens).
-static func complete() -> bool:
-	return stream_of("music_tense") != null
+	if not _bank.has(name):
+		_bank[name] = load("res://assets/sounds/%s.res" % name)
+	return _bank[name]
 
 ## ---- interface to the game ----
 func setup(position_of: Callable) -> void:
@@ -284,9 +249,6 @@ func _at(name: String, pos: Vector3, priority: int, db: float, gap := 0.0) -> vo
 
 ## ---- the running background ----
 func _process(dt: float) -> void:
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
 	var paused := get_tree().paused
 	if not paused:
 		_clock += dt
@@ -327,9 +289,6 @@ func _loop(p: AudioStreamPlayer, name: String) -> void:
 
 func _soundtrack(dt: float) -> void:
 	if _layers == null:
-		if not complete():
-			# the calm layer alone would start out of step with the second one, so wait for both
-			return
 		_layers = AudioStreamSynchronized.new()
 		_layers.stream_count = 2
 		_layers.set_sync_stream(0, stream_of("music_calm"))

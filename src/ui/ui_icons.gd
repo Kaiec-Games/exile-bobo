@@ -86,3 +86,25 @@ static func fighter(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
 static func cross(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
 	p.line(_p(at, s, [-0.7, -0.7, 0.7, 0.7]), s * 0.34, col)
 	p.line(_p(at, s, [-0.7, 0.7, 0.7, -0.7]), s * 0.34, col)
+
+## Pictures on the round touch buttons; r is the radius of the button.
+static func action(p: UiPaint, name: String, at: Vector2, r: float) -> void:
+	var w := UiTheme.PAPER
+	match name:
+		"fire":
+			p.disc(at, r * 0.13, w)
+			p.arc(at, r * 0.42, r * 0.09, 0, TAU, w)
+			for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				p.line(PackedVector2Array([at + d * r * 0.32, at + d * r * 0.66]), r * 0.09, w)
+		"aim":
+			p.arc(at, r * 0.46, r * 0.11, 0, TAU, w)
+			p.disc(at, r * 0.12, w)
+		"jump":
+			p.line(_p(at, r, [-0.4, 0.05, 0, -0.35, 0.4, 0.05]), r * 0.16, w)
+			p.line(_p(at, r, [-0.4, 0.42, 0, 0.02, 0.4, 0.42]), r * 0.16, w)
+		"reload":
+			p.arc(at, r * 0.42, r * 0.13, 0.5, TAU - 0.5, w)
+			p.poly(_p(at, r, [0.68, -0.3, 0.14, -0.26, 0.5, 0.14]), w)
+		"pause":
+			for x in [-0.2, 0.2]:
+				p.line(_p(at, r, [x, -0.36, x, 0.36]), r * 0.2, w)
