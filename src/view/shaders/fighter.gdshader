@@ -1,0 +1,46 @@
+shader_type spatial;
+// stylized.gdshader for fighters and their weapons: pure key channels in the vertex colour are repainted
+// per fighter (green: suit, red: scarf and trim, blue: glowing glass), and hits flash.
+render_mode diffuse_burley, specular_disabled;
+
+uniform vec3 suit : source_color = vec3(1.0, 0.48, 0.27);
+uniform vec3 accent : source_color = vec3(1.0, 0.94, 0.81);
+uniform vec3 lamp : source_color = vec3(1.0, 0.88, 0.54);
+uniform float glow = 1.0;
+uniform float flash = 0.0;
+uniform vec3 shade_tint : source_color = vec3(0.36, 0.40, 0.72);
+uniform float rim = 0.3;
+uniform vec3 rim_color : source_color = vec3(0.62, 0.82, 1.0);
+
+vec3 albedo_of(vec3 c) {
+	return OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
+}
+
+void fragment() {
+	vec3 c = COLOR.rgb;
+	vec3 key = step(vec3(0.02), c); // which channels are present
+	float is_suit = key.g * (1.0 - key.r) * (1.0 - key.b);
+	float is_accent = key.r * (1.0 - key.g) * (1.0 - key.b);
+	float is_glass = key.b * (1.0 - key.r) * (1.0 - key.g);
+	vec3 base = mix(c, suit * c.g, is_suit);
+	base = mix(base, accent * c.r, is_accent);
+	base = mix(base, mix(vec3(0.13, 0.16, 0.24), lamp * 0.55, glow), is_glass);
+	float ao = max(mix(0.45, 1.0, COLOR.a), is_glass);
+	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	ALBEDO = albedo_of(base) * mix(shade_tint, vec3(1.0), ao);
+	ROUGHNESS = 0.9;
+	float f = (1.0 - facing) * (1.0 - facing);
+	f *= f;
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	vec3 e = rim_color * f * rim * clamp(dot(NORMAL, up) * 0.5 + 0.5, 0.0, 1.0) * (0.3 + ALBEDO);
+	// hot middle, coloured edge
+	float core = facing * facing * facing;
+	e += mix(lamp, vec3(1.0, 0.95, 0.75), core * 0.45) * is_glass * glow * (0.45 + 0.45 * core);
+	EMISSION = e + vec3(1.0, 0.85, 0.7) * flash * 0.4;
+}
+
+void light() {
+	float d = clamp((dot(NORMAL, LIGHT) + 0.25) / 1.25, 0.0, 1.0);
+	d = smoothstep(0.0, 0.75, d);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
+}
