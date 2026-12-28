@@ -16,7 +16,7 @@ const DEFAULTS := {
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
-	["Tidewright", "GPL 3.0", "res://licenses/gpl3.txt"],
+	["Exile Bobo", "GPL 3.0", "res://licenses/gpl3.txt"],
 	["Godot Engine", "MIT", ""],
 	["Fredoka", "OFL 1.1", "res://licenses/fredoka-ofl.txt"],
 	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]
@@ -226,12 +226,13 @@ func _home() -> Control:
 ## The name with a slight tilt, a deep shadow and a wave below.
 func _draw_title(on: Control) -> void:
 	var f := UiTheme.title()
+	var title := str(ProjectSettings.get_setting("application/config/name")).to_upper()
 	var at := Vector2(0, 52)
 	on.draw_set_transform(Vector2(0, 14), -0.035)
-	UiTheme.write(on, at + Vector2(4, 9), "TIDEWRIGHT", 72, Color(0, 0, 0, 0.4), HORIZONTAL_ALIGNMENT_LEFT, 20, f, Color(0, 0, 0, 0.4))
-	UiTheme.write(on, at + Vector2(0, 5), "TIDEWRIGHT", 72, Color("d9622f"), HORIZONTAL_ALIGNMENT_LEFT, 20, f, Look.INK)
-	UiTheme.write(on, at, "TIDEWRIGHT", 72, Color("ffd862"), HORIZONTAL_ALIGNMENT_LEFT, 0, f)
-	var w := UiTheme.width("TIDEWRIGHT", 72, f)
+	UiTheme.write(on, at + Vector2(4, 9), title, 72, Color(0, 0, 0, 0.4), HORIZONTAL_ALIGNMENT_LEFT, 20, f, Color(0, 0, 0, 0.4))
+	UiTheme.write(on, at + Vector2(0, 5), title, 72, Color("d9622f"), HORIZONTAL_ALIGNMENT_LEFT, 20, f, Look.INK)
+	UiTheme.write(on, at, title, 72, Color("ffd862"), HORIZONTAL_ALIGNMENT_LEFT, 0, f)
+	var w := UiTheme.width(title, 72, f)
 	var p := UiPaint.new()
 	var wave := PackedVector2Array()
 	for i in 49:

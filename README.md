@@ -1,4 +1,4 @@
-# Tidewright (working title)
+# Exile Bobo
 
 Third-person action on an island that sinks: collect, build upwards and be the last of eight. For Windows, Linux and macOS, offline against computer opponents, in English and German. No ads, no account, no tracking.
 

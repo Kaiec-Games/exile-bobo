@@ -7,7 +7,7 @@ func _initialize() -> void:
 	var total := 0
 	for n: String in Synth.all():
 		var raw := Synth.sound(n)
-		var tmp := OS.get_cache_dir().path_join("tidewright_bake.wav")
+		var tmp := OS.get_cache_dir().path_join("exile_bobo_bake.wav")
 		raw.save_to_wav(tmp)
 		var s := AudioStreamWAV.load_from_file(tmp, {"compress/mode": 2, "edit/trim": false, "edit/normalize": false})
 		DirAccess.remove_absolute(tmp)

@@ -11,7 +11,7 @@ export_to() { # preset, file
   rm -f "dist/$1.log"
 }
 one() { # preset, file inside the folder
-  dir="dist/Tidewright-$version-$1"; rm -rf "$dir" "$dir.zip" "$dir.apk"
+  dir="dist/Exile-Bobo-$version-$1"; rm -rf "$dir" "$dir.zip" "$dir.apk"
   if [ "$1" = Android ]; then
     export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$(prop STORE_FILE)" GODOT_ANDROID_KEYSTORE_RELEASE_USER="$(prop KEY_ALIAS)"
     export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(prop STORE_PASSWORD)"
@@ -22,6 +22,6 @@ one() { # preset, file inside the folder
   else cp LICENSE "$dir/"; (cd dist && zip -qr "$(basename "$dir").zip" "$(basename "$dir")"); [ "$1" = Web ] || rm -rf "$dir"; fi
   test -s "$dir.zip"; echo "$dir.zip"
 }
-for p in Windows:Tidewright.exe Linux:Tidewright.x86_64 macOS:Tidewright.zip Android: Web:index.html; do
+for p in Windows:Exile-Bobo.exe Linux:Exile-Bobo.x86_64 macOS:Exile-Bobo.zip Android: Web:index.html; do
   [ -n "$1" ] && [ "$1" != "${p%%:*}" ] || one "${p%%:*}" "${p#*:}"
 done
