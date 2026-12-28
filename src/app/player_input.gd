@@ -36,9 +36,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if not active:
 		return
 	if ev is InputEventMouseMotion:
-		var k: float = 0.0022 * Prefs.value("mouse", 1.0) * zoom
+		var k: float = 0.0022 * Menus.setting("mouse") * zoom
 		yaw = wrapf(yaw - ev.screen_relative.x * k, -PI, PI)
-		pitch = clampf(pitch - ev.screen_relative.y * k * (-1.0 if Prefs.value("invert_y", false) else 1.0), -1.3, 1.3)
+		pitch = clampf(pitch - ev.screen_relative.y * k * (-1.0 if Menus.setting("invert_y") else 1.0), -1.3, 1.3)
 	elif ev is InputEventMouseButton and ev.pressed:
 		match ev.button_index:
 			MOUSE_BUTTON_LEFT: _fire = true

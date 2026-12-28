@@ -22,13 +22,14 @@ var _clock := 0.0
 func _ready() -> void:
 	randomize()
 	process_physics_priority = -10 # commands arrive before the simulation steps
-	Texts.install()
+	Menus.apply_language()
 	_bots_only = OS.get_cmdline_user_args().has("--watch")
 	add_child(camera)
 	add_child(input)
 	add_child(governor)
 	governor.level_changed.connect(_apply_graphics)
 	sounds = Sounds.new()
+	sounds.add_to_group("sounds") # menus click through this group
 	add_child(sounds)
 	_hud_layer.layer = 1
 	add_child(_hud_layer)
@@ -63,7 +64,7 @@ func _new_island() -> void:
 		fighters.clear()
 	session = Session.new()
 	add_child(session)
-	session.open(_seed(), "" if _bots_only else tr("You"), Prefs.value("bots", 1))
+	session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"))
 	world = WorldView.new()
 	add_child(world)
 	world.setup(session.sim.island)
@@ -97,7 +98,7 @@ func play() -> void:
 	if session.sim.tick > 0:
 		_new_island()
 	# opponents may have been changed in the menu after the island was made
-	session.sim.bot_level = Prefs.value("bots", 1)
+	session.sim.bot_level = Menus.setting("bots")
 	playing = true
 	watched = session.me
 	hud.visible = true
@@ -199,6 +200,7 @@ func _process(dt: float) -> void:
 		input.zoom = camera.fov / ChaseCamera.FOV
 	else:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt)
+	hud.building = input.building
 	_preview(sim)
 	if _fps.visible:
 		_fps.text = "%d fps  %s  %d%%" % [Engine.get_frames_per_second(), Quality.level, roundi(get_viewport().scaling_3d_scale * 100)]
@@ -218,7 +220,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			pause()
 			get_viewport().set_input_as_handled()
 		elif ev.physical_keycode == KEY_F11:
-			Prefs.put("window", "window" if Prefs.value("window", "fullscreen") == "fullscreen" else "fullscreen")
+			Prefs.put("window", "window" if Menus.setting("window") == "fullscreen" else "fullscreen")
 			_setting("window")
 
 func _notification(what: int) -> void:
@@ -227,7 +229,7 @@ func _notification(what: int) -> void:
 
 ## ---- settings ----
 func _choose_level() -> void:
-	var g: String = Prefs.value("graphics", "auto")
+	var g: String = Menus.setting("graphics")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--level="):
 			g = a.trim_prefix("--level=")
@@ -237,7 +239,7 @@ func _choose_level() -> void:
 func _apply_graphics() -> void:
 	var v := get_viewport()
 	Quality.apply_viewport(v)
-	var percent: int = Prefs.value("scale", 0)
+	var percent: int = Menus.setting("scale")
 	if percent > 0:
 		v.scaling_3d_scale = percent / 100.0
 	governor.scale_now = v.scaling_3d_scale
@@ -256,20 +258,20 @@ func _setting(key: String) -> void:
 		"scale":
 			_apply_graphics()
 		"window":
-			var full: bool = Prefs.value("window", "fullscreen") == "fullscreen"
+			var full: bool = Menus.setting("window") == "fullscreen"
 			if DisplayServer.get_name() != "headless" and not OS.get_cmdline_args().has("--resolution"):
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED)
 		"fps":
-			var f: int = Prefs.value("fps", 0)
+			var f: int = Menus.setting("fps")
 			# "display" caps just above the refresh rate: vsync does the pacing, the cap catches drivers that ignore it
 			var hz := DisplayServer.screen_get_refresh_rate()
 			Engine.max_fps = maxi(f, 0) if f != 0 else (int(hz) + 2 if hz > 0 else 120)
 		"show_fps":
-			_fps.visible = Prefs.value("show_fps", false) or OS.get_cmdline_user_args().has("--fps")
+			_fps.visible = Menus.setting("show_fps") or OS.get_cmdline_user_args().has("--fps")
 		"sound", "music":
-			for b in [["Effects", "sound", 80], ["Music", "music", 60]]:
+			for b in [["Effects", "sound"], ["Music", "music"]]:
 				var i := AudioServer.get_bus_index(b[0])
 				if i >= 0:
-					var x: int = Prefs.value(b[1], b[2])
+					var x: int = Menus.setting(b[1])
 					AudioServer.set_bus_volume_linear(i, x / 100.0)
 					AudioServer.set_bus_mute(i, x == 0)
