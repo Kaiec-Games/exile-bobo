@@ -5,3 +5,4 @@
 
 # Finished builds
 dist/
+__pycache__/
