@@ -29,6 +29,8 @@ func series(what: String, turn: float, run: bool) -> void:
 	Input.parse_input_event(e)
 	await create_timer(0.4).timeout
 	var a := PackedByteArray(); var b := PackedByteArray()
+	var keep := [] # saved at the end: writing files in between would itself make the picture jump
+	var size := root.size
 	var worst := 0.0; var sum := 0.0; var n := 0
 	for i in 40:
 		m.input.yaw += turn / 60.0
@@ -48,8 +50,11 @@ func series(what: String, turn: float, run: bool) -> void:
 			sum += p; n += 1
 			if p > worst:
 				worst = p
-				if OS.has_environment("OUT"): im.save_png(OS.get_environment("OUT").replace(".png", "_%s.png" % what))
+				keep = [a, b, c]
 		a = b; b = c
+	if OS.has_environment("OUT"):
+		for k in keep.size():
+			Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, keep[k]).save_png(OS.get_environment("OUT").replace(".png", "_%s_%d.png" % [what, k]))
 	var limit := 1.5 if run or turn > 0 else 0.3
 	var ok := sum / n < limit
 	fails += int(not ok)

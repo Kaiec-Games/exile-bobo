@@ -15,6 +15,8 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 ```sh
 godot --headless --path . --import                                   # after adding files or classes
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
+TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget
+TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth
 ./build.sh [Windows|Linux|macOS]                                     # dist/
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/<script>.py
 godot --path . -- --watch --level=low --fps --seed=7                 # bots only, for looking and measuring
@@ -22,5 +24,7 @@ godot --path . -- --watch --level=low --fps --seed=7                 # bots only
 `tests/` also has a picture test per area. Runs side by side need separate `TW_HOME` folders, or they corrupt Godot's shader cache and windows stay blank.
 
 ## Renderer pitfalls
+- A MultiMesh with custom data also needs `use_colors = true`, or vertex colours turn black.
+- `sway.gdshader` and `fighter.gdshader` repeat the lighting of `stylized.gdshader`; change all three together.
 - `ALBEDO` takes sRGB values here; vertex colours are stored as sRGB.
 - A sun with shadows is added in sRGB, one without in linear space. `Look.balance()` evens out the brightness; call it after switching shadows.
