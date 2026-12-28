@@ -19,6 +19,10 @@ void fragment() {
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	EMISSION = rim_color * f * rim * clamp(dot(NORMAL, up) * 0.5 + 0.5, 0.0, 1.0) * (0.3 + ALBEDO);
+	// lamps and lit windows: painted exactly in Look.LAMP and left without occlusion (kit.py glow)
+	vec3 off = abs(COLOR.rgb / max(COLOR.r, 0.01) - vec3(1.0, 0.878, 0.541));
+	float lamp = step(max(off.g, off.b), 0.03) * step(0.8, COLOR.r) * step(0.995, COLOR.a);
+	EMISSION += albedo_of(COLOR.rgb) * lamp * 0.75;
 }
 
 void light() {
