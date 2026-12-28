@@ -249,8 +249,8 @@ def glow(o, color):
     at = o.data.color_attributes["Col"]; t = rgb(color)
     for d in at.data:
         c = d.color
-        if c[0] > t[0] * 0.8 and abs(c[1] / max(c[0], 1e-6) - t[1] / t[0]) < 0.03 and abs(c[2] / max(c[0], 1e-6) - t[2] / t[0]) < 0.03:
-            d.color = (c[0], c[1], c[2], 1.0)
+        if c[0] > t[0] * 0.8 and abs(c[1] / max(c[0], 1e-6) - t[1] / t[0]) < 0.05 and abs(c[2] / max(c[0], 1e-6) - t[2] / t[0]) < 0.12:
+            d.color = (t[0], t[1], t[2], 1.0)
 
 def triangles(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
