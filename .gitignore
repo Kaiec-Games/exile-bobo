@@ -1,0 +1,7 @@
+.godot/
+/android/
+.DS_Store
+.codegpt-game.json
+
+# Finished builds
+dist/
