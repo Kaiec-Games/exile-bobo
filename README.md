@@ -1,0 +1,23 @@
+# Tidewright (working title)
+
+Third-person action on an island that sinks: collect, build upwards and be the last of eight. For Windows, Linux and macOS, offline against computer opponents, in English and German. No ads, no account, no tracking.
+
+Runs on ordinary computers. On the graphics level "Low" it is meant for older laptops with integrated Intel graphics; "Automatic" measures and chooses.
+
+## Play from source
+Open the folder in Godot 4.7 and press F5, or run `godot --path .`
+
+| Key | |
+|---|---|
+| WASD, mouse, Space | walk, look, jump |
+| Left / right mouse button | fire / aim |
+| Q, E, F | build sail (wall), gangway (ramp), raft (floor) |
+| 1-4 or mouse wheel, R | weapon, reload |
+| Esc, F11 | pause, full screen |
+
+`./build.sh` puts finished builds into `dist/`.
+
+All models, sounds and music are made in this repository: models by Blender scripts in `tools/blender`, sound in code. Fonts: Fredoka (SIL OFL 1.1) and Luckiest Guy (Apache 2.0).
+
+## License
+Copyright © 2026 Kai Eckert. GNU General Public License, version 3 or later, see [LICENSE](LICENSE).

@@ -1,0 +1,26 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/STYLE.md](docs/STYLE.md) first.
+
+Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard, unlike its sister apps. GPL-3.0-or-later.
+
+## Ground rules
+- Offline, no tracking, no ads. No outside assets. No names of other games anywhere, including commits.
+- English and German: every text through `tr()`, German in `src/ui/texts.gd`. Plain language, no jokes.
+- `src/sim` must run without a window and never refer to views, input or sound.
+- Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
+- A choice is saved the moment it is made (`Prefs.put`).
+
+## Commands
+```sh
+godot --headless --path . --import                                   # after adding files or classes
+tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
+./build.sh [Windows|Linux|macOS]                                     # dist/
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/<script>.py
+godot --path . -- --watch --level=low --fps --seed=7                 # bots only, for looking and measuring
+```
+`tests/` also has a picture test per area. Runs side by side need separate `TW_HOME` folders, or they corrupt Godot's shader cache and windows stay blank.
+
+## Renderer pitfalls
+- `ALBEDO` takes sRGB values here; vertex colours are stored as sRGB.
+- A sun with shadows is added in sRGB, one without in linear space. `Look.balance()` evens out the brightness; call it after switching shadows.
