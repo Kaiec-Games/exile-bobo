@@ -20,8 +20,9 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _build := Rules.Kind.NONE
 
-func _init(a: Actor) -> void:
+func _init(a: Actor, facing: float) -> void:
 	me = a
+	_yaw = facing
 	sim = a.sim
 	_skill = sim.rng.randf_range(0.25, 0.8) + [-0.2, 0.0, 0.2][sim.bot_level]
 	_t_think = sim.rng.randf() * 0.2 # spreads the bots' expensive ticks

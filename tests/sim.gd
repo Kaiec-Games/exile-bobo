@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var c := Command.new()
 	c.tick = 70000; c.move = Vector2(0.6, -0.8); c.yaw = -2.1; c.pitch = 0.7; c.buttons = 5; c.weapon = 3; c.build = Rules.Kind.DECK
 	var d := Command.decode(c.encode())
-	check("command survives the wire", d.tick == 70000 and d.move.distance_to(c.move) < 0.02 and absf(d.yaw - c.yaw) < 0.001 and absf(d.pitch - c.pitch) < 0.02 and d.buttons == 5 and d.weapon == 3 and d.build == Rules.Kind.DECK)
+	check("command survives the wire", d.tick == 70000 and d.move.distance_to(c.move) < 0.02 and absf(d.yaw - c.yaw) < 0.001 and absf(d.pitch - c.pitch) < 0.0001 and d.buttons == 5 and d.weapon == 3 and d.build == Rules.Kind.DECK)
 	check("short packet is refused", Command.decode(PackedByteArray([1, 2])) == null)
 	var a := Island.new(42)
 	var b := Island.new(42)

@@ -9,7 +9,9 @@ var bot: Bot                # null for people
 var cmd := Command.new()
 
 # state everybody may see
-var last_pos := Vector3.ZERO # position one tick ago, for smooth drawing
+var last_pos := Vector3.ZERO # position, yaw and pitch one tick ago, for smooth drawing
+var last_yaw := 0.0
+var last_pitch := 0.0
 var yaw := 0.0
 var pitch := 0.0
 var hp := 100.0
@@ -53,6 +55,8 @@ func look_dir() -> Vector3:
 
 func step(dt: float) -> void:
 	last_pos = global_position
+	last_yaw = yaw
+	last_pitch = pitch
 	yaw = cmd.yaw
 	pitch = clampf(cmd.pitch, -1.35, 1.35)
 	if cmd.weapon >= 0:

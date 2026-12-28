@@ -6,7 +6,7 @@ const JUMP := 1
 const FIRE := 2
 const AIM := 4
 const RELOAD := 8
-const SIZE := 11
+const SIZE := 12
 
 var tick := 0
 var move := Vector2.ZERO    # x right, y forward, length up to 1
@@ -26,9 +26,9 @@ func encode() -> PackedByteArray:
 	b.encode_s8(4, roundi(clampf(move.x, -1, 1) * 127))
 	b.encode_s8(5, roundi(clampf(move.y, -1, 1) * 127))
 	b.encode_u16(6, roundi(wrapf(yaw, 0, TAU) / TAU * 65535))
-	b.encode_s8(8, roundi(clampf(pitch, -1.35, 1.35) / 1.35 * 127))
-	b.encode_u8(9, buttons)
-	b.encode_u8(10, (weapon + 1) | (build << 4))
+	b.encode_s16(8, roundi(clampf(pitch, -1.35, 1.35) / 1.35 * 32767))
+	b.encode_u8(10, buttons)
+	b.encode_u8(11, (weapon + 1) | (build << 4))
 	return b
 
 static func decode(b: PackedByteArray) -> Command:
@@ -38,8 +38,8 @@ static func decode(b: PackedByteArray) -> Command:
 	c.tick = b.decode_u32(0)
 	c.move = (Vector2(b.decode_s8(4), b.decode_s8(5)) / 127.0).limit_length(1.0)
 	c.yaw = wrapf(b.decode_u16(6) / 65535.0 * TAU, -PI, PI)
-	c.pitch = clampf(b.decode_s8(8) / 127.0, -1, 1) * 1.35
-	c.buttons = b.decode_u8(9) & 15
-	c.weapon = clampi((b.decode_u8(10) & 15) - 1, -1, 3)
-	c.build = clampi(b.decode_u8(10) >> 4, 0, 3) as Rules.Kind
+	c.pitch = clampf(b.decode_s16(8) / 32767.0, -1, 1) * 1.35
+	c.buttons = b.decode_u8(10) & 15
+	c.weapon = clampi((b.decode_u8(11) & 15) - 1, -1, 3)
+	c.build = clampi(b.decode_u8(11) >> 4, 0, 3) as Rules.Kind
 	return c

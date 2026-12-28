@@ -51,11 +51,12 @@ func setup(map_seed: int, people: PackedStringArray, level := 1) -> void:
 			a.title = people[i]
 		else:
 			a.title = names.pop_at(rng.randi() % names.size())
-			a.bot = Bot.new(a)
+			a.bot = Bot.new(a, atan2(island.spawns[i].x, island.spawns[i].z))
 		add_child(a)
 		a.position = island.spawns[i] + Vector3.UP * 0.6
 		a.last_pos = a.position
 		a.yaw = atan2(island.spawns[i].x, island.spawns[i].z)
+		a.last_yaw = a.yaw
 		a.cmd.yaw = a.yaw
 		actors.append(a)
 
@@ -257,7 +258,7 @@ func _make_ground() -> void:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(f)
 	var s := StaticBody3D.new()
-	s.collision_layer = Rules.L_WORLD
+	s.collision_layer = Rules.L_WORLD | Rules.L_SOLID
 	s.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
@@ -268,7 +269,7 @@ func _make_prop(id: int) -> void:
 	var p: Dictionary = island.props[id]
 	var spec: Dictionary = Island.PROPS[p.kind]
 	var s := StaticBody3D.new()
-	s.collision_layer = Rules.L_WORLD
+	s.collision_layer = Rules.L_WORLD | (Rules.L_SOLID if spec.has("boxes") else 0)
 	s.collision_mask = 0
 	s.set_meta("prop", id)
 	if spec.has("radius"):

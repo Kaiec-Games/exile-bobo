@@ -44,6 +44,7 @@ const BOT_DAMAGE_TO_HUMANS := [0.6, 1.0, 1.35] # easy, normal, hard
 const L_WORLD := 1
 const L_PIECE := 2
 const L_ACTOR := 4
+const L_SOLID := 8          # big enough to stop the camera; trunks are not
 
 ## Third-person aiming without a camera: shots start on the line the camera looks along.
 ## The view puts its camera on exactly this line, so the crosshair is right on every machine.

@@ -8,7 +8,7 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
     net   how commands reach the simulation               src/net
     sim   rules, bots, collision; runs without a window   src/sim
 
-- **One way in:** every fighter is steered by a `Command` per tick (keyboard, bot or network). `Command.encode()` is 11 bytes.
+- **One way in:** every fighter is steered by a `Command` per tick (keyboard, bot or network). `Command.encode()` is 12 bytes.
 - **Two ways out:** views read state (`MatchSim`, `Actor`) and react to `MatchSim.event`. The list of events is at the top of `match_sim.gd`. Views never change simulation state.
 - **The island is a seed.** `Island.new(seed)` gives heights, places and props, identical for collision and picture.
 - **Fixed tick, free frame rate.** The simulation runs at 60 ticks. Views draw between the last two ticks: `lerp(actor.last_pos, actor.position, alpha)`. Drawing raw positions is what made the prototype judder.
