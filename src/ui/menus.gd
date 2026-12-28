@@ -1,0 +1,492 @@
+class_name Menus
+extends Control
+## All screens outside a running match. Choices are saved the moment they are made; the app reacts to the signals
+## and opens or closes the menus itself.
+
+signal play
+signal resume
+signal leave
+signal quit
+signal settings_changed(key: String)
+
+## Every setting and its default, stored with Prefs. scale 0 = from the graphics level, fps 0 = display, -1 = unlimited.
+const DEFAULTS := {
+	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
+	"sound": 80, "music": 60, "mouse": 1.0, "invert_y": false, "bots": 1, "language": "auto"}
+
+const TABS := ["Graphics", "Sound", "Controls", "Game"]
+const LICENSES := [
+	["Tidewright", "GPL 3.0", "res://licenses/gpl3.txt"],
+	["Godot Engine", "MIT", ""],
+	["Fredoka", "OFL 1.1", "res://licenses/fredoka-ofl.txt"],
+	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]
+
+var page := ""
+var tab := 0
+var license := 0
+var _root := "home"        # where Back ends up: home, pause or result
+var _result := {}
+var _body: Control
+
+static func setting(key: String) -> Variant:
+	return Prefs.value(key, DEFAULTS[key])
+
+static func apply_language() -> void:
+	Texts.install()
+	var l: String = setting("language")
+	TranslationServer.set_locale(OS.get_locale() if l == "auto" else l)
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = UiTheme.theme()
+	visible = false
+
+func _ready() -> void:
+	apply_language()
+
+func open(p: String) -> void:
+	if p in ["home", "pause", "result"]:
+		_root = p
+	page = p
+	visible = true
+	_build()
+
+func close() -> void:
+	visible = false
+	page = ""
+	_clear()
+
+func back() -> void:
+	match page:
+		"home":
+			pass
+		"pause":
+			resume.emit()
+		"result":
+			leave.emit()
+		"licenses":
+			open("settings")
+		_:
+			open(_root)
+
+## Keeps what the result page shows; `sim` may be freed afterwards.
+func show_result(sim: MatchSim, me: Actor) -> void:
+	var winner := ""
+	for a in sim.actors:
+		if a.place == 1:
+			winner = a.title
+	_result = {"place": 1 if me.alive else me.place, "kills": me.kills, "time": int(sim.time), "of": sim.actors.size(), "winner": winner}
+	open("result")
+
+func _input(ev: InputEvent) -> void:
+	if visible and ev.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back()
+
+## ---- building blocks ----
+func _clear() -> void:
+	if _body:
+		remove_child(_body)
+		_body.queue_free()
+		_body = null
+
+func _build() -> void:
+	_clear()
+	_body = Control.new()
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_body)
+	var first: Control
+	match page:
+		"home": first = _home()
+		"pause": first = _pause()
+		"result": first = _show()
+		"help": first = _help()
+		"settings": first = _settings()
+		"licenses": first = _licenses()
+	queue_redraw()
+	if first and first.is_inside_tree():
+		first.grab_focus(true) # the ring shows as soon as a key is used
+
+## Darkens the world behind: only the left third on the home page, everything elsewhere.
+func _draw() -> void:
+	var ink := Color(0.04, 0.07, 0.18)
+	var p := UiPaint.new()
+	var h := size.y
+	if page == "home":
+		var xs := [0.0, size.x * 0.22, size.x * 0.34, size.x * 0.46]
+		var alpha := [0.82, 0.62, 0.26, 0.0]
+		for i in 3:
+			p.band(PackedVector2Array([Vector2(xs[i], 0), Vector2(xs[i], h)]), PackedVector2Array([Vector2(xs[i + 1], 0), Vector2(xs[i + 1], h)]), Color(ink, alpha[i]), Color(ink, alpha[i + 1]))
+	else:
+		var a := 0.55 if page in ["pause", "result"] else 0.66
+		p.poly(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, h)]), Color(ink, a), Color(ink, a + 0.1), false)
+	p.flush(self)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		queue_redraw()
+
+func _label(text_: String, size_px: int, col := UiTheme.PAPER, big := false, outline := 0) -> Label:
+	var l := Label.new()
+	l.text = text_
+	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_color_override("font_color", col)
+	if big:
+		l.add_theme_font_override("font", UiTheme.title())
+	if outline > 0:
+		l.add_theme_constant_override("outline_size", outline)
+		l.add_theme_color_override("font_outline_color", Look.INK)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+		l.add_theme_constant_override("shadow_offset_y", outline / 2)
+		l.add_theme_constant_override("shadow_outline_size", outline)
+	return l
+
+func _box(vertical := true, gap := 16) -> BoxContainer:
+	var b: BoxContainer = VBoxContainer.new() if vertical else HBoxContainer.new()
+	b.add_theme_constant_override("separation", gap)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+func _button(to: Node, label: String, act: Callable, variation := "", size_px := 24, min_size := Vector2.ZERO) -> UiButton:
+	var b := UiButton.make(label, variation, size_px)
+	b.custom_minimum_size = min_size
+	if page == "home":
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(act)
+	b.pressed.connect(_click)
+	to.add_child(b)
+	return b
+
+func _click() -> void:
+	var sounds := get_tree().get_first_node_in_group("sounds")
+	if sounds:
+		sounds.ui("click")
+
+## A panel in the middle of the screen with a slanted heading on its top edge; returns the column inside.
+func _card(title_: String, width: float, gap := 16, back_button := false) -> VBoxContainer:
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_body.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = width
+	center.add_child(panel)
+	var column := _box(true, gap)
+	panel.add_child(column)
+	var head := _box(false, 16)
+	column.add_child(head)
+	if back_button:
+		_button(head, tr("Back"), back, "PlainButton", 21, Vector2(130, 0)).name = "Back"
+	var t := _label(title_, 46, UiTheme.PAPER, true, 12)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	if back_button:
+		var balance := Control.new()
+		balance.custom_minimum_size.x = 130
+		head.add_child(balance)
+	return column
+
+## ---- pages ----
+func _home() -> Control:
+	var column := _box(true, 18)
+	column.anchor_top = 0.5
+	column.anchor_bottom = 0.5
+	column.offset_left = 64
+	column.offset_right = 64 + 420
+	column.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_body.add_child(column)
+	var title_ := Control.new()
+	title_.custom_minimum_size = Vector2(420, 112)
+	title_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_.draw.connect(_draw_title.bind(title_))
+	column.add_child(title_)
+	var sub := _label(tr("Build upwards. Stay dry."), 21, UiTheme.PAPER, false, 6)
+	column.add_child(sub)
+	column.add_child(_gap(14))
+	var first := _button(column, tr("Play"), func(): play.emit(), "PrimaryButton", 38, Vector2(330, 88))
+	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(330, 62))
+	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
+	_button(column, tr("Quit"), func(): quit.emit(), "PlainButton", 23, Vector2(330, 54))
+	var n: int = Prefs.value("matches", 0)
+	if n > 0:
+		column.add_child(_label(tr("Matches won: %d of %d") % [Prefs.value("wins", 0), n], 19, UiTheme.MUTED, false, 5))
+	var version := _label(str(ProjectSettings.get_setting("application/config/version")), 15, Color(UiTheme.MUTED, 0.8), false, 4)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.position -= Vector2(16, 10)
+	_body.add_child(version)
+	return first
+
+## The name with a slight tilt, a deep shadow and a wave below.
+func _draw_title(on: Control) -> void:
+	var f := UiTheme.title()
+	var at := Vector2(0, 52)
+	on.draw_set_transform(Vector2(0, 14), -0.035)
+	UiTheme.write(on, at + Vector2(4, 9), "TIDEWRIGHT", 72, Color(0, 0, 0, 0.4), HORIZONTAL_ALIGNMENT_LEFT, 20, f, Color(0, 0, 0, 0.4))
+	UiTheme.write(on, at + Vector2(0, 5), "TIDEWRIGHT", 72, Color("d9622f"), HORIZONTAL_ALIGNMENT_LEFT, 20, f, Look.INK)
+	UiTheme.write(on, at, "TIDEWRIGHT", 72, Color("ffd862"), HORIZONTAL_ALIGNMENT_LEFT, 0, f)
+	var w := UiTheme.width("TIDEWRIGHT", 72, f)
+	var p := UiPaint.new()
+	var wave := PackedVector2Array()
+	for i in 49:
+		wave.append(at + Vector2(6 + (w - 12) * i / 48.0, 46 + sin(i * PI / 6.0) * 5.0))
+	p.line(wave, 11.0, Look.INK)
+	p.line(wave, 5.0, Look.WATER.lightened(0.25))
+	p.flush(on)
+
+func _gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+func _pause() -> Control:
+	var column := _card(tr("Paused"), 460)
+	var first := _button(column, tr("Continue"), func(): resume.emit(), "PrimaryButton", 34, Vector2(0, 80))
+	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(0, 60))
+	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(0, 60))
+	_button(column, tr("End match"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	return first
+
+func _show() -> Control:
+	var won: bool = _result.get("place", 0) == 1
+	var column := _card(tr("You won") if won else tr("You are out"), 600, 18)
+	var row := _box(false, 14)
+	column.add_child(row)
+	var seconds: int = _result.get("time", 0)
+	for tile in [[tr("Place"), "%d / %d" % [_result.get("place", 0), _result.get("of", 8)]],
+			[tr("Knocked out"), str(_result.get("kills", 0))],
+			[tr("Time"), "%d:%02d" % [seconds / 60, seconds % 60]]]:
+		var panel := PanelContainer.new()
+		var style := ChunkyBox.make(Color("17264c"), Color("101c3b"), 16, 9, 4, 14, 12)
+		panel.add_theme_stylebox_override("panel", style)
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.custom_minimum_size.x = 170
+		var v := _box(true, 2)
+		panel.add_child(v)
+		for l in [_label(tile[0], 19, UiTheme.MUTED), _label(tile[1], 40, Color("ffd862") if won else UiTheme.PAPER, true, 8)]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		row.add_child(panel)
+	if not won and _result.get("winner", "") != "":
+		var w := _label(tr("%s won") % _result.winner, 22, UiTheme.MUTED)
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(w)
+	column.add_child(_gap(2))
+	var first := _button(column, tr("Play again"), func(): play.emit(), "PrimaryButton", 34, Vector2(0, 80))
+	_button(column, tr("Menu"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	return first
+
+## ---- settings ----
+func _settings() -> Control:
+	var column := _card(tr("Settings"), 1140, 14, true)
+	var tabs := _box(false, 14)
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(tabs)
+	var group := ButtonGroup.new()
+	var first: Control
+	for i in TABS.size():
+		var b := UiButton.make(tr(TABS[i]), "PlainButton", 23)
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == tab
+		b.custom_minimum_size = Vector2(200, 0)
+		b.pressed.connect(_show_tab.bind(i))
+		tabs.add_child(b)
+		if i == tab:
+			first = b
+	var rows := _box(true, 14)
+	rows.custom_minimum_size.y = 326
+	column.add_theme_constant_override("separation", 20)
+	column.add_child(rows)
+	match TABS[tab]:
+		"Graphics":
+			_choice(rows, "graphics", "Level", [["auto", tr("Auto")], ["low", tr("Low")], ["medium", tr("Medium")], ["high", tr("High")]])
+			var scales := [[0, tr("Auto")]]
+			for s in [50, 60, 70, 80, 90, 100]:
+				scales.append([s, "%d %%" % s])
+			_choice(rows, "scale", "3D resolution", scales)
+			_choice(rows, "window", "Display", [["window", tr("Window")], ["fullscreen", tr("Full screen")]])
+			_choice(rows, "fps", "Frame limit", [[0, tr("Display rate")], [30, "30"], [60, "60"], [120, "120"], [-1, tr("Unlimited")]])
+			_choice(rows, "show_fps", "Show frame rate", [[false, tr("Off")], [true, tr("On")]])
+		"Sound":
+			_slider(rows, "sound", "Effects volume", 0, 100, 5, func(v): return "%d %%" % v)
+			_slider(rows, "music", "Music volume", 0, 100, 5, func(v): return "%d %%" % v)
+		"Controls":
+			_slider(rows, "mouse", "Mouse speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
+			_choice(rows, "invert_y", "Invert vertical look", [[false, tr("Off")], [true, tr("On")]])
+		"Game":
+			_choice(rows, "bots", "Opponents", [[0, tr("Easy")], [1, tr("Normal")], [2, tr("Hard")]])
+			_choice(rows, "language", "Language", [["auto", tr("Automatic")], ["en", "English"], ["de", "Deutsch"]])
+			var note := _label(tr("Opponent strength counts from the next match."), 18, UiTheme.MUTED)
+			rows.add_child(note)
+	var lic := _button(column, tr("Licenses"), open.bind("licenses"), "PlainButton", 20, Vector2(200, 0))
+	lic.size_flags_horizontal = Control.SIZE_SHRINK_END
+	lic.name = "Licenses"
+	return first
+
+func _show_tab(i: int) -> void:
+	_click()
+	if i != tab:
+		tab = i
+		_build()
+
+func _row(to: Node, label: String) -> HBoxContainer:
+	var row := _box(false, 14)
+	row.custom_minimum_size.y = 54
+	to.add_child(row)
+	var l := _label(tr(label), 23)
+	l.custom_minimum_size.x = 290
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	return row
+
+func _choice(to: Node, key: String, label: String, options: Array) -> void:
+	var row := _row(to, label)
+	var group := ButtonGroup.new()
+	var now: Variant = setting(key)
+	for o in options:
+		var b := UiButton.make(o[1], "PlainButton", 20)
+		b.name = "%s_%s" % [key, str(o[0])]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = o[0] == now
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_choose.bind(key, o[0]))
+		row.add_child(b)
+
+func _slider(to: Node, key: String, label: String, from: float, till: float, step: float, show: Callable) -> void:
+	var row := _row(to, label)
+	var s := HSlider.new()
+	s.name = key
+	s.min_value = from
+	s.max_value = till
+	s.step = step
+	s.value = setting(key)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(s)
+	var out := _label(show.call(s.value), 26, UiTheme.PAPER, true)
+	out.custom_minimum_size.x = 100
+	out.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	out.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(out)
+	s.value_changed.connect(func(v: float):
+		out.text = show.call(v)
+		if DEFAULTS[key] is int:
+			_save(key, roundi(v))
+		else:
+			_save(key, snappedf(v, step)))
+
+func _save(key: String, v: Variant) -> void:
+	Prefs.put(key, v)
+	settings_changed.emit(key)
+
+func _choose(key: String, v: Variant) -> void:
+	_click()
+	_save(key, v)
+	if key == "language":
+		apply_language()
+		_build()
+
+## ---- how to play ----
+func _help() -> Control:
+	var column := _card(tr("How to play"), 1160, 18, true)
+	var sides := _box(false, 40)
+	column.add_child(sides)
+	var keys := _box(true, 9)
+	keys.custom_minimum_size.x = 440
+	sides.add_child(keys)
+	for k in [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"],
+			[[tr("Left click")], "Shoot or strike"], [[tr("Right click")], "Aim"], [["1", "2", "3", "4"], "Choose weapon"],
+			[["R"], "Reload"], [["Q"], "Sail (wall)"], [["E"], "Gangway (ramp)"], [["F"], "Raft (floor)"], [["Esc"], "Pause"]]:
+		var row := _box(false, 8)
+		var caps := _box(false, 6)
+		caps.custom_minimum_size.x = 190
+		for c in k[0]:
+			var cap := PanelContainer.new()
+			var style := ChunkyBox.make(UiTheme.PAPER, Color("c6d0ea"), 7, 3, 4, 9, 0)
+			cap.add_theme_stylebox_override("panel", style)
+			cap.custom_minimum_size.x = 36
+			var l := _label(c, 17, UiTheme.DEEP)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cap.add_child(l)
+			caps.add_child(cap)
+		row.add_child(caps)
+		row.add_child(_label(tr(k[1]), 19))
+		keys.add_child(row)
+	var rules := _box(true, 14)
+	rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sides.add_child(rules)
+	for r in [["Goal", "You play against 7 computer opponents. The last one left wins."],
+			["Tide", "The sea rises in stages. Being in the water costs health."],
+			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber."],
+			["Timber", "Strike trees, boats and barrels with the hook."],
+			["Buoys", "Blue: armor. Green: health. Brown: timber. Others: weapons."]]:
+		var block := _box(true, 0)
+		block.add_child(_label(tr(r[0]), 23, Color("ffd862"), true, 6))
+		var t := _label(tr(r[1]), 18)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 520
+		block.add_child(t)
+		rules.add_child(block)
+	return column.find_child("Back", true, false)
+
+## ---- licenses ----
+func _licenses() -> Control:
+	var column := _card(tr("Licenses"), 1120, 14, true)
+	var sides := _box(false, 22)
+	column.add_child(sides)
+	var list := _box(true, 12)
+	sides.add_child(list)
+	var group := ButtonGroup.new()
+	var doc := RichTextLabel.new()
+	var first: Control
+	for i in LICENSES.size():
+		var b := UiButton.make("%s\n%s" % [LICENSES[i][0], LICENSES[i][1]], "PlainButton", 20)
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == license
+		b.custom_minimum_size = Vector2(230, 0)
+		b.pressed.connect(func():
+			_click()
+			license = i
+			_read(doc))
+		list.add_child(b)
+		if i == license:
+			first = b
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", ChunkyBox.make(Color("101c3b"), Color("101c3b"), 16, 0, 0, 20, 14))
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sides.add_child(frame)
+	doc.custom_minimum_size.y = 500
+	doc.focus_mode = Control.FOCUS_ALL
+	doc.selection_enabled = false
+	doc.threaded = true
+	frame.add_child(doc)
+	_read(doc)
+	return first
+
+func _read(doc: RichTextLabel) -> void:
+	var path: String = LICENSES[license][2]
+	doc.text = FileAccess.get_file_as_string(path) if path != "" else _engine_licenses()
+	doc.scroll_to_line(0)
+
+## Godot's own license plus those of the libraries built into it.
+static func _engine_licenses() -> String:
+	var out := PackedStringArray([Engine.get_license_text()])
+	for c in Engine.get_copyright_info():
+		out.append("\n" + c.name)
+		for p in c.parts:
+			for who in p.copyright:
+				out.append("(c) " + who)
+			out.append(p.license)
+	var all := Engine.get_license_info()
+	for k in all:
+		out.append("\n" + k + "\n\n" + all[k])
+	return "\n".join(out)
