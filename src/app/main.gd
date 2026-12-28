@@ -12,6 +12,7 @@ var input := PlayerInput.new()
 var governor := Governor.new()
 var camera := ChaseCamera.new()
 var fighters: Array[ActorView] = []
+var footwork: Footwork
 var watched: Actor
 var playing := false        # a match is on screen, running or paused
 var _hud_layer := CanvasLayer.new()
@@ -75,7 +76,7 @@ func _new_island() -> void:
 	fx.setup(func(id: int) -> Vector3: return fighters[id].muzzle())
 	sounds.setup(func(id: int) -> Vector3: return session.sim.actors[id].position)
 	for a in session.sim.actors:
-		var v := ActorView.new()
+		var v: ActorView = ActorView.new()
 		add_child(v)
 		v.setup(a.id)
 		fighters.append(v)
@@ -84,6 +85,7 @@ func _new_island() -> void:
 	hud.setup(session.sim, session.me)
 	hud.visible = false
 	session.sim.event.connect(_on_event)
+	footwork = Footwork.new(session.sim, fx, sounds)
 	watched = session.me
 	playing = false
 	_apply_graphics()
@@ -181,7 +183,9 @@ func _watch_next(by: int) -> void:
 	hud.watch(watched)
 
 ## ---- every tick, every frame ----
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
+	if session.sim.running:
+		footwork.step(dt, camera.position)
 	if playing and not _bots_only and session.me.alive and session.sim.running:
 		session.send(input.command(session.me))
 
@@ -190,6 +194,7 @@ func _process(dt: float) -> void:
 	var sim := session.sim
 	var alpha := Engine.get_physics_interpolation_fraction() if sim.running else 1.0
 	world.set_tide(lerpf(sim.last_tide, sim.tide, alpha))
+	fx.set_tide(sim.tide)
 	sounds.set_tide(sim.tide)
 	for i in fighters.size():
 		fighters[i].update_from(sim.actors[i], alpha, dt)
