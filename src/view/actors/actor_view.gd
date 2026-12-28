@@ -83,7 +83,7 @@ func setup(actor_id: int) -> void:
 	_body_mat.shader = SHADER
 	_body_mat.set_shader_parameter("suit", colour)
 	_body_mat.set_shader_parameter("accent", colour.lerp(Look.CLOTH, 0.82))
-	_body_mat.set_shader_parameter("lamp", colour.lerp(Look.LAMP, 0.5))
+	_body_mat.set_shader_parameter("lamp", colour.lerp(Look.LAMP, 0.75))
 	_mesh.material_override = _body_mat
 	# the bent and fallen poses reach outside the rest box
 	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.6, -1.4), Vector3(2.8, 3.2, 2.8))

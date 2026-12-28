@@ -24,7 +24,7 @@ void fragment() {
 	float is_glass = key.b * (1.0 - key.r) * (1.0 - key.g);
 	vec3 base = mix(c, suit * c.g, is_suit);
 	base = mix(base, accent * c.r, is_accent);
-	base = mix(base, mix(vec3(0.13, 0.16, 0.24), lamp * 0.55, glow), is_glass);
+	base = mix(base, mix(vec3(0.13, 0.16, 0.24), lamp * 0.4, glow), is_glass);
 	float ao = max(mix(0.45, 1.0, COLOR.a), is_glass);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = albedo_of(base) * mix(shade_tint, vec3(1.0), ao);
@@ -35,7 +35,7 @@ void fragment() {
 	vec3 e = rim_color * f * rim * clamp(dot(NORMAL, up) * 0.5 + 0.5, 0.0, 1.0) * (0.3 + ALBEDO);
 	// hot middle, coloured edge
 	float core = facing * facing * facing;
-	e += mix(lamp, vec3(1.0, 0.95, 0.75), core * 0.45) * is_glass * glow * (0.45 + 0.45 * core);
+	e += mix(lamp, vec3(1.0, 0.95, 0.75), core * 0.45) * is_glass * glow * (0.72 + 0.4 * core);
 	EMISSION = e + vec3(1.0, 0.85, 0.7) * flash * 0.4;
 }
 

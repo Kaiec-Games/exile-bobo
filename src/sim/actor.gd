@@ -171,7 +171,7 @@ func _build(dt: float) -> void:
 		if fresh:
 			sim.event.emit({"type": "no_timber", "actor": id})
 		return
-	var t := sim.grid.target(self, cmd.build)
+	var t := sim.grid.target(self, cmd.build, fresh)
 	if t:
 		timber -= Rules.BUILD_COST
 		sim.grid.place(t, self)

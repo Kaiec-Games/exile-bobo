@@ -41,7 +41,7 @@ void fragment() {
 	float band = fract(h * 0.55 + big.g * 1.7);
 	vec3 stone = rock_color * vec3(0.87, 0.86, 0.77) * mix(0.86, 1.14, smoothstep(0.42, 0.5, band)) * mix(1.0, 1.1, smoothstep(0.55, 0.6, fine.r));
 	stone = mix(stone, stone * vec3(1.18, 1.05, 0.9), smoothstep(0.45, 0.65, big.b));
-	col = mix(col, col * 0.78, smoothstep(0.825, 0.815, steep) * (1.0 - rock));
+	col = mix(col, col * 0.85, smoothstep(0.803, 0.796, steep) * (1.0 - rock));
 	// rounded slabs: dark creases between them, a light upper lip
 	float slab = texture(noise_tex, vec2(p.x + p.y, h * 2.2) / 17.0).b;
 	stone *= 1.0 - smoothstep(0.47, 0.43, slab) * 0.22 + smoothstep(0.66, 0.69, slab) * 0.1;

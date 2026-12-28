@@ -252,6 +252,7 @@ func _apply_graphics() -> void:
 	governor.settle()
 	world.apply_quality()
 	fx.apply_quality()
+	builds.apply_quality()
 	for f in fighters:
 		f.apply_quality()
 

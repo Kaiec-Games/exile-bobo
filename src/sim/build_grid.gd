@@ -19,7 +19,8 @@ func _under(a: Actor) -> Piece:
 	return h.collider as Piece if h else null
 
 ## The slot a part of this kind would go to, or {} if there is none. Also used for the preview.
-func target(a: Actor, kind: int) -> Dictionary:
+## stack: a wall that already stands gets another one on top; not while a key is merely held.
+func target(a: Actor, kind: int, stack := true) -> Dictionary:
 	var f := a.forward()
 	var d := Vector2i(int(signf(f.x)), 0) if absf(f.x) > absf(f.z) else Vector2i(0, int(signf(f.z)))
 	var p := a.global_position
@@ -35,7 +36,7 @@ func target(a: Actor, kind: int) -> Dictionary:
 			if 2.0 - (Vector2(p.x, p.z) - mid).dot(Vector2(d)) < 0.8:
 				c += d
 			var e := c * 2 + d # edge between two cells
-			for tier in 3:
+			for tier in (3 if stack else 1):
 				var b := q + tier * Rules.STOREY
 				var k := _key(kind, e.x, e.y, b)
 				if not pieces.has(k):

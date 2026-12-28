@@ -24,13 +24,16 @@ void vertex() {
 			float head = age * size.z;
 			float tail = clamp(head - size.y, 0.0, d);
 			head = min(head, d);
-			world = origin + aim(dir) * vec3(VERTEX.xy * size.x, mix(tail, head, z));
+			world = origin + dir * mix(tail, head, z);
+			// never wider than a thin line on screen, however close it passes the camera
+			float w = min(size.x, distance(world, CAMERA_POSITION_WORLD) * 0.005);
+			world += aim(dir) * vec3(VERTEX.xy * w, 0.0);
 			col = vec4(mix(COLOR.rgb * vec3(1.0, 0.75, 0.55), vec3(1.0, 0.98, 0.9), z * z), mix(0.55, 1.0, z));
 		} else if (mode < 1.5) {
 			float grow = 1.0 - pow(1.0 - min(t / 0.2, 1.0), 3.0);
 			float w = size.x * (1.0 - smoothstep(0.3, 1.0, t)) * grow;
 			world = origin + vec3(VERTEX.x * w, z * size.y * grow, VERTEX.y * w);
-			col = vec4(mix(vec3(1.0, 0.95, 0.75), COLOR.rgb, min(z * 3.0, 1.0)), 0.88 * (1.0 - z * 0.8));
+			col = vec4(mix(vec3(1.0, 0.95, 0.75), COLOR.rgb, min(z * 3.0, 1.0)), 0.6 * (1.0 - z) * (1.0 - t));
 		} else {
 			float w = size.x * (1.0 - t);
 			world = origin + aim(dir) * vec3(VERTEX.xy * w, z * d);

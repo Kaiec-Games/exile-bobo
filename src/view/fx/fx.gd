@@ -351,8 +351,8 @@ func _pickup(at: Vector3, loot: Dictionary) -> void:
 
 func _out(at: Vector3, actor: int) -> void:
 	var c: Color = Look.ACTORS[actor % Look.ACTORS.size()]
-	_streak.add(at - Vector3(0, 0.9, 0), Vector3.UP, clock, 1.3, 0.0, Vector3(0.65, 11.0, 0), Color("ffc642"), Color(1, 0, 0, 0))
-	_streak.add(at - Vector3(0, 0.9, 0), Vector3.UP, clock, 0.9, 0.0, Vector3(0.22, 14.0, 0), Color("ffe066"), Color(1, 0, 0, 0))
+	_streak.add(at - Vector3(0, 0.9, 0), Vector3.UP, clock, 1.3, 0.0, Vector3(0.8, 7.0, 0), Color("ffc642"), Color(1, 0, 0, 0))
+	_streak.add(at - Vector3(0, 0.9, 0), Vector3.UP, clock, 0.9, 0.0, Vector3(0.35, 9.0, 0), Color("ffe066"), Color(1, 0, 0, 0))
 	_glint(at + Vector3(0, 0.3, 0), 1.0, 0.22, Look.LAMP)
 	_ringfx(at - Vector3(0, 0.9, 0), Vector3.UP, 2.6, 0.35, 0.5, Look.LAMP)
 	_ringfx(at, Vector3.UP, 1.5, 0.22, 0.4, c, 0.06)

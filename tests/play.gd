@@ -107,6 +107,7 @@ func fight(me: Actor) -> void:
 	var lt := Time.get_ticks_usec(); var t0 := lt; var shot_done := false
 	while Time.get_ticks_usec() - t0 < 6_000_000:
 		me.hp = 100.0
+		if fmod((Time.get_ticks_usec() - t0) / 1e6, 2.0) < 1.0: m.input._fire = true
 		await process_frame
 		var now := Time.get_ticks_usec(); ms.append((now - lt) / 1000.0); lt = now
 		draws = maxi(draws, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
