@@ -18,7 +18,8 @@ var visible := false
 
 func _init(f: Fighter) -> void:
 	me = f
-	skill = randf_range(0.25, 0.8)
+	var level := 1 if f.main.auto else Prefs.choice("bots", 1, 3)
+	skill = randf_range(0.25, 0.8) + [-0.2, 0.0, 0.2][level]
 	t_think = randf() * 0.2
 
 func on_hurt(by: Fighter) -> void:

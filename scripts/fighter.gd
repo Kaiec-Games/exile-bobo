@@ -10,6 +10,7 @@ const WEAPONS := [
 const TIER_MULT := [0.0, 1.0, 1.2, 1.4]
 const COST := 10
 const SPEED := 7.0
+const HURT := [0.6, 1.0, 1.35] # damage the player takes: easy, normal, hard
 
 var main: Node3D
 var is_player := false
@@ -216,7 +217,7 @@ func _apply_hit(hit: Dictionary, w: Dictionary) -> void:
 		timber = mini(timber + 24, 500)
 		main.harvest(o as Node3D, hit.position)
 		if is_player:
-			main.toast("+24 timber")
+			main.toast(tr("+%d timber") % 24)
 	else:
 		main.puff(hit.position, Color("cbbf9d"))
 
@@ -224,6 +225,8 @@ func hurt(d: float, by: Fighter, water := false) -> void:
 	if not alive or not main.running:
 		return
 	if not water:
+		if is_player and by:
+			d *= HURT[Prefs.choice("bots", 1, 3)]
 		var s := minf(shell, d)
 		shell -= s
 		d -= s
@@ -297,7 +300,7 @@ func _cell_target(kind: String, c: Vector2i, b: float, d: Vector2i) -> Dictionar
 func try_build(kind: String) -> bool:
 	if not alive or timber < COST:
 		if is_player and alive:
-			main.toast("Not enough timber - use the Hook on kelp and wrecks")
+			main.toast(tr("Not enough timber: use the hook on kelp and wrecks"))
 			main.play("dry", eye(), -8.0)
 		return false
 	var t := build_target(kind)
@@ -314,21 +317,21 @@ func give(l: Dictionary) -> void:
 			if l.tier > tiers[l.id]:
 				tiers[l.id] = l.tier
 				ammo[l.id] = WEAPONS[l.id].mag
-				msg = "%s %s" % [main.TIERS[l.tier], WEAPONS[l.id].name]
+				msg = "%s · %s" % [tr(WEAPONS[l.id].name), tr(main.TIERS[l.tier])]
 				if brain and weapon == 1 and l.id == 3:
 					select(3)
 			else:
 				timber = mini(timber + 40, 500)
-				msg = "+40 timber"
+				msg = tr("+%d timber") % 40
 		"shell":
 			shell = minf(shell + 50, 100)
-			msg = "+50 shell"
+			msg = tr("+%d armor") % 50
 		"mend":
 			hp = minf(hp + 45, 100)
-			msg = "+45 health"
+			msg = tr("+%d health") % 45
 		"timber":
 			timber = mini(timber + 60, 500)
-			msg = "+60 timber"
+			msg = tr("+%d timber") % 60
 	if is_player:
 		main.toast(msg)
 	main.play("loot", eye(), -8.0)

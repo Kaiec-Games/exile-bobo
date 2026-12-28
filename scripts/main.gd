@@ -38,6 +38,8 @@ var auto := false
 
 func _ready() -> void:
 	randomize()
+	Texts.install()
+	Prefs.apply_sound()
 	auto = OS.get_cmdline_user_args().has("--auto")
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
@@ -113,10 +115,11 @@ ALBEDO=mix(vec3(0.03,0.26,0.32),vec3(0.13,0.52,0.52),w*0.5+0.5)+vec3(0.32)*smoot
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if hud and hud.screen != "menu":
-			hud.show_menu()
-		else:
-			get_tree().quit()
+		if hud:
+			hud.go_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("mobile")):
+		if hud:
+			hud.pause()
 
 ## ---- island ----
 func height(x: float, z: float) -> float:
@@ -269,7 +272,7 @@ func start_match() -> void:
 	names.shuffle()
 	for i in 8:
 		var f := Fighter.new()
-		f.setup(self, i == 0 and not auto, "You" if i == 0 else names[i], Color(COLS[i]))
+		f.setup(self, i == 0 and not auto, tr("You") if i == 0 and not auto else names[i], Color(COLS[i]))
 		arena.add_child(f)
 		var a := TAU * i / 8.0
 		var p := Vector3.ZERO
@@ -331,9 +334,12 @@ func on_out(f: Fighter, by: Fighter) -> void:
 	var left := alive_count()
 	if by:
 		by.kills += 1
-		hud.feed("%s put out %s" % [by.display_name, "your light" if f == player else f.display_name + "'s light"])
+		if by == player:
+			hud.feed(tr("You beat %s") % f.display_name)
+		else:
+			hud.feed(tr("%s beat %s") % [by.display_name, tr("you") if f == player else f.display_name])
 	else:
-		hud.feed("The tide took %s" % ("you" if f == player else f.display_name))
+		hud.feed(tr("The tide took %s") % (tr("you") if f == player else f.display_name))
 	play("out", f.global_position, 0.0)
 	puff(f.eye(), Color("ffe9a8"), 26)
 	var p := f.global_position
@@ -344,6 +350,7 @@ func on_out(f: Fighter, by: Fighter) -> void:
 	f.collision_mask = 0
 	if f == player:
 		placed = left + 1
+		_record()
 		_spect = by if by and by.alive else null
 	if auto:
 		print("OUT %s by %s left=%d t=%.0f tide=%.1f stage=%d pieces=%d" % [f.display_name, by.display_name if by else "tide", left, match_time, tide, stage, pieces.size()])
@@ -351,15 +358,24 @@ func on_out(f: Fighter, by: Fighter) -> void:
 		running = false
 		if player.alive:
 			placed = 1
+			_record()
 		play("win" if player.alive else "tide", cam.global_position, 0.0)
 		for q in fighters:
 			if q.alive:
 				hud.winner = q.display_name
 				if auto:
 					print("WINNER ", q.display_name, " t=", int(match_time))
+					get_tree().quit()
 		hud.show_end()
 	elif f == player:
 		hud.show_end()
+
+func _record() -> void:
+	if auto:
+		return
+	Prefs.put("matches", Prefs.value("matches", 0) + 1)
+	if placed == 1:
+		Prefs.put("wins", Prefs.value("wins", 0) + 1)
 
 func _process(dt: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
@@ -387,7 +403,7 @@ func _tide(dt: float) -> void:
 		tide_from = tide
 		phase_t = RISE
 		play("tide", cam.global_position, 2.0)
-		hud.toast("The tide is rising!")
+		hud.toast(tr("The tide is rising!"))
 
 func _loot(dt: float) -> void:
 	_loot_t -= dt
