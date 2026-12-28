@@ -3,7 +3,7 @@ class_name Texts
 
 const DE := {
 	# menus
-	"Build upwards. Stay dry.": "Baue nach oben. Bleib trocken.",
+	"Be the last one left on a sinking island.": "Bleib als Letzter auf der sinkenden Insel.",
 	"Play": "Spielen", "Play again": "Noch einmal", "How to play": "Anleitung", "Settings": "Einstellungen", "Quit": "Beenden",
 	"Licenses": "Lizenzen", "Back": "Zurück", "Menu": "Menü", "Continue": "Weiter", "End match": "Runde beenden", "Paused": "Pause",
 	"Matches won: %d of %d": "Gewonnene Runden: %d von %d",

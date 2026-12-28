@@ -204,7 +204,7 @@ func _home() -> Control:
 	title_.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_.draw.connect(_draw_title.bind(title_))
 	column.add_child(title_)
-	var sub := _label(tr("Build upwards. Stay dry."), 21, UiTheme.PAPER, false, 6)
+	var sub := _label(tr("Be the last one left on a sinking island."), 21, UiTheme.PAPER, false, 6)
 	column.add_child(sub)
 	column.add_child(_gap(14))
 	var first := _button(column, tr("Play"), func(): play.emit(), "PrimaryButton", 38, Vector2(330, 88))
