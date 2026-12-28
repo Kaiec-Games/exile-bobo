@@ -1,0 +1,32 @@
+# Architecture
+
+Three layers. Arrows only point downwards: the simulation knows nothing about the others.
+
+    app   main, player input, camera, settings            src/app
+    view  island, fighters, buildings, effects, sound     src/view      ui  HUD, menus   src/ui
+    ----------------------------------------------------------------
+    net   how commands reach the simulation               src/net
+    sim   rules, bots, collision; runs without a window   src/sim
+
+- **One way in:** every fighter is steered by a `Command` per tick (keyboard, bot or network). `Command.encode()` is 11 bytes.
+- **Two ways out:** views read state (`MatchSim`, `Actor`) and react to `MatchSim.event`. The list of events is at the top of `match_sim.gd`. Views never change simulation state.
+- **The island is a seed.** `Island.new(seed)` gives heights, places and props, identical for collision and picture.
+- **Fixed tick, free frame rate.** The simulation runs at 60 ticks. Views draw between the last two ticks: `lerp(actor.last_pos, actor.position, alpha)`. Drawing raw positions is what made the prototype judder.
+- **Quality** is a table (`src/app/quality.gd`). Views read `Quality.now` in `apply_quality()`, which may be called at any time.
+
+## View interfaces
+| Class | File | Methods |
+|---|---|---|
+| `WorldView` (Node3D) | `src/view/world/world_view.gd` | `setup(island)`, `apply_quality()`, `set_tide(y)`, `prop_hit(id)`, `remove_prop(id)`; owns sun, environment, sky, water, ground, plants, props |
+| `ActorView` (Node3D) | `src/view/actors/actor_view.gd` | `setup(id)`, `apply_quality()`, `update_from(actor, alpha, dt)`, `on_event(e)` (events of this actor), `muzzle() -> Vector3` |
+| `BuildView` (Node3D) | `src/view/build_view.gd` | `on_event(e)` for built, piece_hurt, broken, crate, crate_gone, pickup; `show_ghost(kind, xf, affordable)`, `hide_ghost()`; `piece_position(id)` |
+| `Fx` (Node3D) | `src/view/fx/fx.gd` | `setup(muzzle: Callable)` (actor id -> Vector3), `apply_quality()`, `on_event(e, me)` (me: own actor id) |
+| `Sounds` (Node3D) | `src/view/fx/sounds.gd` | `setup(position_of: Callable)` (actor id -> Vector3), `on_event(e, me)`, `ui(name)`, `set_tide(y)`, `music(on)` |
+| `Hud` (Control) | `src/ui/hud.gd` | `setup(sim, me: Actor)`, `on_event(e)`; draws one match |
+| `Menus` (Control) | `src/ui/menus.gd` | `open(page)`, `close()`, `back()`, `show_result(sim, me)`; signals `play`, `resume`, `leave`, `quit`, `settings_changed(key)` |
+
+## Performance budget (whole frame, level "low")
+150 draw calls, 200,000 triangles, no real shadows, no screen-reading shaders, no allocation of nodes during play (pools, MultiMesh). "high" may use 450 draw calls and 900,000 triangles.
+
+## Towards multiplayer
+A server runs `MatchSim` headless and takes `Command` packets; clients send commands, receive seed, state and events, and feed the same views. Missing so far: transport, state packets, prediction for the own fighter.

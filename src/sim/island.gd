@@ -1,0 +1,177 @@
+class_name Island
+extends RefCounted
+## The island as pure data, fully determined by its seed: heights, places, props, spawns.
+## Simulation (collision) and view (meshes) both read it, so a server only has to send the seed.
+
+const HALF := 104.0
+const STEP := 2.0
+const N := int(HALF * 2 / STEP)   # cells per side; there are N + 1 height samples
+
+## kind -> collision boxes [size, centre] or a trunk {radius, height}; timber = hook hits it survives (0: cannot be harvested).
+## Models must fit these sizes. Origin is on the ground, front is -Z.
+const PROPS := {
+	"palm": {"radius": 0.4, "height": 6.5, "timber": 5},
+	"pine": {"radius": 0.5, "height": 8.0, "timber": 6},
+	"bush": {"timber": 0},
+	"rock": {"radius": 1.5, "height": 2.0, "timber": 0},
+	"cliff": {"boxes": [[Vector3(4.4, 4.0, 3.2), Vector3(0, 1.8, 0)]], "timber": 0},
+	"boat": {"boxes": [[Vector3(2.4, 1.7, 5.4), Vector3(0, 0.85, 0)]], "timber": 6},
+	"barrels": {"boxes": [[Vector3(2.0, 1.3, 1.4), Vector3(0, 0.65, 0)]], "timber": 3},
+	# a hut 8 x 6, walls 3 high, doorways 2 wide in front (-Z) and back
+	"hut": {"boxes": [
+		[Vector3(0.3, 3.2, 6.0), Vector3(-3.85, 1.6, 0)], [Vector3(0.3, 3.2, 6.0), Vector3(3.85, 1.6, 0)],
+		[Vector3(3.0, 3.2, 0.3), Vector3(-2.5, 1.6, -2.85)], [Vector3(3.0, 3.2, 0.3), Vector3(2.5, 1.6, -2.85)],
+		[Vector3(3.0, 3.2, 0.3), Vector3(-2.5, 1.6, 2.85)], [Vector3(3.0, 3.2, 0.3), Vector3(2.5, 1.6, 2.85)],
+		[Vector3(9.0, 0.3, 7.0), Vector3(0, 3.35, 0)]], "timber": 0},
+	# tower 5 m wide and 17 high, solid
+	"lighthouse": {"boxes": [[Vector3(5.0, 17.0, 5.0), Vector3(0, 8.5, 0)]], "timber": 0},
+	# big hull lying on the beach, 7 wide, 20 long, deck at 4 m
+	"shipwreck": {"boxes": [[Vector3(6.4, 4.0, 18.0), Vector3(0, 2.0, 0)], [Vector3(0.8, 9.0, 0.8), Vector3(0, 8.0, 1.0)]], "timber": 0},
+	# jetty 3 wide, 14 long, walkway top at 1.2 m
+	"pier": {"boxes": [[Vector3(3.0, 0.3, 14.0), Vector3(0, 1.05, 0)]], "timber": 0},
+}
+
+var seed_value := 0
+var heights := PackedFloat32Array()     # (N+1)^2, row by row along z
+var top := 0.0
+var places: Array[Dictionary] = []      # {kind, pos: Vector3, radius}
+var props: Array[Dictionary] = []       # {kind, xf: Transform3D, scale: float}; the index is the prop's id
+var spawns: Array[Vector3] = []
+var _noise := FastNoiseLite.new()
+var _fine := FastNoiseLite.new()
+
+func _init(s: int) -> void:
+	seed_value = s
+	var rng := RandomNumberGenerator.new()
+	rng.seed = s
+	_noise.seed = s & 0x7fffffff
+	_noise.frequency = 0.016
+	_noise.fractal_octaves = 3
+	_fine.seed = (s + 7) & 0x7fffffff
+	_fine.frequency = 0.05
+	_choose_places(rng)
+	heights.resize((N + 1) * (N + 1))
+	for j in N + 1:
+		for i in N + 1:
+			var h := _shape(i * STEP - HALF, j * STEP - HALF)
+			heights[j * (N + 1) + i] = h
+			top = maxf(top, h)
+	for p in places:
+		p.pos.y = height(p.pos.x, p.pos.z)
+	_choose_spawns()
+	_furnish(rng)
+
+## Ground height exactly as meshed: the same two triangles per cell as the collision and the picture.
+func height(x: float, z: float) -> float:
+	var fx := clampf((x + HALF) / STEP, 0, N - 0.001)
+	var fz := clampf((z + HALF) / STEP, 0, N - 0.001)
+	var i := int(fx)
+	var j := int(fz)
+	fx -= i
+	fz -= j
+	var o := j * (N + 1) + i
+	var a := heights[o]
+	var b := heights[o + 1]
+	var c := heights[o + N + 1]
+	var d := heights[o + N + 2]
+	if fx + fz <= 1.0:
+		return a + (b - a) * fx + (c - a) * fz
+	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
+
+func normal(x: float, z: float) -> Vector3:
+	return Vector3(height(x - 1, z) - height(x + 1, z), 2.0, height(x, z - 1) - height(x, z + 1)).normalized()
+
+func _natural(x: float, z: float) -> float:
+	var r := Vector2(x, z).length() + _noise.get_noise_2d(x * 0.7 + 300, z * 0.7) * 16.0
+	var t := clampf(1.0 - r / 96.0, 0.0, 1.0)
+	var h := -6.0 + 9.0 * smoothstep(0.0, 0.22, t) + 19.0 * pow(maxf(0.0, t - 0.12) / 0.88, 1.25)
+	h += _noise.get_noise_2d(x, z) * 10.0 * smoothstep(0.1, 0.4, t)
+	h += _fine.get_noise_2d(x, z) * 0.7 * smoothstep(0.1, 0.3, t)
+	# soft terraces: flat ground to build on, slopes in between
+	var s := 3.5
+	var f := fposmod(h, s) / s
+	return lerpf(h, (floorf(h / s) + smoothstep(0.25, 0.75, f)) * s, 0.6)
+
+func _shape(x: float, z: float) -> float:
+	var h := _natural(x, z)
+	for p in places:
+		var d := Vector2(x - p.pos.x, z - p.pos.z).length()
+		h = lerpf(p.pos.y, h, smoothstep(p.radius * 0.75, p.radius * 1.5, d))
+	return h
+
+func _choose_places(rng: RandomNumberGenerator) -> void:
+	var a := rng.randf() * TAU
+	var plan := [["lighthouse", 14.0, 9.0, 1.5], ["village", 46.0, 19.0, 0.0], ["village", 44.0, 16.0, 2.4], ["wreck", 74.0, 12.0, 4.2]]
+	for q in plan:
+		var ang: float = a + q[3]
+		var p := Vector3(cos(ang) * q[1], 0, sin(ang) * q[1])
+		p.y = maxf(_natural(p.x, p.z), 2.2 if q[0] == "wreck" else 5.0)
+		places.append({"kind": q[0], "pos": p, "radius": q[2]})
+
+func _choose_spawns() -> void:
+	for i in Rules.ACTORS:
+		var d := Vector2.from_angle(TAU * i / Rules.ACTORS)
+		var p := Vector3.ZERO
+		for r in range(76, 30, -3):
+			p = Vector3(d.x * r, 0, d.y * r)
+			p.y = height(p.x, p.z)
+			if p.y > 2.0:
+				break
+		spawns.append(p)
+
+func _add(kind: String, x: float, z: float, yaw: float, s := 1.0, sink := 0.12) -> void:
+	props.append({"kind": kind, "xf": Transform3D(Basis(Vector3.UP, yaw), Vector3(x, height(x, z) - sink, z)), "scale": s})
+
+func _furnish(rng: RandomNumberGenerator) -> void:
+	for p in places:
+		var c: Vector3 = p.pos
+		var out := atan2(c.x, c.z)
+		match p.kind:
+			"lighthouse":
+				_add("lighthouse", c.x, c.z, rng.randf() * TAU)
+			"wreck":
+				_add("shipwreck", c.x, c.z, out + 0.7, 1.0, 0.5)
+				var q: Vector3 = c + Vector3(sin(out + 1.6), 0, cos(out + 1.6)) * 12.0
+				_add("barrels", q.x, q.z, 0.5)
+			"village":
+				var n := 4 if p.radius > 17 else 3
+				var turn := rng.randf() * TAU
+				for i in n:
+					var a := turn + TAU * i / n
+					var q: Vector3 = c + Vector3(sin(a), 0, cos(a)) * (p.radius * 0.62)
+					_add("hut", q.x, q.z, a, 1.0, 0.05)
+				_add("barrels", c.x + 1.5, c.z, rng.randf() * TAU)
+				_add("boat", c.x - 3.0, c.z + 1.0, rng.randf() * TAU)
+	var tries := 0
+	var want := {"palm": 46, "pine": 60, "rock": 26, "cliff": 9, "boat": 5, "bush": 90, "barrels": 6}
+	for kind in want:
+		var left: int = want[kind]
+		while left > 0 and tries < 6000:
+			tries += 1
+			var x := rng.randf_range(-88, 88)
+			var z := rng.randf_range(-88, 88)
+			var y := height(x, z)
+			var fits := false
+			match kind:
+				"palm": fits = y > 0.9 and y < 5.5
+				"pine": fits = y > 5.0 and _noise.get_noise_2d(x * 2.2, z * 2.2) > -0.08
+				"boat": fits = y > 0.6 and y < 3.0
+				"cliff": fits = y > 5.0 and normal(x, z).y < 0.9
+				_: fits = y > 1.0
+			if not fits or (normal(x, z).y < 0.8 and kind != "cliff") or _taken(x, z, 1.2 if kind == "bush" else 3.2):
+				continue
+			_add(kind, x, z, rng.randf() * TAU, rng.randf_range(0.85, 1.2))
+			left -= 1
+
+func _taken(x: float, z: float, gap: float) -> bool:
+	var p := Vector2(x, z)
+	for q in places:
+		if p.distance_to(Vector2(q.pos.x, q.pos.z)) < q.radius + 1.0:
+			return true
+	for s in spawns:
+		if p.distance_to(Vector2(s.x, s.z)) < 4.5:
+			return true
+	for q in props:
+		if p.distance_to(Vector2(q.xf.origin.x, q.xf.origin.z)) < gap:
+			return true
+	return false

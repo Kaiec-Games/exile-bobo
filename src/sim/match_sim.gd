@@ -1,0 +1,295 @@
+class_name MatchSim
+extends Node3D
+## The authoritative match. Runs without window, camera or sound; everything visible reacts to `event` and reads state.
+##
+## Events (Dictionary, "type" first):
+##   fire {actor, weapon, ends}            weapon {actor, weapon}       reload {actor, time}      jump {actor}
+##   hit {actor, by, damage, head, at}     hurt_water is silent         impact {at, normal, what: "ground"|"prop"|"piece", by}
+##   built {piece, kind, xf, actor}        piece_hurt {piece, hp 0..1}  broken {piece}            no_timber {actor}
+##   harvest {prop, at, actor, amount, left}                            crate {crate, at, loot}   crate_gone {crate}
+##   pickup {actor, crate, loot}           out {actor, by or -1, place} tide {stage}              over {winner}
+
+signal event(e: Dictionary)
+
+var island: Island
+var rng := RandomNumberGenerator.new()
+var grid: BuildGrid
+var actors: Array[Actor] = []
+var crates := {}            # id -> {pos: Vector3, loot: Dictionary}
+var bot_level := 1          # 0 easy, 1 normal, 2 hard
+var running := false        # false before the start, while paused and after the end
+var over := false
+var tick := 0
+var time := 0.0
+var tide := 0.0
+var last_tide := 0.0
+var stage := 0
+var rising := false
+var phase_left := Rules.CALM
+var phase_length := Rules.CALM
+var _tide_from := 0.0
+var _next_crate := 1
+var _props := {}            # id -> {body, left}
+
+const BOT_NAMES := ["Brindle", "Osk", "Merrow", "Tansy", "Quill", "Bosun", "Fenn", "Pim", "Sorrel"]
+
+## people: names of human players; bots fill up the rest.
+func setup(map_seed: int, people: PackedStringArray, level := 1) -> void:
+	rng.seed = map_seed
+	bot_level = level
+	island = Island.new(map_seed)
+	grid = BuildGrid.new(self)
+	_make_ground()
+	for i in island.props.size():
+		_make_prop(i)
+	var names := BOT_NAMES.duplicate()
+	for i in Rules.ACTORS:
+		var a := Actor.new()
+		a.sim = self
+		a.id = i
+		if i < people.size():
+			a.title = people[i]
+		else:
+			a.title = names.pop_at(rng.randi() % names.size())
+			a.bot = Bot.new(a)
+		add_child(a)
+		a.position = island.spawns[i] + Vector3.UP * 0.6
+		a.last_pos = a.position
+		a.yaw = atan2(island.spawns[i].x, island.spawns[i].z)
+		a.cmd.yaw = a.yaw
+		actors.append(a)
+
+## Separate from setup so that a view can connect first and miss nothing.
+func start() -> void:
+	for p in island.places:
+		for i in 3:
+			var q: Vector3 = p.pos + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * p.radius * 0.7
+			add_crate(_on_ground(q))
+	for i in 22:
+		add_crate(dry_point(1.0))
+	running = true
+
+func _physics_process(dt: float) -> void:
+	if not running:
+		return
+	tick += 1
+	time += dt
+	_move_tide(dt)
+	for a in actors:
+		if a.alive:
+			if a.bot:
+				a.bot.think(dt)
+			a.step(dt)
+	if tick % 6 == 0:
+		_check_crates()
+
+## ---- questions ----
+func ray(from: Vector3, to: Vector3, mask: int, skip: CollisionObject3D = null) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask)
+	if skip:
+		q.exclude = [skip.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+func alive_count() -> int:
+	var n := 0
+	for a in actors:
+		n += int(a.alive)
+	return n
+
+func _on_ground(p: Vector3) -> Vector3:
+	p.y = island.height(p.x, p.z)
+	return p
+
+func dry_point(margin := 2.5) -> Vector3:
+	var best := _on_ground(Vector3.ZERO)
+	for i in 30:
+		var p := _on_ground(Vector3(rng.randf_range(-80, 80), 0, rng.randf_range(-80, 80)))
+		if p.y > tide + margin:
+			return p
+		if p.y > best.y:
+			best = p
+	return best
+
+func higher_ground(from: Vector3) -> Vector3:
+	var best := _on_ground(from)
+	for r in [5.0, 10.0, 18.0]:
+		for i in 10:
+			var p := _on_ground(from + Vector3(cos(TAU * i / 10), 0, sin(TAU * i / 10)) * r)
+			if p.y > best.y:
+				best = p
+	return best
+
+## Position of the nearest crate within limit, or null.
+func nearest_crate(p: Vector3, limit: float) -> Variant:
+	var best: Variant = null
+	for c in crates.values():
+		var d := p.distance_to(c.pos)
+		if d < limit and c.pos.y > tide:
+			limit = d
+			best = c.pos
+	return best
+
+## ---- consequences ----
+func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
+	var o: Object = hit.collider
+	var dmg: float = w.dmg * Rules.TIER_FACTOR[by.tiers[by.weapon]] * (Rules.BOT_DAMAGE if by.bot else 1.0)
+	if o is Actor:
+		var a := o as Actor
+		var head: bool = hit.position.y > a.global_position.y + Rules.HEAD
+		if head:
+			dmg *= Rules.HEAD_FACTOR
+		if by.bot and not a.bot:
+			dmg *= Rules.BOT_DAMAGE_TO_HUMANS[bot_level]
+		event.emit({"type": "hit", "actor": a.id, "by": by.id, "damage": dmg, "head": head, "at": hit.position})
+		damage(a, dmg, by)
+		return
+	var what := "ground"
+	if o is Piece:
+		what = "piece"
+		grid.hurt(o as Piece, dmg * (2.6 if by.weapon == 0 else 1.0))
+	elif o.has_meta("prop"):
+		what = "prop"
+		if by.weapon == 0:
+			_harvest(o.get_meta("prop"), by, hit.position)
+	event.emit({"type": "impact", "at": hit.position, "normal": hit.normal, "what": what, "by": by.id})
+
+func damage(a: Actor, d: float, by: Actor, water := false) -> void:
+	if not a.alive or not running:
+		return
+	if not water:
+		var s := minf(a.armor, d)
+		a.armor -= s
+		d -= s
+	a.hp -= d
+	if a.bot and by:
+		a.bot.on_hurt(by)
+	if a.hp <= 0:
+		_out(a, by)
+
+func _out(a: Actor, by: Actor) -> void:
+	a.hp = 0
+	a.alive = false
+	a.place = alive_count() + 1
+	a.collision_layer = 0
+	a.collision_mask = 0
+	if by:
+		by.kills += 1
+	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place})
+	if a.global_position.y > tide:
+		add_crate(a.global_position)
+	if alive_count() == 1:
+		running = false
+		over = true
+		for b in actors:
+			if b.alive:
+				b.place = 1
+				event.emit({"type": "over", "winner": b.id})
+
+func _harvest(prop: int, by: Actor, at: Vector3) -> void:
+	var p: Dictionary = _props.get(prop, {})
+	if p.is_empty() or p.left <= 0:
+		return
+	p.left -= 1
+	by.timber = mini(by.timber + 24, Rules.MAX_TIMBER)
+	event.emit({"type": "harvest", "prop": prop, "at": at, "actor": by.id, "amount": 24, "left": p.left})
+	if p.left == 0:
+		p.body.queue_free()
+		_props.erase(prop)
+
+func add_crate(p: Vector3) -> void:
+	var r := rng.randf()
+	var loot := {"type": "timber"}
+	if r < 0.46:
+		loot = {"type": "weapon", "id": [1, 2, 2, 3][rng.randi() % 4], "tier": 1 + int(rng.randf() < 0.45) + int(rng.randf() < 0.15)}
+	elif r < 0.66:
+		loot = {"type": "armor"}
+	elif r < 0.8:
+		loot = {"type": "health"}
+	crates[_next_crate] = {"pos": p, "loot": loot}
+	event.emit({"type": "crate", "crate": _next_crate, "at": p, "loot": loot})
+	_next_crate += 1
+
+func _check_crates() -> void:
+	for id in crates.keys():
+		var c: Dictionary = crates[id]
+		if c.pos.y < tide - 1.0:
+			crates.erase(id)
+			event.emit({"type": "crate_gone", "crate": id})
+			continue
+		for a in actors:
+			if a.alive and a.global_position.distance_to(c.pos) < 1.9:
+				crates.erase(id)
+				event.emit({"type": "pickup", "actor": a.id, "crate": id, "loot": a.take(c.loot)})
+				break
+
+func _move_tide(dt: float) -> void:
+	last_tide = tide
+	phase_left -= dt
+	if rising:
+		tide = _tide_from + Rules.RISE_BY * (1.0 - clampf(phase_left / Rules.RISE, 0, 1))
+		if phase_left <= 0:
+			rising = false
+			phase_length = maxf(Rules.CALM - stage * Rules.CALM_STEP, 6.0)
+			phase_left = phase_length
+	elif phase_left <= 0:
+		rising = true
+		stage += 1
+		_tide_from = tide
+		phase_length = Rules.RISE
+		phase_left = phase_length
+		event.emit({"type": "tide", "stage": stage})
+
+## ---- collision world ----
+func _make_ground() -> void:
+	var f := PackedVector3Array()
+	var n := Island.N
+	var h := island.heights
+	for j in n:
+		for i in n:
+			var o := j * (n + 1) + i
+			var x := i * Island.STEP - Island.HALF
+			var z := j * Island.STEP - Island.HALF
+			var a := Vector3(x, h[o], z)
+			var b := Vector3(x + Island.STEP, h[o + 1], z)
+			var c := Vector3(x, h[o + n + 1], z + Island.STEP)
+			var d := Vector3(x + Island.STEP, h[o + n + 2], z + Island.STEP)
+			f.append_array([a, b, c, b, d, c])
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(f)
+	var s := StaticBody3D.new()
+	s.collision_layer = Rules.L_WORLD
+	s.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	s.add_child(cs)
+	add_child(s)
+
+func _make_prop(id: int) -> void:
+	var p: Dictionary = island.props[id]
+	var spec: Dictionary = Island.PROPS[p.kind]
+	var s := StaticBody3D.new()
+	s.collision_layer = Rules.L_WORLD
+	s.collision_mask = 0
+	s.set_meta("prop", id)
+	if spec.has("radius"):
+		var c := CylinderShape3D.new()
+		c.radius = spec.radius * p.scale
+		c.height = spec.height * p.scale
+		_add_shape(s, c, Vector3(0, c.height / 2, 0))
+	for b in spec.get("boxes", []):
+		var x := BoxShape3D.new()
+		x.size = b[0] * p.scale
+		_add_shape(s, x, b[1] * p.scale)
+	if s.get_child_count() == 0:
+		s.free()
+		return
+	s.transform = p.xf
+	add_child(s)
+	if spec.timber > 0:
+		_props[id] = {"body": s, "left": spec.timber}
+
+func _add_shape(s: StaticBody3D, shape: Shape3D, at: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = at
+	s.add_child(cs)
