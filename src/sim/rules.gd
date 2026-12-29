@@ -26,6 +26,23 @@ const CALM_STEP := 6.0
 const RISE := 14.0
 const RISE_BY := 3.6
 
+const LAY_TIME := 2.0       # squatting, helpless
+const HATCH_TIME := 2.0     # from being knocked out to hatching; the egg can still be lost
+const HATCH_SAFE := 1.5     # nothing but water hurts a fresh chick
+const CARRY_SPEED := 0.5
+const EGG_REACH := 1.9
+const EGG_HP := 90.0
+const EGG_SPEED := 4.2      # downhill; a dodo runs faster
+const EGG_KICK := 8.0
+const EGG_DRAG := 3.6       # lies still on slopes up to about 8 degrees
+const EGG_BREAK_SPEED := 13.5 # a fall of a little more than one storey
+
+const CHICK_SIZE := 0.55
+const CHICK_HP := 35.0
+const CHICK_ARMOR := 30.0
+const CHICK_SPEED := 1.18
+const STOMP_SPEED := 4.0    # falling at least this fast flattens small ones
+
 enum Kind { NONE, WALL, RAMP, DECK }
 enum Weapon { HOOK, RATTLER, HORN, GLASS }
 
@@ -33,7 +50,12 @@ const WEAPONS := [
 	{"name": "Hook", "dmg": 18.0, "rate": 2.2, "mag": 0, "pellets": 1, "spread": 0.0, "range": 3.6, "reload": 0.0},
 	{"name": "Rattler", "dmg": 10.0, "rate": 8.0, "mag": 28, "pellets": 1, "spread": 0.018, "range": 110.0, "reload": 1.7},
 	{"name": "Blunderhorn", "dmg": 9.0, "rate": 1.15, "mag": 5, "pellets": 9, "spread": 0.075, "range": 26.0, "reload": 2.3},
-	{"name": "Longglass", "dmg": 72.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.6}]
+	{"name": "Longglass", "dmg": 55.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.8}]
+## The sniper never knocks out a healthy dodo at once: better finds reload faster instead of hitting harder,
+## it is exact only when aiming and standing still, and its ammunition is limited.
+const GLASS_SHOTS := 8
+const GLASS_LOOSE := 0.06   # spread without aiming
+const GLASS_WALK := 0.022   # added at full speed while aiming
 const TIER_FACTOR := [0.0, 1.0, 1.2, 1.4]
 const TIER_NAMES := ["", "Tin", "Coral", "Pearl"]
 
@@ -44,6 +66,7 @@ const BOT_DAMAGE_TO_HUMANS := [0.6, 1.0, 1.35] # easy, normal, hard
 const L_WORLD := 1
 const L_PIECE := 2
 const L_ACTOR := 4
+const L_EGG := 16
 const L_SOLID := 8          # big enough to stop the camera; trunks are not
 
 ## Third-person aiming without a camera: shots start on the line the camera looks along.
@@ -51,5 +74,6 @@ const L_SOLID := 8          # big enough to stop the camera; trunks are not
 static func look_basis(yaw: float, pitch: float) -> Basis:
 	return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 
-static func pivot(pos: Vector3, yaw: float, aiming: bool) -> Vector3:
-	return pos + Vector3(0, 2.0, 0) + Basis(Vector3.UP, yaw).x * (0.6 if aiming else 0.75)
+## size: below 1 for chicks, whose camera sits lower.
+static func pivot(pos: Vector3, yaw: float, aiming: bool, size := 1.0) -> Vector3:
+	return pos + Vector3(0, 2.0, 0) * lerpf(size, 1.0, 0.15) + Basis(Vector3.UP, yaw).x * (0.6 if aiming else 0.75) * size

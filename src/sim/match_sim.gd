@@ -8,6 +8,10 @@ extends Node3D
 ##   built {piece, kind, xf, actor}        piece_hurt {piece, hp 0..1}  broken {piece}            no_timber {actor}
 ##   harvest {prop, at, actor, amount, left}                            crate {crate, at, loot}   crate_gone {crate}
 ##   pickup {actor, crate, loot}           out {actor, by or -1, place} tide {stage}              over {winner}
+## The key "egg" is the owner's actor id; "out" means finally out, "down" that the egg still has to hatch.
+##   laying {actor}  laid {egg, actor, at}  egg_taken {egg, actor}  egg_down {egg, actor}  egg_kick {egg, actor, at}
+##   egg_hurt {egg, hp 0..1, at, by}  egg_lost {egg, how: "tide"|"fall"|"broken", by or -1, at}
+##   down {actor, by or -1}  hatch {actor, at}  stomp {actor, by}
 
 signal event(e: Dictionary)
 
@@ -15,6 +19,7 @@ var island: Island
 var rng := RandomNumberGenerator.new()
 var grid: BuildGrid
 var actors: Array[Actor] = []
+var eggs: Array[Egg] = []    # index is the owner's id
 var crates := {}            # id -> {pos: Vector3, loot: Dictionary}
 var bot_level := 1          # 0 easy, 1 normal, 2 hard
 var running := false        # false before the start, while paused and after the end
@@ -59,6 +64,12 @@ func setup(map_seed: int, people: PackedStringArray, level := 1) -> void:
 		a.last_yaw = a.yaw
 		a.cmd.yaw = a.yaw
 		actors.append(a)
+		var g := Egg.new()
+		g.sim = self
+		g.id = i
+		a.egg = g
+		eggs.append(g)
+		add_child(g)
 
 ## Separate from setup so that a view can connect first and miss nothing.
 func start() -> void:
@@ -81,6 +92,14 @@ func _physics_process(dt: float) -> void:
 			if a.bot:
 				a.bot.think(dt)
 			a.step(dt)
+	for g in eggs:
+		if g.intact():
+			g.step(dt)
+	for a in actors:
+		if a.hatching > 0 and running:
+			a.hatching -= dt
+			if a.hatching <= 0:
+				_hatch(a)
 	if tick % 6 == 0:
 		_check_crates()
 
@@ -94,7 +113,7 @@ func ray(from: Vector3, to: Vector3, mask: int, skip: CollisionObject3D = null) 
 func alive_count() -> int:
 	var n := 0
 	for a in actors:
-		n += int(a.alive)
+		n += int(a.in_match())
 	return n
 
 func _on_ground(p: Vector3) -> Vector3:
@@ -130,13 +149,49 @@ func nearest_crate(p: Vector3, limit: float) -> Variant:
 			best = c.pos
 	return best
 
+## The free egg closest to p within reach, or null.
+func egg_near(p: Vector3, reach: float) -> Egg:
+	var best: Egg = null
+	for g in eggs:
+		if g.state == Egg.State.FREE:
+			var d := g.global_position.distance_to(p + Vector3(0, 0.4, 0))
+			if d < reach:
+				reach = d
+				best = g
+	return best
+
+## ---- eggs ----
+func lay_egg(a: Actor) -> void:
+	# it comes out behind, unless there is a wall
+	var from := a.global_position + Vector3(0, Egg.RADIUS + 0.1, 0)
+	var back := from - a.forward() * 0.95
+	a.egg.lay(from if ray(from, back - a.forward() * Egg.RADIUS, Rules.L_WORLD | Rules.L_PIECE, a) else back)
+	event.emit({"type": "laid", "egg": a.id, "actor": a.id, "at": a.egg.global_position})
+	for b in actors:
+		if b.bot and b != a and b.alive and b.global_position.distance_to(a.global_position) < 28.0:
+			b.bot.knows[a.id] = true
+
+func _hatch(a: Actor) -> void:
+	var at := a.egg.global_position
+	a.egg.hatch()
+	a.hatch_from(at - Vector3(0, Egg.RADIUS - 0.05, 0))
+	if a.bot:
+		a.bot.reborn()
+	event.emit({"type": "hatch", "actor": a.id, "at": at})
+
+func egg_lost(g: Egg) -> void:
+	var a := actors[g.id]
+	if a.hatching > 0:
+		_extinct(a, actors[g.last_touch] if g.last_touch != g.id else null)
+
 ## ---- consequences ----
 func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 	var o: Object = hit.collider
-	var dmg: float = w.dmg * Rules.TIER_FACTOR[by.tiers[by.weapon]] * (Rules.BOT_DAMAGE if by.bot else 1.0)
+	var tier: float = Rules.TIER_FACTOR[by.tiers[by.weapon]] if by.weapon != Rules.Weapon.GLASS else 1.0
+	var dmg: float = w.dmg * tier * (Rules.BOT_DAMAGE if by.bot else 1.0)
 	if o is Actor:
 		var a := o as Actor
-		var head: bool = hit.position.y > a.global_position.y + Rules.HEAD
+		var head: bool = hit.position.y > a.global_position.y + Rules.HEAD * a.size
 		if head:
 			dmg *= Rules.HEAD_FACTOR
 		if by.bot and not a.bot:
@@ -144,10 +199,13 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 		event.emit({"type": "hit", "actor": a.id, "by": by.id, "damage": dmg, "head": head, "at": hit.position})
 		damage(a, dmg, by)
 		return
+	if o is Egg:
+		(o as Egg).hurt(dmg, hit.position - by.global_position, by)
+		return
 	var what := "ground"
 	if o is Piece:
 		what = "piece"
-		grid.hurt(o as Piece, dmg * (2.6 if by.weapon == 0 else 1.0))
+		grid.hurt(o as Piece, dmg * (2.6 if by.weapon == 0 else (0.3 if by.weapon == Rules.Weapon.GLASS else 1.0)))
 	elif o.has_meta("prop"):
 		what = "prop"
 		if by.weapon == 0:
@@ -155,7 +213,7 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 	event.emit({"type": "impact", "at": hit.position, "normal": hit.normal, "what": what, "by": by.id})
 
 func damage(a: Actor, d: float, by: Actor, water := false) -> void:
-	if not a.alive or not running:
+	if not a.alive or not running or (a.safe > 0 and not water):
 		return
 	if not water:
 		var s := minf(a.armor, d)
@@ -170,19 +228,32 @@ func damage(a: Actor, d: float, by: Actor, water := false) -> void:
 func _out(a: Actor, by: Actor) -> void:
 	a.hp = 0
 	a.alive = false
-	a.place = alive_count() + 1
+	a.laying = 0.0
 	a.collision_layer = 0
 	a.collision_mask = 0
+	if a.held:
+		a.held.put_down(a.velocity * 0.4)
 	if by:
 		by.kills += 1
-	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place})
+	if a.egg.intact():
+		a.hatching = Rules.HATCH_TIME
+		event.emit({"type": "down", "actor": a.id, "by": by.id if by else -1})
 	if a.global_position.y > tide:
 		add_crate(a.global_position)
-	if alive_count() == 1:
+	if a.hatching <= 0:
+		_extinct(a, by)
+
+func _extinct(a: Actor, by: Actor) -> void:
+	a.hatching = 0.0
+	a.place = alive_count() + 1
+	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place})
+	if alive_count() == 1 and not over:
 		running = false
 		over = true
 		for b in actors:
-			if b.alive:
+			if b.in_match():
+				if not b.alive:
+					_hatch(b)
 				b.place = 1
 				event.emit({"type": "over", "winner": b.id})
 

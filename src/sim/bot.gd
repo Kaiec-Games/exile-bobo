@@ -19,6 +19,15 @@ var _last := Vector3.ZERO
 var _yaw := 0.0
 var _pitch := 0.0
 var _build := Rules.Kind.NONE
+var knows := {}             # foreign eggs it has seen or heard being laid: owner id -> true
+var _lay_after := 0.0       # match time from which it wants to lay
+var _lay_margin := 0.0      # metres above the sea it would like to have there
+var _thief := false         # carries foreign eggs away instead of kicking them
+var _raids := 0.0           # how keen it is on foreign eggs
+var _prey := -1             # the egg it is after
+var _prey_until := 0.0
+var _carry_until := 0.0
+var _rest_until := 0.0      # leaves its own egg alone until then
 
 func _init(a: Actor, facing: float) -> void:
 	me = a
@@ -26,6 +35,16 @@ func _init(a: Actor, facing: float) -> void:
 	sim = a.sim
 	_skill = sim.rng.randf_range(0.25, 0.8) + [-0.2, 0.0, 0.2][sim.bot_level]
 	_t_think = sim.rng.randf() * 0.2 # spreads the bots' expensive ticks
+	_lay_after = sim.rng.randf_range(12.0, 65.0)
+	_lay_margin = sim.rng.randf_range(5.0, 11.0)
+	_thief = sim.rng.randf() < 0.4
+	_raids = sim.rng.randf_range(0.2, 0.9)
+
+func reborn() -> void:
+	target = null
+	visible = false
+	_prey = -1
+	_t_goal = 0.0
 
 func on_hurt(by: Actor) -> void:
 	if target == null or sim.rng.randf() < 0.5:
@@ -58,7 +77,7 @@ func think(dt: float) -> void:
 	var danger := p.y < sim.tide + 2.2
 	var to := goal - p
 	to.y = 0
-	if target and visible:
+	if target and visible and not me.held:
 		_seen += dt
 		to = _fight(dt, c, to, danger)
 	else:
@@ -66,7 +85,9 @@ func think(dt: float) -> void:
 		_pitch = lerpf(_pitch, 0.0, 4.0 * dt)
 		if to.length() > 0.5:
 			_yaw = lerp_angle(_yaw, atan2(-to.x, -to.z), minf(1.0, 7.0 * dt))
-	if danger and sim.island.top < sim.tide + 4.0 and not me.in_water:
+	if me.held:
+		pass
+	elif danger and sim.island.top < sim.tide + 4.0 and not me.in_water:
 		# nothing left to climb: build upwards
 		to = Vector3(-sin(_yaw), 0, -cos(_yaw)) * 2.0
 		if _t_build <= 0:
@@ -102,10 +123,15 @@ func _fight(dt: float, c: Command, to: Vector3, danger: bool) -> Vector3:
 	_pitch = lerpf(_pitch, atan2(d.y, Vector2(d.x, d.z).length()), minf(1.0, 10.0 * dt))
 	if _seen > 1.0 - _skill * 0.5 and fmod(_seen, 1.9) < 1.15 and (-Rules.look_basis(_yaw, _pitch).z).angle_to(d) < 0.12:
 		c.buttons |= Command.FIRE
+	if me.weapon == Rules.Weapon.GLASS:
+		c.buttons |= Command.AIM
+		return to if danger else Vector3.ZERO
 	if danger:
 		return to
 	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	var dist := d.length()
+	if me.weapon == Rules.Weapon.HOOK:
+		return fwd * (1.0 if dist > 2.2 else 0.0) + fwd.cross(Vector3.UP) * _strafe * 0.5
 	return fwd.cross(Vector3.UP) * _strafe + fwd * (1.0 if dist > 22 else (-0.7 if dist < 7 else 0.0))
 
 func _unstick(dt: float, c: Command) -> void:
@@ -141,9 +167,12 @@ func _decide(c: Command) -> void:
 		_err = Vector3(sim.rng.randfn(0, 1), sim.rng.randfn(0, 0.6), sim.rng.randfn(0, 1)) * maxf(0.2, 1.2 - _skill)
 	if visible:
 		var dist := p.distance_to(target.global_position)
-		c.weapon = 2 if dist < 13 and me.tiers[2] > 0 else (3 if dist > 34 and me.tiers[3] > 0 else 1)
+		c.weapon = _choose(dist)
 	elif me.weapon > 0 and me.ammo[me.weapon] < Rules.WEAPONS[me.weapon].mag * 0.5:
 		c.buttons |= Command.RELOAD
+	_look_for_eggs()
+	if _egg_errand(c, p):
+		return
 	if _t_goal > 0 and p.distance_to(goal) > 2.0:
 		return
 	_t_goal = sim.rng.randf_range(4, 9)
@@ -151,5 +180,101 @@ func _decide(c: Command) -> void:
 		goal = sim.higher_ground(p)
 		_t_goal = 2.5
 		return
+	if me.egg.state == Egg.State.FREE and not me.chick and sim.rng.randf() < 0.35:
+		# stay around the own egg
+		goal = me.egg.global_position + Vector3(sim.rng.randf_range(-9, 9), 0, sim.rng.randf_range(-9, 9))
+		return
 	var crate: Variant = sim.nearest_crate(p, 45.0)
 	goal = crate if crate != null and sim.rng.randf() < 0.8 else sim.dry_point()
+
+## Best weapon it has for this distance; without any it is the hook.
+func _choose(dist: float) -> int:
+	var order := [2, 1, 3] if dist < 13 else ([3, 1, 2] if dist > 34 else [1, 2, 3])
+	for i in order:
+		if me.tiers[i] > 0 and (me.ammo[i] > 0 or i != 3 or me.spare > 0):
+			return i
+	return 0
+
+func _look_for_eggs() -> void:
+	for g in sim.eggs:
+		if g.id == me.id or knows.has(g.id):
+			continue
+		if g.state == Egg.State.FREE and g.global_position.distance_to(me.global_position) < 18.0 and sim.ray(me.eye(), g.global_position, Rules.L_WORLD | Rules.L_PIECE).is_empty():
+			knows[g.id] = true
+
+## Everything to do with eggs. True if it has decided where to go.
+func _egg_errand(c: Command, p: Vector3) -> bool:
+	if me.laying > 0:
+		return true
+	var foe_near := visible and p.distance_to(target.global_position) < 16.0
+	if me.held:
+		_t_goal = 0.0
+		if foe_near or sim.time > _carry_until or me.in_water:
+			c.buttons |= Command.EGG
+			_rest_until = sim.time + 5.0
+			_prey = -1
+			_prey_until = sim.time + 10.0
+		elif me.held == me.egg:
+			var up := _refuge(p)
+			if p.y > sim.tide + 7.5 or p.distance_to(up) < 2.5:
+				c.buttons |= Command.EGG
+				_rest_until = sim.time + 12.0
+			else:
+				goal = up
+		else:
+			# out to the sea with it
+			var out := Vector3(p.x, 0, p.z).normalized()
+			goal = p + out * 12.0
+			if sim.island.height(p.x + out.x * 1.6, p.z + out.z * 1.6) < sim.tide - 0.4:
+				c.buttons |= Command.EGG
+		return true
+	if visible or p.y < sim.tide + 1.0:
+		return false
+	if sim.time > _lay_after and me.can_lay() and (p.y > sim.tide + _lay_margin or me.hp < 45 or sim.time > _lay_after + 35) and me.get_floor_normal().y > 0.97:
+		c.buttons |= Command.EGG
+		return true
+	var own := me.egg
+	if own.state == Egg.State.FREE and sim.time > _rest_until and _refuge(own.global_position).y > own.global_position.y + 1.2 and own.global_position.y < sim.tide + 4.2 and own.global_position.y > sim.tide + 0.2 and p.distance_to(own.global_position) < 40.0:
+		return _fetch(c, own, 20.0)
+	return _raid(c, p)
+
+## Where an egg is safer: uphill, and from the top of a small hill towards the highest place of the island.
+func _refuge(p: Vector3) -> Vector3:
+	var up := sim.higher_ground(p)
+	if up.y > p.y + 1.0:
+		return up
+	var peak: Vector3 = sim.island.places[0].pos
+	var d := p - peak
+	d.y = 0.0
+	return p if d.length() < 9.0 or peak.y < p.y else peak + d.normalized() * 6.0
+
+func _fetch(c: Command, g: Egg, time: float) -> bool:
+	goal = g.global_position
+	if sim.egg_near(me.global_position, Rules.EGG_REACH) == g:
+		_carry_until = sim.time + time
+		c.buttons |= Command.EGG
+	return true
+
+func _raid(c: Command, p: Vector3) -> bool:
+	if _prey >= 0:
+		var g := sim.eggs[_prey]
+		if g.state != Egg.State.FREE or sim.time > _prey_until:
+			_prey = -1
+			_prey_until = sim.time + sim.rng.randf_range(5, 15) # something else for a while
+			return false
+		if _thief:
+			return _fetch(c, g, 22.0)
+		# run right through it, and after it
+		goal = g.global_position + (g.global_position - p).normalized() * 2.5
+		return true
+	if sim.time < _prey_until or sim.rng.randf() > _raids * 0.25:
+		return false
+	var best := 38.0
+	for id: int in knows:
+		var g := sim.eggs[id]
+		var d := g.global_position.distance_to(p)
+		if g.state == Egg.State.FREE and d < best:
+			best = d
+			_prey = id
+	_prey_until = sim.time + 16.0
+	return false

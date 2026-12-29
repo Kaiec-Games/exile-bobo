@@ -1,5 +1,5 @@
 extends SceneTree
-## Rules without a window: godot --headless --path . --fixed-fps 60 -s tests/sim.gd [-- seed]
+## Rules without a window: godot --headless --path . --fixed-fps 60 -s tests/sim.gd [-- 100 101]   seeds, default four matches
 var fails := 0
 var sims: Array[MatchSim] = []
 var pending := 0
@@ -24,13 +24,14 @@ func _initialize() -> void:
 		if low < 1.0 or isl.top < 14 or isl.top > 45: check("island %d usable: spawn %.1f top %.1f props %d" % [s, low, isl.top, isl.props.size()], false)
 	print("island: top %.1f, %d props" % [a.top, a.props.size()])
 	# several complete matches at once, each in its own world
-	for s in 4:
+	var seeds := Array(OS.get_cmdline_user_args()).map(func(x): return int(x))
+	for s in seeds if seeds else [100, 101, 102, 103]:
 		var v := SubViewport.new()
 		v.own_world_3d = true
 		root.add_child(v)
 		var m := MatchSim.new()
 		v.add_child(m)
-		m.setup(100 + s, [])
+		m.setup(s, [])
 		var tally := {}
 		m.event.connect(func(e): tally[e.type] = tally.get(e.type, 0) + 1; if e.type == "over": _done(m, tally))
 		m.start()

@@ -21,12 +21,22 @@ var aiming := false
 var reloading := 0.0
 var in_water := false
 var alive := true
+var hatching := 0.0         # knocked out, but the egg hatches in this many seconds
+var chick := false
+var size := 1.0
+var safe := 0.0             # seconds without damage after hatching
+var laying := 0.0           # seconds left of laying the egg
+var egg: Egg
+var held: Egg               # the egg in the wings, own or foreign
 var kills := 0
 var place := 0               # final rank, 0 while still in
 # state only its owner needs
 var timber := 100
 var tiers := [1, 1, 0, 0]
 var ammo := [0, 28, 0, 0]
+var spare := 0              # sniper shots besides those loaded
+var _egg_held := false
+var _shape := CollisionShape3D.new()
 var _cool := 0.0
 var _build_wait := 0.0
 var _build_last := Rules.Kind.NONE
@@ -36,16 +46,53 @@ func _init() -> void:
 	collision_mask = Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR
 	floor_max_angle = deg_to_rad(54)
 	floor_snap_length = 0.45
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.42
-	cap.height = 1.8
-	cs.shape = cap
-	cs.position.y = 0.9
-	add_child(cs)
+	_shape.shape = CapsuleShape3D.new()
+	add_child(_shape)
+	_resize(1.0)
+
+func _resize(s: float) -> void:
+	size = s
+	var cap := _shape.shape as CapsuleShape3D
+	cap.radius = 0.42 * s
+	cap.height = 1.8 * s
+	_shape.position.y = 0.9 * s
+
+func max_hp() -> float:
+	return Rules.CHICK_HP if chick else 100.0
+
+func max_armor() -> float:
+	return Rules.CHICK_ARMOR if chick else 100.0
+
+## Still in the match: on its feet or about to hatch.
+func in_match() -> bool:
+	return alive or hatching > 0
+
+## Both wings are needed for something else.
+func busy() -> bool:
+	return held != null or laying > 0
+
+func hatch_from(at: Vector3) -> void:
+	alive = true
+	hatching = 0.0
+	chick = true
+	safe = Rules.HATCH_SAFE
+	_resize(Rules.CHICK_SIZE)
+	hp = max_hp()
+	armor = 0.0
+	tiers = [1, 0, 0, 0]
+	ammo = [0, 0, 0, 0]
+	spare = 0
+	weapon = Rules.Weapon.HOOK
+	aiming = false
+	reloading = 0.0
+	collision_layer = Rules.L_ACTOR
+	collision_mask = Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR
+	global_position = at
+	last_pos = at
+	velocity = Vector3(0, 5.5, 0)
 
 func eye() -> Vector3:
-	return global_position + Vector3(0, Rules.EYE, 0)
+	return global_position + Vector3(0, Rules.EYE * size, 0)
 
 func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0, -cos(yaw))
@@ -59,10 +106,12 @@ func step(dt: float) -> void:
 	last_pitch = pitch
 	yaw = cmd.yaw
 	pitch = clampf(cmd.pitch, -1.35, 1.35)
-	if cmd.weapon >= 0:
+	safe = maxf(0.0, safe - dt)
+	_use_egg(dt)
+	if cmd.weapon >= 0 and not busy():
 		_select(cmd.weapon)
-	aiming = cmd.has(Command.AIM) and weapon != Rules.Weapon.HOOK
-	in_water = global_position.y + 0.9 < sim.tide
+	aiming = cmd.has(Command.AIM) and weapon != Rules.Weapon.HOOK and not busy()
+	in_water = global_position.y + 0.9 * size < sim.tide
 	_walk(dt)
 	if in_water:
 		sim.damage(self, (3.0 + sim.stage * 1.5) * dt, null, true)
@@ -72,16 +121,51 @@ func step(dt: float) -> void:
 	if reloading > 0:
 		reloading -= dt
 		if reloading <= 0:
-			ammo[weapon] = Rules.WEAPONS[weapon].mag
+			_fill()
+	if busy():
+		reloading = 0.0
+		return
 	if cmd.has(Command.RELOAD):
 		_reload()
 	if cmd.has(Command.FIRE) and _cool <= 0 and reloading <= 0:
 		_attack()
 	_build(dt)
 
+func _fill() -> void:
+	var need: int = Rules.WEAPONS[weapon].mag - ammo[weapon]
+	if weapon == Rules.Weapon.GLASS:
+		need = mini(need, spare)
+		spare -= need
+	ammo[weapon] += need
+
+## One button: let go of an egg, pick one up, or lay the own one.
+func _use_egg(dt: float) -> void:
+	var pressed := cmd.has(Command.EGG) and not _egg_held
+	_egg_held = cmd.has(Command.EGG)
+	if laying > 0:
+		laying -= dt
+		if laying <= 0 or in_water:
+			laying = 0.0
+			sim.lay_egg(self)
+	elif not pressed:
+		return
+	elif held:
+		held.put_down(forward() * 1.2 + velocity * 0.5)
+	else:
+		var near := sim.egg_near(global_position, Rules.EGG_REACH)
+		if near:
+			near.pick_up(self)
+		elif can_lay():
+			laying = Rules.LAY_TIME
+			sim.event.emit({"type": "laying", "actor": id})
+
+func can_lay() -> bool:
+	return egg.state == Egg.State.UNLAID and is_on_floor() and not in_water and laying <= 0 and held == null
+
 func _walk(dt: float) -> void:
 	var speed := Rules.SPEED * (Rules.WATER_SPEED if in_water else (Rules.AIM_SPEED if aiming else 1.0))
-	var m := cmd.move.limit_length(1.0)
+	speed *= (Rules.CHICK_SPEED if chick else 1.0) * (Rules.CARRY_SPEED if held else 1.0)
+	var m := cmd.move.limit_length(1.0) if laying <= 0 else Vector2.ZERO
 	var want := Basis(Vector3.UP, yaw) * Vector3(m.x, 0, -m.y) * speed
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (60.0 if is_on_floor() else 28.0) * dt)
 	velocity.x = flat.x
@@ -90,14 +174,28 @@ func _walk(dt: float) -> void:
 		velocity.y = move_toward(velocity.y, 3.4 if cmd.has(Command.JUMP) else 0.9, 14.0 * dt)
 	else:
 		velocity.y -= Rules.GRAVITY * dt
-		if cmd.has(Command.JUMP) and is_on_floor():
+		if cmd.has(Command.JUMP) and is_on_floor() and laying <= 0:
 			velocity.y = Rules.JUMP
 			sim.event.emit({"type": "jump", "actor": id})
+	var falling := -velocity.y
 	move_and_slide()
 	_slip(want, dt)
+	if falling > Rules.STOMP_SPEED and not chick:
+		_stomp()
 	var lim := Island.HALF - 3.0
 	global_position.x = clampf(global_position.x, -lim, lim)
 	global_position.z = clampf(global_position.z, -lim, lim)
+
+## Whoever small is under the feet of a falling dodo is flattened, and the dodo bounces.
+func _stomp() -> void:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var a := hit.get_collider() as Actor
+		if a and a.chick and a.alive and a.safe <= 0 and hit.get_normal().y > 0.3:
+			velocity.y = 6.5
+			sim.event.emit({"type": "stomp", "actor": a.id, "by": id})
+			sim.damage(a, 999.0, self)
+			return
 
 ## Trunks stop a fighter who runs straight at them. Nobody wants that, so push gently past.
 func _slip(want: Vector3, dt: float) -> void:
@@ -123,8 +221,14 @@ func _select(i: int) -> void:
 
 func _reload() -> void:
 	if weapon > 0 and reloading <= 0 and ammo[weapon] < Rules.WEAPONS[weapon].mag:
-		reloading = Rules.WEAPONS[weapon].reload
+		if weapon == Rules.Weapon.GLASS and spare <= 0:
+			return
+		reloading = reload_time()
 		sim.event.emit({"type": "reload", "actor": id, "time": reloading})
+
+func reload_time() -> float:
+	var t: float = Rules.WEAPONS[weapon].reload
+	return t / Rules.TIER_FACTOR[tiers[weapon]] if weapon == Rules.Weapon.GLASS else t
 
 func _attack() -> void:
 	var w: Dictionary = Rules.WEAPONS[weapon]
@@ -133,7 +237,7 @@ func _attack() -> void:
 		return
 	_cool = 1.0 / w.rate
 	var dir := look_dir()
-	var from := Rules.pivot(global_position, yaw, aiming) if bot == null else eye()
+	var from := Rules.pivot(global_position, yaw, aiming, size) if bot == null else eye()
 	if bot == null:
 		# the shoulder may poke through a wall: then shoot from in front of the head instead
 		var block := sim.ray(eye(), from, Rules.L_WORLD | Rules.L_PIECE, self)
@@ -142,12 +246,14 @@ func _attack() -> void:
 	if weapon > 0:
 		ammo[weapon] -= 1
 	var spread: float = w.spread * (0.45 if aiming else 1.0) * (1.0 + Vector2(velocity.x, velocity.z).length() * 0.06)
+	if weapon == Rules.Weapon.GLASS:
+		spread = w.spread + Rules.GLASS_WALK * Vector2(velocity.x, velocity.z).length() / Rules.SPEED if aiming else Rules.GLASS_LOOSE
 	var ends := PackedVector3Array()
 	var hits := []
 	for i in w.pellets:
 		var d := (dir + Vector3(sim.rng.randfn(0, spread), sim.rng.randfn(0, spread), sim.rng.randfn(0, spread))).normalized()
 		var to: Vector3 = from + d * w.range
-		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR, self)
+		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR | Rules.L_EGG, self)
 		ends.append(hit.position if hit else to)
 		if hit:
 			hits.append(hit)
@@ -183,14 +289,19 @@ func take(l: Dictionary) -> Dictionary:
 			if l.tier > tiers[l.id]:
 				tiers[l.id] = l.tier
 				ammo[l.id] = Rules.WEAPONS[l.id].mag
+				if l.id == Rules.Weapon.GLASS:
+					spare = Rules.GLASS_SHOTS - ammo[l.id]
+				return l
+			if l.id == Rules.Weapon.GLASS and ammo[3] + spare < Rules.GLASS_SHOTS:
+				spare = Rules.GLASS_SHOTS - ammo[3]
 				return l
 			timber = mini(timber + 40, Rules.MAX_TIMBER)
 			return {"type": "timber", "amount": 40}
 		"armor":
-			armor = minf(armor + 50, 100)
+			armor = minf(armor + 50, max_armor())
 			return {"type": "armor", "amount": 50}
 		"health":
-			hp = minf(hp + 45, 100)
+			hp = minf(hp + 45, max_hp())
 			return {"type": "health", "amount": 45}
 	timber = mini(timber + 60, Rules.MAX_TIMBER)
 	return {"type": "timber", "amount": 60}
