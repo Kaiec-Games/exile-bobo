@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repository. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/STYLE.md](docs/STYLE.md) first.
+Guidance for AI coding agents working in this repository. What the game is becoming: [docs/CONCEPT.md](docs/CONCEPT.md). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/STYLE.md](docs/STYLE.md) first.
 
 Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard, unlike its sister apps. GPL-3.0-or-later.
 
@@ -15,6 +15,8 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 ```sh
 godot --headless --path . --import                                   # after adding files or classes
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
+tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
+tests/balance.sh                                                     # numbers from 16 bot matches, under a minute
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget
 TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth
 ./build.sh [Windows|Linux|macOS]                                     # dist/
@@ -24,6 +26,7 @@ godot --path . -- --watch --level=low --fps --seed=7                 # bots only
 `tests/` also has a picture test per area. Runs side by side need separate `TW_HOME` folders, or they corrupt Godot's shader cache and windows stay blank.
 
 ## Renderer pitfalls
+- The first use of a material costs up to 0.1 s. Draw it once unseen at the start (`BuildView._warm_up`, `EggView._warm`, `Fx.setup`).
 - A MultiMesh with custom data also needs `use_colors = true`, or vertex colours turn black.
 - `sway.gdshader` and `fighter.gdshader` repeat the lighting of `stylized.gdshader`; change all three together.
 - `ALBEDO` takes sRGB values here; vertex colours are stored as sRGB.

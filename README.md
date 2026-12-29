@@ -1,6 +1,6 @@
 # Exile Dodo
 
-Third-person action on an island that sinks: collect, build upwards and be the last of eight. For Windows, Linux and macOS, offline against computer opponents, in English and German. No ads, no account, no tracking.
+Third-person action on an island that sinks: collect, build upwards, guard your egg and be the last of eight. Knocked out, you hatch from the egg as a chick; without one you are extinct. For Windows, Linux and macOS, offline against computer opponents, in English and German. No ads, no account, no tracking.
 
 Runs on ordinary computers. On the graphics level "Low" it is meant for older laptops with integrated Intel graphics; "Automatic" measures and chooses.
 
@@ -12,6 +12,7 @@ Open the folder in Godot 4.7 and press F5, or run `godot --path .`
 | WASD, mouse, Space | walk, look, jump |
 | Left / right mouse button | fire / aim |
 | Q, E, F | build sail (wall), gangway (ramp), raft (floor) |
+| G | egg: lay, pick up, put down |
 | 1-4 or mouse wheel, R | weapon, reload |
 | Esc, F11 | pause, full screen |
 

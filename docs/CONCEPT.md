@@ -1,6 +1,6 @@
 # Concept: Exile Dodo
 
-Status: the egg prototype (step 1) is being built. The trademark check for the name is still open and must be done before publishing. The package ID never changes.
+Status: the egg prototype (step 1) is built, with the present divers instead of dodos; stomping and the limits on the sniper are in it as well. Steps 2 to 6 are open. Test it before going on. The trademark check for the name is still open and must be done before publishing. The package ID never changes.
 
 Points marked **(proposal)** are not decided yet. All numbers are starting values for testing.
 
@@ -83,7 +83,7 @@ It comes from what happens: eggs rolling away, bombs going off at the wrong mome
 
 ## What it means for the code
 - The egg belongs in `src/sim`: position and rolling are computed there on the fixed tick, against ground and pieces. Views only draw it, interpolated.
-- `Command` needs a button for laying, picking up and putting down. Four of the eight button bits are free, but `decode()` masks them and also limits `weapon` to 3; both must change.
+- `Command.EGG` is the one button for laying, picking up and putting down. `decode()` still limits `weapon` to 3; that must change for more weapons.
 - The bomb trigger also needs an input: right mouse button while bombs are in hand **(proposal)**. Touch controls need a place for both.
 - New events: egg laid, picked up, put down, kicked, lost, and hatched. `out` keeps meaning finally out.
 - There is no shove yet. The pump gun, bombs and cannon recoil share one new function for it.
