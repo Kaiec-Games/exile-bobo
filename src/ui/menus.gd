@@ -16,7 +16,7 @@ const DEFAULTS := {
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
-	["Exile Bobo", "GPL 3.0", "res://licenses/gpl3.txt"],
+	["Exile Dodo", "GPL 3.0", "res://licenses/gpl3.txt"],
 	["Godot Engine", "MIT", ""],
 	["Fredoka", "OFL 1.1", "res://licenses/fredoka-ofl.txt"],
 	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]

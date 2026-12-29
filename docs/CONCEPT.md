@@ -1,6 +1,6 @@
 # Concept: Exile Dodo
 
-Status: plan, nothing of it is built yet. "Exile Dodo" is the working title; the game keeps its current name until the trademark check is done. The package ID never changes.
+Status: the egg prototype (step 1) is being built. The trademark check for the name is still open and must be done before publishing. The package ID never changes.
 
 Points marked **(proposal)** are not decided yet. All numbers are starting values for testing.
 
@@ -95,6 +95,6 @@ It comes from what happens: eggs rolling away, bombs going off at the wrong mome
 3. Shrink gun and stomping.
 4. Dodo model, chick, eggs, sounds.
 5. Machine gun and pump gun remodelled, ship's cannon.
-6. Name, after the trademark check.
+6. Trademark check, before anything is published under the name.
 
 **Test after step 1:** play ten matches. Did chasing the egg make you laugh, and were "now or higher up?" and "leave it or hide it?" real decisions? If not, change the egg before building anything on top of it.
