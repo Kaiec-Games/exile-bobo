@@ -11,6 +11,7 @@ var kick := 0.0              # recoil, picture only
 var _arm := ARM
 var _aim := 0.0
 var _side := 1.0
+var _size := 1.0
 var _probe := SphereShape3D.new()
 
 func _init() -> void:
@@ -23,17 +24,23 @@ func snap() -> void:
 	_arm = ARM
 	_aim = 0.0
 	_side = 1.0
+	_size = 1.0
 
-func follow(a: Actor, yaw: float, pitch: float, alpha: float, dt: float) -> void:
+## instead: a place to look at while the actor waits to hatch.
+func follow(a: Actor, yaw: float, pitch: float, alpha: float, dt: float, instead := Vector3.INF) -> void:
 	var pos := a.last_pos.lerp(a.position, alpha)
-	_aim = _ease(_aim, 1.0 if a.aiming else 0.0, 14, dt)
-	var head := pos + Vector3(0, 1.75, 0)
-	var shoulder := Rules.pivot(pos, yaw, false).lerp(Rules.pivot(pos, yaw, true), _aim)
+	_size = _ease(_size, a.size, 5, dt)
+	var waiting := instead != Vector3.INF
+	if waiting:
+		pos = instead - Vector3(0, 1.0, 0)
+	_aim = _ease(_aim, 1.0 if a.aiming and not waiting else 0.0, 14, dt)
+	var head := pos + Vector3(0, 1.75, 0) * lerpf(_size, 1.0, 0.15)
+	var shoulder := Rules.pivot(pos, yaw, false, _size).lerp(Rules.pivot(pos, yaw, true, _size), _aim)
 	var free := _reach(head, shoulder)
 	_side = _ease(_side, free, 30 if free < _side else 6, dt)
 	var pivot := head.lerp(shoulder, _side)
 	var b := Rules.look_basis(yaw, pitch)
-	var arm := lerpf(ARM, ARM_AIM, _aim)
+	var arm := lerpf(ARM, ARM_AIM, _aim) * lerpf(_size, 1.0, 0.45)
 	var want := arm * _reach(pivot, pivot + b.z * arm)
 	_arm = _ease(_arm, want, 40 if want < _arm else 5, dt)
 	kick = _ease(kick, 0.0, 14, dt)

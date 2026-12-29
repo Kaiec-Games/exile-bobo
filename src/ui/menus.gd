@@ -257,7 +257,7 @@ func _pause() -> Control:
 
 func _show() -> Control:
 	var won: bool = _result.get("place", 0) == 1
-	var column := _card(tr("You won") if won else tr("You are out"), 600, 18)
+	var column := _card(tr("You won") if won else tr("You are extinct"), 600, 18)
 	var row := _box(false, 14)
 	column.add_child(row)
 	var seconds: int = _result.get("time", 0)
@@ -412,7 +412,7 @@ func _help() -> Control:
 		_fingers(keys)
 	for k in [] if Device.touch else [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"],
 			[[tr("Left click")], "Shoot or strike"], [[tr("Right click")], "Aim"], [["1", "2", "3", "4"], "Choose weapon"],
-			[["R"], "Reload"], [["Q"], "Sail (wall)"], [["E"], "Gangway (ramp)"], [["F"], "Raft (floor)"], [["Esc"], "Pause"]]:
+			[["R"], "Reload"], [["Q"], "Sail (wall)"], [["E"], "Gangway (ramp)"], [["F"], "Raft (floor)"], [["G"], "Egg: lay, pick up, put down"], [["Esc"], "Pause"]]:
 		var row := _box(false, 8)
 		var caps := _box(false, 6)
 		caps.custom_minimum_size.x = 190
@@ -428,11 +428,13 @@ func _help() -> Control:
 		row.add_child(caps)
 		row.add_child(_label(tr(k[1]), 19))
 		keys.add_child(row)
-	var rules := _box(true, 14)
+	var rules := _box(true, 8)
 	rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sides.add_child(rules)
 	for r in [["Goal", "You play against 7 computer opponents. The last one left wins."],
-			["Tide", "The sea rises in stages. Being in the water costs health."],
+			["Egg", "You have one egg. Knocked out, you hatch from it as a chick. Without an egg you are extinct."],
+			["Hiding", "Everyone near hears you lay. Carry the egg elsewhere, but you cannot fight or build with it."],
+			["Tide", "The sea rises in stages. It costs health and takes every egg it reaches."],
 			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber."],
 			["Timber", "Strike trees, boats and barrels with the hook."],
 			["Buoys", "Blue: armor. Green: health. Brown: timber. Others: weapons."]]:
@@ -449,7 +451,7 @@ func _help() -> Control:
 func _fingers(to: Node) -> void:
 	for t in ["Left thumb: move", "Right thumb: look around", "Tap a weapon to choose it"]:
 		to.add_child(_label(tr(t), 19))
-	for k in [["fire", "Shoot or strike"], ["aim", "Aim"], ["jump", "Jump"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["pause", "Pause"]]:
+	for k in [["fire", "Shoot or strike"], ["aim", "Aim"], ["jump", "Jump"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
 		var row := _box(false, 14)
 		var icon := Control.new()
 		icon.custom_minimum_size = Vector2(44, 42)

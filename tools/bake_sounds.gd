@@ -1,11 +1,12 @@
 extends SceneTree
 ## Computes every sound with Synth and stores it compressed in assets/sounds. Run again after changing synth.gd:
-##   godot --headless --path . -s tools/bake_sounds.gd
+##   godot --headless --path . -s tools/bake_sounds.gd [-- name name]
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/sounds")
 	var total := 0
-	for n: String in Synth.all():
+	var names := Array(OS.get_cmdline_user_args())
+	for n: String in names if names else Synth.all():
 		var raw := Synth.sound(n)
 		var tmp := OS.get_cache_dir().path_join("exile_dodo_bake.wav")
 		raw.save_to_wav(tmp)
@@ -20,5 +21,5 @@ func _initialize() -> void:
 			quit(1)
 			return
 		total += s.data.size()
-	print("%d sounds, %.1f MB" % [Synth.all().size(), total / 1048576.0])
+	print("%d sounds, %.1f MB" % [names.size() if names else Synth.all().size(), total / 1048576.0])
 	quit()

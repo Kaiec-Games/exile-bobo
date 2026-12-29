@@ -4,6 +4,7 @@ extends Node
 var session: Session
 var world: WorldView
 var builds: BuildView
+var eggs: EggView
 var fx: Fx
 var sounds: Sounds
 var hud: Hud
@@ -22,6 +23,7 @@ var _turn: ColorRect        # asks for landscape
 var _pad := TouchPad.new()
 var _bots_only := false     # --watch: no player, for looking and measuring
 var _clock := 0.0
+var _waiting := 0.0         # when the camera goes from the fallen dodo to its egg
 
 func _ready() -> void:
 	randomize()
@@ -72,7 +74,7 @@ func _ready() -> void:
 ## ---- a match from start to end ----
 func _new_island() -> void:
 	if session:
-		for n: Node in [session, world, builds, fx, hud]:
+		for n: Node in [session, world, builds, eggs, fx, hud]:
 			n.queue_free()
 		for f in fighters:
 			f.queue_free()
@@ -85,6 +87,9 @@ func _new_island() -> void:
 	world.setup(session.sim.island)
 	builds = BuildView.new()
 	add_child(builds)
+	eggs = EggView.new()
+	add_child(eggs)
+	eggs.setup(session.sim)
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(func(id: int) -> Vector3: return fighters[id].muzzle())
@@ -175,6 +180,8 @@ func _on_event(e: Dictionary) -> void:
 				world.prop_hit(e.prop)
 			else:
 				world.remove_prop(e.prop)
+		"down":
+			_waiting = _clock + 0.9 if e.actor == watched.id else _waiting
 		"out":
 			if e.actor == watched.id:
 				_watch_next(e.by)
@@ -218,13 +225,15 @@ func _process(dt: float) -> void:
 	sounds.set_tide(sim.tide)
 	for i in fighters.size():
 		fighters[i].update_from(sim.actors[i], alpha, dt)
+	eggs.update_from(sim, alpha, dt)
+	var instead := eggs.place_of(watched.id) if watched.hatching > 0 and _clock > _waiting else Vector3.INF
 	if not playing:
 		camera.orbit(_clock, sim.island.top)
 	elif watched == session.me and not _bots_only:
-		camera.follow(watched, input.yaw, input.pitch, alpha, dt)
+		camera.follow(watched, input.yaw, input.pitch, alpha, dt, instead)
 		input.zoom = camera.fov / ChaseCamera.FOV
 	else:
-		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt)
+		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt, instead)
 	hud.building = input.building
 	if input.active and Device.touch:
 		input.slow = _near_opponent()
@@ -346,6 +355,7 @@ func _apply_graphics() -> void:
 	governor.scale_now = v.scaling_3d_scale
 	governor.settle()
 	world.apply_quality()
+	eggs.apply_quality()
 	fx.apply_quality()
 	builds.apply_quality()
 	for f in fighters:

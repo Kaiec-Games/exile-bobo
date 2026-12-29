@@ -12,12 +12,14 @@ const Crosshair := preload("res://src/ui/hud/crosshair.gd")
 const Damage := preload("res://src/ui/hud/damage.gd")
 const Numbers := preload("res://src/ui/hud/numbers.gd")
 const Counter := preload("res://src/ui/hud/counter.gd")
+const EggMark := preload("res://src/ui/hud/egg_mark.gd")
 const Notes := preload("res://src/ui/hud/notes.gd")
 
 var sim: MatchSim
 var me: Actor
 var building := 0             # Rules.Kind the player is placing; 0 = the one in me.cmd
 var watched: Actor
+var _down := {}               # knocked out, waiting to hatch
 
 var _damage := Damage.new()
 var _numbers := Numbers.new()
@@ -27,14 +29,16 @@ var _counter := Counter.new()
 var _minimap := Minimap.new()
 var _vitals := Vitals.new()
 var _weapons := WeaponBar.new()
+var _egg := EggMark.new()
 var _notes := Notes.new()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	for part in [_damage, _numbers, _crosshair, _tide, _counter, _minimap, _vitals, _weapons, _notes]:
+	for part in [_damage, _numbers, _crosshair, _tide, _counter, _minimap, _vitals, _weapons, _egg, _notes]:
 		add_child(part)
+	_egg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_numbers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func setup(match_sim: MatchSim, own: Actor) -> void:
@@ -42,6 +46,7 @@ func setup(match_sim: MatchSim, own: Actor) -> void:
 	sim = match_sim
 	me = own
 	watched = null
+	_down.clear()
 	building = 0
 	_damage.reset()
 	_numbers.reset()
@@ -56,6 +61,7 @@ func setup(match_sim: MatchSim, own: Actor) -> void:
 ## Moves everything out of the way of two thumbs. `inset` is the room lost to a camera cutout, left and right.
 func arrange(fingers: bool, inset := Vector2.ZERO) -> void:
 	_weapons.fingers = fingers
+	_egg.fingers = fingers
 	_notes.feed_at = Vector2(22 + inset.y, 190 if fingers else 250)
 	_notes.layout()
 	if fingers:
@@ -91,6 +97,22 @@ func on_event(e: Dictionary) -> void:
 				_damage.hurt(e.damage, e.by)
 		"out":
 			_on_out(e)
+		"down":
+			_on_down(e)
+		"hatch":
+			_down.erase(e.actor)
+			if e.actor == me.id:
+				_notes.banner(tr("Second life"), "egg")
+			else:
+				_notes.feed(tr("%s has hatched") % _name(e.actor), false)
+		"egg_taken":
+			if e.egg == me.id and e.actor != me.id:
+				_notes.feed(tr("%s has your egg") % _name(e.actor), true)
+		"egg_lost":
+			if e.egg == me.id and me.alive:
+				_notes.banner(tr("Your egg is gone"), "egg")
+			elif e.by == me.id and e.egg != me.id:
+				_notes.feed(tr("You destroyed the egg of %s") % _name(e.egg), true)
 		"pickup":
 			if e.actor == me.id:
 				_on_pickup(e.loot)
@@ -102,10 +124,19 @@ func on_event(e: Dictionary) -> void:
 				_weapons.short_of_timber()
 				_notes.pickup(tr("Not enough timber"), Look.CORAL.lightened(0.3))
 		"tide":
-			_notes.banner(tr("The tide is rising!"))
+			_notes.banner(tr("The tide is rising!"), "wave")
 
 func _on_out(e: Dictionary) -> void:
+	_on_down(e)
+	_notes.feed(tr("You are extinct") if e.actor == me.id else tr("%s is extinct") % _name(e.actor), e.actor == me.id)
+	if e.actor == me.id:
+		_own_parts(false)
+
+func _on_down(e: Dictionary) -> void:
 	var who := _name(e.actor)
+	if e.type == "out" and _down.has(e.actor):
+		return # already reported; only the egg was left
+	_down[e.actor] = true
 	if e.by == me.id and e.actor != me.id:
 		_crosshair.knocked_out()
 		_notes.feed(tr("You knocked out %s") % who, true)
@@ -115,8 +146,6 @@ func _on_out(e: Dictionary) -> void:
 		_notes.feed(tr("%s knocked you out") % _name(e.by), true)
 	else:
 		_notes.feed(tr("%s knocked out %s") % [_name(e.by), who], false)
-	if e.actor == me.id:
-		_own_parts(false)
 
 func _on_pickup(l: Dictionary) -> void:
 	match l.type:
@@ -146,11 +175,13 @@ func _process(dt: float) -> void:
 	var shown: Actor = watched if not alive and is_instance_valid(watched) else me
 	if alive:
 		_crosshair.update(me, dt)
+		_vitals.most = me.max_hp()
 		_vitals.update(me.hp, me.armor, me.timber, dt)
 		_weapons.update(me, building if building else me.cmd.build, dt)
 	_tide.update(sim, shown.global_position.y)
 	_counter.update(sim.alive_count(), me.kills)
-	_minimap.update(sim, shown.global_position, shown.yaw)
+	_egg.update(sim, me, dt)
+	_minimap.update(sim, shown.global_position, shown.yaw, me.egg)
 	_notes.water(alive and me.in_water)
 	_notes.update(dt)
 	_damage.update(sim, me, dt)

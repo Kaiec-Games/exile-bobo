@@ -83,6 +83,16 @@ static func fighter(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
 	p.disc(at + Vector2(0, -0.45) * s, s * 0.46, col)
 	p.poly(_p(at, s, [-0.45, 0.08, 0.45, 0.08, 0.8, 0.5, 0.72, 0.92, -0.72, 0.92, -0.8, 0.5]), col)
 
+## A speckled egg, col is the owner's colour.
+static func egg(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
+	var v := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24
+		v.append(at + Vector2(sin(a) * (0.74 - 0.1 * cos(a)), -cos(a)) * s)
+	p.poly(v, Look.CLOTH, Look.CLOTH.darkened(0.2))
+	for q in [Vector3(-0.25, -0.35, 0.24), Vector3(0.3, 0.05, 0.28), Vector3(-0.2, 0.45, 0.2)]:
+		p.disc(at + Vector2(q.x, q.y) * s, q.z * s, col)
+
 static func cross(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
 	p.line(_p(at, s, [-0.7, -0.7, 0.7, 0.7]), s * 0.34, col)
 	p.line(_p(at, s, [-0.7, 0.7, 0.7, -0.7]), s * 0.34, col)
@@ -105,6 +115,8 @@ static func action(p: UiPaint, name: String, at: Vector2, r: float) -> void:
 		"reload":
 			p.arc(at, r * 0.42, r * 0.13, 0.5, TAU - 0.5, w)
 			p.poly(_p(at, r, [0.68, -0.3, 0.14, -0.26, 0.5, 0.14]), w)
+		"egg":
+			egg(p, at, r * 0.56, Look.CORAL)
 		"pause":
 			for x in [-0.2, 0.2]:
 				p.line(_p(at, r, [x, -0.36, x, 0.36]), r * 0.2, w)

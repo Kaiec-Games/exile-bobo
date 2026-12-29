@@ -21,7 +21,7 @@ const TUNE_B := [[71, 0, 0, 0, 74, 0, 71, 0], [73, 0, 0, 0, 76, 0, 73, 0], [69, 
 const EFFECTS := ["rattler", "horn", "glass", "swing", "weapon", "reload", "reload_end", "dry", "hit_body", "hit_head",
 	"hit_armor", "kill", "hurt", "imp_ground", "imp_prop", "imp_piece", "chop", "build", "break", "pick_weapon",
 	"pick_armor", "pick_health", "pick_timber", "jump", "splash", "step_ground", "step_sand", "step_wood", "step_rock",
-	"step_water", "tide_horn", "out", "win", "lose", "ui_hover", "ui_click", "ui_back"]
+	"step_water", "strain", "plop", "egg_grab", "egg_kick", "egg_crack", "egg_break", "hatch", "squash", "alarm", "extinct", "tide_horn", "out", "win", "lose", "ui_hover", "ui_click", "ui_back"]
 const AMBIENT := ["surf", "wind", "gull_a", "gull_b"]
 
 ## ---- basic pieces ----
@@ -276,6 +276,67 @@ static func effect(name: String) -> AudioStreamWAV:
 				ring(b, i * 0.07, 0.25, [392.0, 494.0, 587.0][i], 0.6, [[1.0, 1.0], [3.93, 0.3]], 3.0)
 				noise(b, i * 0.07, 0.012, 0.4, 5000, 2000, 600, 1.0, 0.0005, 47 + i)
 			peak = 0.6
+		"strain": # two pressed croaks, the second one higher
+			b = buf(1.9)
+			for i in 26:
+				tone(b, 0.05 + i * 0.028, 0.035, 170 + i * 3, 130 + i * 3, 0.5 + i * 0.01, 1.0, 0.9)
+			for i in 30:
+				tone(b, 0.98 + i * 0.028, 0.034, 210 + i * 7, 165 + i * 7, 0.6 + i * 0.014, 1.0, 1.0)
+			drive = 1.8
+			peak = 0.6
+		"plop":
+			b = buf(0.5)
+			tone(b, 0.0, 0.07, 700, 190, 0.8, 0.8)
+			tone(b, 0.05, 0.2, 170, 620, 1.0, 1.6, 0.1, 0.004)
+			knock(b, 0.24, 380, 0.35, 60)
+			peak = 0.9
+		"egg_grab":
+			b = buf(0.2)
+			tone(b, 0, 0.12, 300, 520, 0.7, 1.5, 0.1, 0.01)
+			knock(b, 0.05, 520, 0.4, 61)
+			peak = 0.45
+		"egg_kick":
+			b = buf(0.22)
+			tone(b, 0, 0.14, 330, 130, 1.0, 1.8, 0.2)
+			knock(b, 0.0, 700, 0.6, 62)
+			peak = 0.75
+		"egg_crack":
+			b = buf(0.18)
+			for i in 4:
+				noise(b, i * 0.02, 0.018, 0.9 - i * 0.15, 9000, 4000, 1800, 1.0, 0.0005, 63 + i)
+			knock(b, 0.0, 900, 0.4, 67)
+			peak = 0.6
+		"egg_break":
+			b = buf(0.55)
+			for i in 9:
+				noise(b, i * 0.022, 0.025, 0.9 - i * 0.07, 8500, 3500, 1400, 1.0, 0.0005, 70 + i)
+			noise(b, 0.08, 0.4, 0.7, 1400, 300, 80, 2.0, 0.02, 80)
+			tone(b, 0.08, 0.2, 240, 90, 0.6, 1.8)
+			peak = 0.75
+		"hatch": # shell, then two cheeps
+			b = buf(0.85)
+			for i in 6:
+				noise(b, i * 0.035, 0.022, 0.6, 9000, 4500, 1800, 1.0, 0.0005, 81 + i)
+			for t in [0.3, 0.52]:
+				tone(b, t, 0.09, 1900, 3100, 0.8, 0.8, 0.15, 0.008)
+				tone(b, t + 0.08, 0.1, 3100, 2100, 0.7, 1.2, 0.15, 0.004)
+			peak = 0.65
+		"squash":
+			b = buf(0.4)
+			tone(b, 0, 0.16, 2600, 700, 0.8, 1.0, 0.2, 0.003)
+			noise(b, 0.1, 0.22, 0.8, 1200, 300, 60, 1.8, 0.004, 88)
+			tone(b, 0.1, 0.16, 150, 60, 0.8, 1.6)
+			peak = 0.75
+		"alarm":
+			b = buf(0.5)
+			for t in [0.0, 0.16, 0.32]:
+				tone(b, t, 0.12, 880, 740, 0.7, 1.2, 0.5, 0.004)
+			peak = 0.5
+		"extinct": # three falling notes, dry
+			b = buf(1.4)
+			for i in 3:
+				tone(b, i * 0.3, 0.32 + 0.35 * int(i == 2), [294.0, 262.0, 196.0][i], [290.0, 256.0, 180.0][i], 0.7, 1.4, 0.7, 0.012)
+			peak = 0.55
 		"jump":
 			b = buf(0.16)
 			tone(b, 0, 0.13, 150, 330, 0.6, 1.5, 0.0, 0.02)

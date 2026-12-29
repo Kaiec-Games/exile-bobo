@@ -69,6 +69,9 @@ var _gesture := 0.0
 var _gesture_w := 0.0
 var _draw := 0.0
 var _dead := -1.0
+var _size := 1.0             # small for a chick, whose head and weapon stay large
+var _hold := 0.0             # an egg in both arms
+var _squat := 0.0            # laying
 
 func setup(actor_id: int) -> void:
 	id = actor_id
@@ -147,7 +150,7 @@ func on_event(e: Dictionary) -> void:
 			_gesture = 0.4
 		"pickup":
 			_squash.y += 2.5
-		"out":
+		"down", "out":
 			if _dead < 0.0:
 				_dead = 0.0
 
@@ -169,6 +172,8 @@ func update_from(actor: Actor, alpha: float, dt: float) -> void:
 	var yaw := lerp_angle(actor.last_yaw, actor.yaw, alpha) if alive else actor.yaw
 	position = at
 	rotation.y = yaw
+	if actor.size != _size:
+		_grow(actor.size)
 	_frame += 1
 	_pending += dt
 	if alive and _dead >= 0.0:
@@ -188,6 +193,11 @@ func update_from(actor: Actor, alpha: float, dt: float) -> void:
 		_pose(actor, step)
 		updates += 1
 
+func _grow(s: float) -> void:
+	_size = s
+	scale = Vector3.ONE * s
+	_skeleton.set_bone_pose_scale(_index[B.HEAD], Vector3.ONE * (1.4 if s < 1.0 else 1.0))
+
 func _revive() -> void:
 	_dead = -1.0
 	_fresh = true
@@ -200,7 +210,9 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 	if not actor.alive and _dead < 0.0:
 		_dead = 0.0
 	var vel := (actor.position - actor.last_pos) * Rules.TICK if actor.alive else Vector3.ZERO
-	var local := Basis(Vector3.UP, -yaw) * vel
+	var local := Basis(Vector3.UP, -yaw) * vel / _size # small legs run faster
+	_hold = lerpf(_hold, float(actor.held != null), _ease(14.0, dt))
+	_squat = lerpf(_squat, float(actor.laying > 0), _ease(8.0, dt))
 	if actor.weapon != _weapon or _fresh:
 		_weapons[_weapon].visible = false
 		_weapon = actor.weapon
@@ -332,7 +344,7 @@ func _pose(actor: Actor, dt: float) -> void:
 
 	# hips and torso
 	var bob := (absf(sin(_phase)) - 0.55) * 0.11 * run
-	var crouch := maxf(_squash.x, -0.3) * 0.2
+	var crouch := maxf(_squash.x, -0.3) * 0.2 + _squat * (0.3 + sin(_time * 38.0) * 0.012)
 	_p[B.HIPS] = _rest[B.HIPS] + Vector3(sin(_phase) * 0.025 * walk, bob - crouch - 0.035 * walk + sin(_time * 2.0 + id) * 0.03 * _water, 0)
 	var lean := Vector3(clampf(_move.z * 0.028, -0.22, 0.12), 0, clampf(-_move.x * 0.02, -0.16, 0.16))
 	_g[B.HIPS] = _q(Vector3.BACK, lean.z) * _q(Vector3.RIGHT, lean.x * 0.5) * hips_turn * _q(Vector3.BACK, cos(_phase) * 0.07 * run)
@@ -452,6 +464,10 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 	left = left.lerp(Vector3(-0.85, 1.55, 0.05), limp)
 	right = right.lerp(Vector3(0.85, 1.55, 0.05), limp)
 	at = at.lerp(right, limp)
+	# both wings around an egg, or stretched out while laying one
+	left = left.lerp(Vector3(-0.34, 0.98, -0.6), _hold).lerp(Vector3(-0.75, 0.85 + sin(_time * 30.0) * 0.03, -0.3), _squat)
+	right = right.lerp(Vector3(0.34, 0.98, -0.6), _hold).lerp(Vector3(0.75, 0.85 - sin(_time * 30.0) * 0.03, -0.3), _squat)
+	weapon.visible = _hold < 0.5 and _squat < 0.5
 
 	for i in 2:
 		var side := 1.0 if i == 1 else -1.0
@@ -461,7 +477,7 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 		# the wrist stops short so that the glove closes around the grip
 		goal -= (goal - from).normalized() * 0.08
 		_reach(arm, goal, _g[B.CHEST] * Vector3(side, -0.7, 0.45))
-	weapon.transform = Transform3D(Basis(turn), at)
+	weapon.transform = Transform3D(Basis(turn).scaled_local(Vector3.ONE * (1.5 if _size < 1.0 else 1.0)), at)
 
 func _apply() -> void:
 	for b in BONES.size():
@@ -503,7 +519,7 @@ func _place_blob(actor: Actor, at: Vector3) -> void:
 		return
 	var floor_at := at
 	var normal := Vector3.UP
-	var size := 1.0 if actor.alive else 1.0 - clampf(_dead, 0.0, 1.0)
+	var size := actor.size if actor.alive else (1.0 - clampf(_dead, 0.0, 1.0)) * actor.size
 	if actor.in_water:
 		size = 0.0
 	elif actor.is_on_floor():

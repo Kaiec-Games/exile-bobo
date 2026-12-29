@@ -9,8 +9,10 @@ var _map := ColorRect.new()
 var _top := Part.new()
 var _mat := ShaderMaterial.new()
 var _places: Array = []
+var _egg_col := Color.WHITE
 var _at := Vector2.ZERO
 var _yaw := 0.0
+var _egg := Vector2.INF       # only the own one
 
 func _init() -> void:
 	super()
@@ -37,13 +39,15 @@ func build(island: Island) -> void:
 	_places = island.places.duplicate()
 	_top.queue_redraw()
 
-func update(sim: MatchSim, pos: Vector3, yaw: float) -> void:
+func update(sim: MatchSim, pos: Vector3, yaw: float, egg: Egg = null) -> void:
 	_mat.set_shader_parameter("tide", sim.tide)
 	var next: float = sim.tide + Rules.RISE_BY * (clampf(sim.phase_left / Rules.RISE, 0, 1) if sim.rising else 1.0)
 	_mat.set_shader_parameter("next_tide", next)
 	_at = _on_map(pos)
 	_yaw = yaw
-	_top.refresh([Vector2i(_at * 2.0), int(yaw * 40)])
+	_egg = _on_map(egg.global_position) if egg and egg.intact() else Vector2.INF
+	_egg_col = Look.ACTORS[egg.id % Look.ACTORS.size()] if egg else Color.WHITE
+	_top.refresh([Vector2i(_at * 2.0), int(yaw * 40), _egg.round() if _egg != Vector2.INF else _egg])
 
 ## The map texture spans -HALF..HALF; the rect is scaled so that VIEW metres reach the rim.
 func _on_map(p: Vector3) -> Vector2:
@@ -75,6 +79,9 @@ func _draw_top() -> void:
 			_:
 				p.poly(PackedVector2Array([q + Vector2(-6, 0), q + Vector2(6, -1), q + Vector2(3, 5), q + Vector2(-4, 5)]), Look.WOOD_LIGHT)
 				p.line(PackedVector2Array([q + Vector2(0, -6), q + Vector2(0, 0)]), 2.0, Look.CLOTH)
+	if _egg != Vector2.INF:
+		p.disc(_egg, 11, Look.INK, Look.INK, 16)
+		UiIcons.egg(p, _egg, 9, _egg_col)
 	var f := Vector2(-sin(_yaw), -cos(_yaw))
 	var s := Vector2(-f.y, f.x)
 	var tri := PackedVector2Array([_at + f * 12, _at - f * 8 + s * 8, _at - f * 3, _at - f * 8 - s * 8])

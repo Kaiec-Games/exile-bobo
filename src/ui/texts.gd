@@ -7,7 +7,7 @@ const DE := {
 	"Play": "Spielen", "Play again": "Noch einmal", "How to play": "Anleitung", "Settings": "Einstellungen", "Quit": "Beenden",
 	"Licenses": "Lizenzen", "Back": "Zurück", "Menu": "Menü", "Continue": "Weiter", "End match": "Runde beenden", "Paused": "Pause",
 	"Matches won: %d of %d": "Gewonnene Runden: %d von %d",
-	"You won": "Gewonnen", "You are out": "Ausgeschieden",
+	"You won": "Gewonnen",
 	"Place": "Platz", "Knocked out": "Besiegt", "Time": "Zeit", "%s won": "%s hat gewonnen",
 	# settings
 	"Graphics": "Grafik", "Sound": "Ton", "Controls": "Steuerung", "Game": "Spiel",
@@ -28,10 +28,18 @@ const DE := {
 	"Choose weapon": "Waffe wählen", "Reload": "Nachladen", "Pause": "Pause",
 	"Sail (wall)": "Segel (Wand)", "Gangway (ramp)": "Steg (Rampe)", "Raft (floor)": "Floß (Boden)",
 	"Goal": "Ziel", "You play against 7 computer opponents. The last one left wins.": "Du spielst gegen 7 Computergegner. Wer zuletzt übrig ist, gewinnt.",
-	"Tide": "Flut", "The sea rises in stages. Being in the water costs health.": "Das Meer steigt in Stufen. Im Wasser verlierst du Leben.",
+	"Tide": "Flut", "The sea rises in stages. It costs health and takes every egg it reaches.": "Das Meer steigt in Stufen. Es kostet Leben und nimmt jedes Ei mit, das es erreicht.",
+	"Egg": "Ei", "Egg: lay, pick up, put down": "Ei: legen, aufheben, absetzen",
+	"You have one egg. Knocked out, you hatch from it as a chick. Without an egg you are extinct.": "Du hast ein Ei. Wirst du besiegt, schlüpfst du daraus als Küken. Ohne Ei bist du ausgestorben.",
+	"Hiding": "Verstecken", "Everyone near hears you lay. Carry the egg elsewhere, but you cannot fight or build with it.": "Wer in der Nähe ist, hört dich legen. Du kannst das Ei wegtragen, aber dabei weder kämpfen noch bauen.",
 	"Building": "Bauen", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber.": "Segel schützt, Steg führt nach oben, Floß ist ein Boden. Jedes kostet 10 Holz.",
 	"Timber": "Holz", "Strike trees, boats and barrels with the hook.": "Schlage mit dem Haken auf Bäume, Boote und Fässer.",
 	"Buoys": "Bojen", "Blue: armor. Green: health. Brown: timber. Others: weapons.": "Blau: Rüstung. Grün: Leben. Braun: Holz. Andere: Waffen.",
+	# match: eggs
+	"Lay your egg": "Ei legen", "Laying": "Ei wird gelegt", "Put the egg down": "Ei absetzen", "Pick up your egg": "Dein Ei aufheben",
+	"Take the egg of %s": "Ei von %s nehmen", "Your egg is hatching": "Dein Ei schlüpft gleich", "Second life": "Zweites Leben",
+	"%s has hatched": "%s ist geschlüpft", "%s has your egg": "%s hat dein Ei", "Your egg is gone": "Dein Ei ist verloren",
+	"You destroyed the egg of %s": "Du hast das Ei von %s zerstört", "You are extinct": "Du bist ausgestorben", "%s is extinct": "%s ist ausgestorben",
 	# match
 	"Tide rising": "Flut steigt", "Tide rises in": "Flut in", "The tide is rising!": "Die Flut steigt!",
 	"Get out of the water": "Raus aus dem Wasser", "Watching %s": "Du siehst %s zu",

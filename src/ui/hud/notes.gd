@@ -45,6 +45,8 @@ class Plate extends Control:
 		p.panel(r, Color(top, 0.93), Color(bottom, 0.95), height * 0.32, 9, 3, 2.5, 0.3)
 		if icon == "wave":
 			UiIcons.wave(p, Vector2(r.position.x + height * 0.75, -1), height * 0.3, UiTheme.PAPER)
+		elif icon == "egg":
+			UiIcons.egg(p, Vector2(r.position.x + height * 0.75, -1), height * 0.34, Look.CORAL)
 		p.flush(self)
 		UiTheme.write(self, Vector2(r.get_center().x + extra * 0.5, -1.5), text, size_px, col, HORIZONTAL_ALIGNMENT_CENTER, 6)
 
@@ -95,7 +97,7 @@ func layout() -> void:
 	for i in LINES:
 		_feed[i].position = Vector2(size.x - feed_at.x, feed_at.y + i * 37)
 	for i in _pickups.size():
-		_pickups[i].position = Vector2(size.x * 0.5, size.y - 176 - i * 42)
+		_pickups[i].position = Vector2(size.x * 0.5, size.y - 200 - i * 42)
 	_banner.position = Vector2(size.x * 0.5, size.y * 0.19)
 	_water.position = Vector2(size.x * 0.5, size.y * 0.19 + 66)
 	_watch.position = Vector2(size.x * 0.5, size.y - 70)
@@ -118,7 +120,8 @@ func pickup(s: String, col: Color) -> void:
 	_pickups[0].col = col
 	_pickups[0].say(s, 2.2)
 
-func banner(s: String) -> void:
+func banner(s: String, icon := "wave") -> void:
+	_banner.icon = icon
 	_banner.say(s, 2.8)
 
 func water(on: bool) -> void:

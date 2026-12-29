@@ -18,6 +18,7 @@ var _weapon := -1
 var _jump := false          # remembered until the next tick, so a short tap is never lost
 var _reload := false
 var _fire := false
+var _egg := false
 
 func use_pad(p: TouchPad) -> void:
 	pad = p
@@ -27,6 +28,7 @@ func use_pad(p: TouchPad) -> void:
 	p.reload.connect(func(): _reload = true)
 	p.jump.connect(func(): _jump = true)
 	p.fire.connect(func(): _fire = true)
+	p.egg.connect(func(): _egg = true)
 
 func reset(facing: float) -> void:
 	yaw = facing
@@ -40,6 +42,7 @@ func _clear() -> void:
 	_jump = false
 	_reload = false
 	_fire = false
+	_egg = false
 
 func set_active(on: bool) -> void:
 	active = on
@@ -88,6 +91,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_weapon = k - KEY_1
 		elif ev.pressed and k == KEY_R:
 			_reload = true
+		elif ev.pressed and k == KEY_G:
+			_egg = true
 		elif ev.pressed and k == KEY_SPACE:
 			_jump = true
 
@@ -109,6 +114,8 @@ func command(me: Actor) -> Command:
 		c.buttons |= Command.AIM
 	if _reload:
 		c.buttons |= Command.RELOAD
+	if _egg:
+		c.buttons |= Command.EGG
 	c.weapon = _weapon if _weapon >= -1 else _next_weapon(me, 1 if _weapon == -3 else -1)
 	c.build = building if building != Rules.Kind.NONE else _tapped
 	_tapped = Rules.Kind.NONE
@@ -116,6 +123,7 @@ func command(me: Actor) -> Command:
 	_jump = false
 	_reload = false
 	_fire = false
+	_egg = false
 	return c
 
 func _next_weapon(me: Actor, way: int) -> int:

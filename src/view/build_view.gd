@@ -93,6 +93,25 @@ func _init() -> void:
 
 func _ready() -> void:
 	apply_quality()
+	_warm_up()
+
+## Draws every shape once, too small to see. Otherwise the first part built in a match costs a tenth of a second.
+func _warm_up() -> void:
+	var tiny := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO)
+	var pools: Array = _pieces.values() + _signs.values() + [_buoys]
+	for p: Pool in pools:
+		if p.items.is_empty():
+			p.mm.set_instance_transform(0, tiny)
+			p.mm.visible_instance_count = 1
+			p.node.visible = true
+	_ghost.mesh = _ghost_meshes.values()[0]
+	_ghost.transform = tiny
+	_ghost.visible = true
+	for i in 6:
+		await get_tree().process_frame
+	for p: Pool in pools:
+		p.mm.visible_instance_count = p.items.size()
+		p.node.visible = not p.items.is_empty()
 
 ## Not part of the view contract's list, but harmless to call: shadows follow the level.
 func apply_quality() -> void:

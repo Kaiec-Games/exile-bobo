@@ -138,6 +138,27 @@ func on_event(e: Dictionary, me: int) -> void:
 			if _crates.has(e.crate):
 				_pickup(_crates[e.crate], e.loot)
 				_crates.erase(e.crate)
+		"laid":
+			_ringfx(e.at - Vector3(0, 0.3, 0), Vector3.UP, 1.1, 0.16, 0.35, Look.CLOTH)
+			dust(e.at - Vector3(0, 0.35, 0), 0.8)
+		"egg_kick":
+			dust(e.at - Vector3(0, 0.35, 0), 0.6)
+		"egg_hurt":
+			_shell(e.at, e.egg, 5.0)
+		"egg_lost":
+			if e.how == "tide":
+				splash(e.at, 1.2)
+			else:
+				_shell(e.at, e.egg, 20.0)
+				for i in _n(9.0): # yolk
+					_fly(e.at, _around(Vector3.UP, 1.3) * _rng.randf_range(2.0, 5.0), 0.12, 0.2, 0.6, Color("ffc52e"), 14.0, 0.8)
+		"hatch":
+			_shell(e.at, e.actor, 22.0)
+			_ringfx(e.at, Vector3.UP, 1.6, 0.2, 0.4, Look.LAMP)
+		"stomp":
+			dust(_where(e.actor) - Vector3(0, 0.4, 0), 1.5)
+		"down":
+			_out(_where(e.actor) + Vector3(0, 0.35, 0), e.actor)
 		"out":
 			_out(_where(e.actor) + Vector3(0, 0.35, 0), e.actor)
 		"jump":
@@ -365,6 +386,12 @@ func _out(at: Vector3, actor: int) -> void:
 	for i in _n(10.0):
 		var d := _around(Vector3.UP, 1.8)
 		_puff(at + d * 0.25, d * _rng.randf_range(1.2, 2.8), _rng.randf_range(0.22, 0.4), _rng.randf_range(0.45, 0.8), c.lerp(Look.CLOTH, 0.55), -0.8, 3.0)
+
+func _shell(at: Vector3, owner_id: int, amount: float) -> void:
+	var c: Color = Look.ACTORS[owner_id % Look.ACTORS.size()]
+	for i in _n(amount):
+		var s := _rng.randf_range(0.1, 0.2)
+		_bit(at, _around(Vector3.UP, 1.4) * _rng.randf_range(2.0, 5.0), Vector3(s, 0.03, s * 0.8), c if i % 3 == 0 else Look.CLOTH, _rng.randf_range(0.6, 1.0), -0.4)
 
 func _confetti(at: Vector3) -> void:
 	var colors := [Look.CORAL, Look.BRASS, Look.TEAL, Look.CLOTH, Look.LOOT.armor, Look.LOOT.health]

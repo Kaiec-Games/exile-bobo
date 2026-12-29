@@ -177,12 +177,43 @@ func on_event(e: Dictionary, me: int) -> void:
 		"out":
 			if e.actor == me:
 				_play("out", 9, -2.0)
+				_play("extinct", 9, -3.0)
 				_lost = true
 				_later.append([_clock + 0.9, "lose"])
 			else:
 				_at("out", _where(e.actor), 6, 4.0)
 				if e.by == me:
 					_play("kill", 8, -3.0)
+		"down":
+			if e.actor == me:
+				_play("out", 9, -2.0)
+			else:
+				_at("out", _where(e.actor), 6, 4.0)
+				if e.by == me:
+					_play("kill", 8, -3.0)
+		"laying", "laid", "hatch", "stomp":
+			var n: String = {"laying": "strain", "laid": "plop", "hatch": "hatch", "stomp": "squash"}[e.type]
+			if e.actor == me:
+				_play(n, 8, -2.0)
+			else:
+				_at(n, _where(e.actor), 6, 5.0)
+		"egg_taken", "egg_down":
+			if e.actor == me:
+				_play("egg_grab", 6, -5.0)
+			elif e.egg == me and e.type == "egg_taken":
+				_play("alarm", 9, -3.0)
+		"egg_kick":
+			_at("egg_kick", e.at, 5, 2.0, 0.1)
+			if e.egg == me and e.actor != me:
+				_play("alarm", 9, -5.0, 2.0)
+		"egg_hurt":
+			_at("egg_crack", e.at, 5, 0.0, 0.05)
+			if e.egg == me:
+				_play("alarm", 9, -5.0, 2.0)
+		"egg_lost":
+			_at("splash" if e.how == "tide" else "egg_break", e.at, 6, 3.0)
+			if e.egg == me:
+				_play("extinct", 8, -8.0)
 		"tide":
 			_stage = e.stage
 			_rising_until = _clock + Rules.RISE

@@ -2,6 +2,7 @@ extends "res://src/ui/hud/hud_part.gd"
 ## Health, armor and timber, bottom left. Lost health stays visible for a moment and then drains.
 
 var hp := 100.0
+var most := 100.0            # a chick has a shorter bar
 var armor := 0.0
 var timber := 0
 var _hp_trail := 100.0
@@ -37,7 +38,7 @@ func update(h: float, a: float, t: int, dt: float) -> void:
 		_hp_trail = move_toward(_hp_trail, hp, dt * 55.0)
 		_armor_trail = move_toward(_armor_trail, armor, dt * 55.0)
 	_bump = move_toward(_bump, 0.0, dt * 4.0)
-	refresh([ceili(hp), ceili(armor), timber, int(_hp_trail * 3), int(_armor_trail * 3), int(_bump * 8)])
+	refresh([most, ceili(hp), ceili(armor), timber, int(_hp_trail * 3), int(_armor_trail * 3), int(_bump * 8)])
 
 func _draw() -> void:
 	var p := UiPaint.new()
@@ -49,9 +50,9 @@ func _draw() -> void:
 	p.bar(armor_box, _armor_trail / 100.0, Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.8), 6)
 	p.bar(armor_box, armor / 100.0, Look.LOOT.armor.lightened(0.25), Look.LOOT.armor.darkened(0.15), 6)
 	p.poly(UiPaint.outline(hp_box.grow(3), 7, 7), UiTheme.DEEP)
-	var low := hp <= 30.0
-	p.bar(hp_box, _hp_trail / 100.0, Color(1.0, 0.93, 0.7), Color(1.0, 0.8, 0.45), 7)
-	p.bar(hp_box, hp / 100.0, Look.CORAL.lightened(0.1) if low else Color("9cf277"), Look.CORAL.darkened(0.2) if low else Color("3fb84a"), 7)
+	var low := hp <= most * 0.3
+	p.bar(hp_box, _hp_trail / most, Color(1.0, 0.93, 0.7), Color(1.0, 0.8, 0.45), 7)
+	p.bar(hp_box, hp / most, Look.CORAL.lightened(0.1) if low else Color("9cf277"), Look.CORAL.darkened(0.2) if low else Color("3fb84a"), 7)
 	for i in range(1, 4):
 		p.line(PackedVector2Array([Vector2(hp_box.position.x + i * 56 + 3, 97), Vector2(hp_box.position.x + i * 56 - 3, 129)]), 2.0, Color(UiTheme.DEEP, 0.45))
 	UiIcons.shield(p, Vector2(34, 76), 13, Look.LOOT.armor)

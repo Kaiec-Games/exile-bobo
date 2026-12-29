@@ -31,16 +31,17 @@ func update(a: Actor, held: int, dt: float) -> void:
 	building = held
 	_poor = move_toward(_poor, 0.0, dt * 1.2)
 	var share := _reload_share()
-	refresh([a.weapon, a.tiers.duplicate(), a.ammo.duplicate(), int(share * 40), held, a.timber >= Rules.BUILD_COST, int(_poor * 6)])
+	refresh([a.busy(), a.spare, a.weapon, a.tiers.duplicate(), a.ammo.duplicate(), int(share * 40), held, a.timber >= Rules.BUILD_COST, int(_poor * 6)])
 
 func _reload_share() -> float:
 	if me == null or me.reloading <= 0:
 		return 0.0
-	return 1.0 - clampf(me.reloading / maxf(Rules.WEAPONS[me.weapon].reload, 0.01), 0, 1)
+	return 1.0 - clampf(me.reloading / maxf(me.reload_time(), 0.01), 0, 1)
 
 func _draw() -> void:
 	if me == null:
 		return
+	modulate.a = 0.4 if me.busy() else 1.0
 	var p := UiPaint.new()
 	var texts := []
 	for i in 4:
@@ -60,7 +61,7 @@ func _draw() -> void:
 			texts.append([r.position + Vector2(16, 6), str(i + 1), UiTheme.PAPER if has else UiTheme.MUTED, false])
 		if has and i > 0:
 			var empty: bool = me.ammo[i] == 0
-			texts.append([r.position + Vector2(46, 64), "%d/%d" % [me.ammo[i], Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
+			texts.append([r.position + Vector2(46, 64), "%d/%d" % [me.ammo[i], me.spare if i == Rules.Weapon.GLASS else Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
 		if on and me.reloading > 0:
 			p.poly(UiPaint.outline(Rect2(r.position + Vector2(4, 3), Vector2(r.size.x - 8, (r.size.y - 11) * (1.0 - _reload_share()))), 10, 2), Color(0.04, 0.07, 0.16, 0.66))
 			var bar := Rect2(r.position + Vector2(6, SLOT.y - 9), Vector2(SLOT.x - 12, 7))

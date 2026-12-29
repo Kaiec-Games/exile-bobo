@@ -9,6 +9,7 @@ signal weapon(slot: int)
 signal reload
 signal jump
 signal fire
+signal egg
 signal pause
 
 const Part := preload("res://src/ui/hud/hud_part.gd")
@@ -17,7 +18,7 @@ const BUILDS := {"wall": Rules.Kind.WALL, "ramp": Rules.Kind.RAMP, "deck": Rules
 ## name -> [distance from the bottom right corner, radius]; pause counts from the top right
 const BUTTONS := {
 	"fire": [Vector2(129, 235), 64.0], "jump": [Vector2(79, 90), 48.0], "aim": [Vector2(265, 218), 42.0], "reload": [Vector2(236, 322), 34.0],
-	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "pause": [Vector2(232, 44), 26.0]}
+	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(342, 300), 38.0], "pause": [Vector2(232, 44), 26.0]}
 
 var stick := Vector2.ZERO          # x right, y forward
 var aiming := false
@@ -92,6 +93,7 @@ func _press(finger: int, at: Vector2) -> void:
 			"reload": reload.emit()
 			"jump": jump.emit()
 			"fire": fire.emit()
+			"egg": egg.emit()
 			_: build.emit(BUILDS[b], true)
 		_buttons.queue_redraw()
 	elif slot >= 0:
