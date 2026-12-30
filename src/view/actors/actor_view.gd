@@ -13,10 +13,17 @@ const WEAPONS := [preload("res://assets/actors/hook.glb"), preload("res://assets
 const MUZZLE := [Vector3(0, 0.2, -1.0), Vector3(0, 0.12, -0.8), Vector3(0, 0.13, -0.82), Vector3(0, 0.16, -1.12)]
 const FORE := [Vector3.ZERO, Vector3(-0.04, 0.05, -0.34), Vector3(-0.05, 0.05, -0.34), Vector3(-0.02, 0.07, -0.34)]
 const WEAPON_SIZE := 1.15     # the birds are small for their guns
+const GIRTH := [0.2, 0.14, 0.24, 0.14] # thickest part, for keeping it out of walls
 const KICK := [0.0, 0.45, 1.0, 1.2]
 const BONES := ["hips", "spine", "chest", "head", "tail1", "tail2", "upper_arm_L", "lower_arm_L", "hand_L", "upper_arm_R", "lower_arm_R", "hand_R",
 	"upper_leg_L", "lower_leg_L", "foot_L", "upper_leg_R", "lower_leg_R", "foot_R", "lids", "jaw"]
 enum B { HIPS, SPINE, CHEST, HEAD, TAIL1, TAIL2, ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R, LEG_L, SHIN_L, FOOT_L, LEG_R, SHIN_R, FOOT_R, LIDS, JAW }
+
+## Only a slim capsule collides, but beak, tail and barrel reach further. These keep them out of walls.
+const BEAK := 0.72
+const TAIL := 0.80
+const SHY := 0.3             # how far the bird moves away from a wall it touches
+const PULL := 0.24           # how far a weapon is drawn in before its barrel is tipped away
 
 const FAR := 60.0
 const FAR_EVERY := 4
@@ -75,6 +82,12 @@ var _dead := -1.0
 var _size := 1.0             # small for a chick, whose head and weapon stay large
 var _hold := 0.0             # an egg in both arms
 var _squat := 0.0            # laying
+var _shy := 0.0              # moved back (+) or forward (-)
+var _tuck := 0.0             # weapon moved towards the body
+var _pull := 0.0
+var _tip := 0.0              # barrel tipped away, up (+) or down (-)
+var _down := false
+var _probe := SphereShape3D.new()
 var _hat: MeshInstance3D
 var _beak := 0.0             # how far it is open
 var _blink := 1.0            # seconds until the next one
@@ -357,6 +370,7 @@ func _pose(actor: Actor, dt: float) -> void:
 	var breath := sin(_time * 2.3 + id)
 	var limp := clampf(_dead / 0.35, 0.0, 1.0) if _dead >= 0.0 else 0.0
 	var gun := _weapon != Rules.Weapon.HOOK
+	_keep_off(dt)
 	var hips_turn := _q(Vector3.UP, _hip_yaw)
 
 	# hips and torso
@@ -414,7 +428,7 @@ func _pose(actor: Actor, dt: float) -> void:
 		_reach(leg, foot, hips_turn * Vector3(side * 0.3, 0, -1))
 		_g[leg + 2] = hips_turn * _q(Vector3.RIGHT, toe)
 
-	_pose_arms(run, walk, breath, limp, gun)
+	_pose_arms(dt, run, walk, breath, limp, gun)
 	_apply()
 
 	# squash, the fall when knocked out, then shrinking away
@@ -425,7 +439,7 @@ func _pose(actor: Actor, dt: float) -> void:
 		var angle := fall * fall * 1.5 - (sin(clampf((_dead - 0.55) / 0.25, 0.0, 1.0) * PI) * 0.14)
 		var shrink := 1.0 - smoothstep(1.2, 1.6, _dead)
 		t = Transform3D(Basis(Vector3.RIGHT, angle).scaled(Vector3.ONE * maxf(shrink, 0.01)), Vector3(0, sin(angle) * 0.45 * shrink, sin(angle) * 0.2))
-	_model.transform = t
+	_model.transform = Transform3D(t.basis, t.origin + Vector3(0, 0, _shy))
 
 ## Value of a hook swing: wind up to a, slash to b, settle back to rest.
 func _swing_curve(a: float, b: float, rest: float) -> float:
@@ -435,7 +449,78 @@ func _swing_curve(a: float, b: float, rest: float) -> float:
 		return lerpf(a, b, smoothstep(0.16, 0.45, _swing))
 	return lerpf(b, rest, smoothstep(0.45, 1.0, _swing))
 
-func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) -> void:
+## How much of the way between two points in view space is free for a ball of this radius, 0..1.
+func _free(from: Vector3, to: Vector3, radius: float) -> float:
+	if not is_inside_tree():
+		return 1.0
+	_probe.radius = radius * _size
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _probe
+	q.transform.origin = global_transform * from
+	q.motion = global_transform * to - q.transform.origin
+	q.collision_mask = Rules.L_WORLD | Rules.L_PIECE
+	return get_world_3d().direct_space_state.cast_motion(q)[0]
+
+## Beak or tail against a wall: the whole bird shifts the other way.
+func _keep_off(dt: float) -> void:
+	var want := 0.0
+	if _dead < 0.0:
+		const R := 0.1
+		var front := BEAK * (1.0 - _free(Vector3(0, 1.5, 0), Vector3(0, 1.5, R - BEAK), R))
+		var rear := TAIL * (1.0 - _free(Vector3(0, 1.05, 0), Vector3(0, 1.05, TAIL - R), R))
+		want = clampf(front - rear, -SHY, SHY)
+	_shy = lerpf(_shy, want, 1.0 if _fresh else _ease(28.0, dt))
+
+## Tips a barrel further until nothing is in its way, up to a limit. Returns the angle and how much is free then.
+func _swing_clear(start: Vector3, barrel: Vector3, angle: float, limit: float) -> Vector2:
+	var sign_of := -1.0 if limit < 0.0 else 1.0
+	var free := 0.0
+	for i in 5:
+		angle = sign_of * minf(absf(angle), absf(limit))
+		free = _free(start, start + _q(Vector3.RIGHT, angle) * barrel, GIRTH[_weapon] * 0.6)
+		if free > 0.99 or absf(angle) >= absf(limit):
+			break
+		angle += sign_of * (0.06 + (1.0 - free) * 0.8)
+	return Vector2(angle, free)
+
+## Draws a weapon in and tips its barrel away from whatever is in front of it. Returns its new place.
+func _dodge(at: Vector3, turn: Quaternion, dt: float) -> Transform3D:
+	const R := 0.14
+	const BACK := 0.4
+	var shift := Vector3(0, 0, _shy)
+	var along := turn * Vector3.FORWARD
+	var length: float = -MUZZLE[_weapon].z * WEAPON_SIZE * (1.45 if _size < 1.0 else 1.0)
+	# sideways first: the hand is as far out as the body is wide
+	var mid := Vector3(0, at.y, 0)
+	var side := at.x * _free(mid + shift, Vector3(at.x + 0.12, at.y, 0) + shift, R)
+	_tuck = lerpf(_tuck, at.x - minf(side, at.x), _ease(28.0, dt))
+	at.x -= _tuck
+	var from := at - along * BACK + shift
+	var reach := BACK + length
+	var look := reach + 0.2 # sees a wall a little before the barrel gets there
+	var free := look * _free(from, from + along * look, GIRTH[_weapon])
+	var pull := 0.0
+	var tip := 0.0
+	if free < reach:
+		pull = minf(reach - free, PULL)
+		tip = acos(clampf((free - BACK + pull) / length, 0.0, 1.0))
+		var rise := asin(clampf(along.y, -1.0, 1.0))
+		var start := at + shift + Vector3(0, 0, pull)
+		var up := _swing_clear(start, along * length, tip, maxf(1.5 - rise, 0.0))
+		tip = up.x
+		if _down or up.y < 0.95:
+			var low := _swing_clear(start, along * length, -tip, -maxf(1.3 + rise, 0.0))
+			_down = low.y > up.y
+			if _down:
+				tip = low.x
+	else:
+		_down = false
+	# fast in, slow out, so that nothing pokes through and nothing trembles
+	_pull = lerpf(_pull, pull, _ease(30.0 if pull > _pull else 9.0, dt))
+	_tip = lerpf(_tip, tip, _ease(30.0 if absf(tip) > absf(_tip) else 9.0, dt))
+	return Transform3D(Basis(_q(Vector3.RIGHT, _tip) * turn), at + Vector3(0, 0, _pull))
+
+func _pose_arms(dt: float, run: float, walk: float, breath: float, limp: float, gun: bool) -> void:
 	var weapon := _weapons[_weapon]
 	var shoulder_y := _p[B.CHEST].y - _rest[B.CHEST].y
 	var aim := _q(Vector3.RIGHT, _pitch)
@@ -454,6 +539,9 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 		var roll := _reload_on
 		turn = turn * _q(Vector3.BACK, roll * 0.75) * _q(Vector3.RIGHT, roll * (0.35 + sin(clampf((_reload - 0.72) / 0.28, 0.0, 1.0) * PI) * 0.35))
 		at += Vector3(-0.08, -0.03, 0.05) * roll
+		var clear := _dodge(at, turn, dt)
+		at = clear.origin
+		turn = clear.basis.get_rotation_quaternion()
 		left = at + turn * FORE[_weapon] * WEAPON_SIZE
 		var fetch := sin(clampf(_reload / 0.7, 0.0, 1.0) * PI)
 		var load_at := at + turn * Vector3(-0.1, -0.08, -0.2)
@@ -471,6 +559,10 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 			at.z = _swing_curve(0.05, -0.62, carry_at.z)
 			tilt = _swing_curve(1.9, -0.55, tilt) + _pitch * 0.5
 		turn = _q(Vector3.BACK, _swing_curve(-0.5, 0.5, 0.0) if swinging else -0.12) * _q(Vector3.RIGHT, tilt)
+		if not swinging:
+			var clear := _dodge(at, turn, dt)
+			at = clear.origin
+			turn = clear.basis.get_rotation_quaternion()
 		right = at
 		left = Vector3(-0.56, 0.92 + shoulder_y + breath * 0.01, -cos(_phase) * 0.34 * run - 0.06)
 		left.y += absf(cos(_phase)) * 0.12 * run
