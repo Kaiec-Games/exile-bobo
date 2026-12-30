@@ -191,7 +191,7 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 	var dmg: float = w.dmg * tier * (Rules.BOT_DAMAGE if by.bot else 1.0)
 	if o is Actor:
 		var a := o as Actor
-		var head: bool = hit.position.y > a.global_position.y + Rules.HEAD * a.size
+		var head: bool = hit.position.y > a.global_position.y + (Rules.HEAD - a.low * (Rules.HEIGHT - Rules.DUCK_HEIGHT)) * a.size
 		if head:
 			dmg *= Rules.HEAD_FACTOR
 		if by.bot and not a.bot:

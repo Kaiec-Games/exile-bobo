@@ -81,6 +81,7 @@ var _draw := 0.0
 var _dead := -1.0
 var _size := 1.0             # small for a chick, whose head and weapon stay large
 var _hold := 0.0             # an egg in both arms
+var _low := 0.0              # ducking
 var _squat := 0.0            # laying
 var _shy := 0.0              # moved back (+) or forward (-)
 var _tuck := 0.0             # weapon moved towards the body
@@ -88,6 +89,7 @@ var _pull := 0.0
 var _tip := 0.0              # barrel tipped away, up (+) or down (-)
 var _down := false
 var _probe := SphereShape3D.new()
+var _hidden := false
 var _hat: MeshInstance3D
 var _beak := 0.0             # how far it is open
 var _blink := 1.0            # seconds until the next one
@@ -209,6 +211,8 @@ func update_from(actor: Actor, alpha: float, dt: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam:
 		far = cam.global_position.distance_squared_to(at) > FAR * FAR
+	# in tight places the camera ends up inside the bird: then look out of it instead
+	_hidden = cam != null and _dead < 0.0 and Vector2(cam.global_position.x - at.x, cam.global_position.z - at.z).length() < 0.72 * _size and absf(cam.global_position.y - at.y - 1.0) < 1.4
 	_place_blob(actor, at)
 	if far and not _fresh and (_frame + id) % FAR_EVERY != 0:
 		return
@@ -239,6 +243,7 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 	var vel := (actor.position - actor.last_pos) * Rules.TICK if actor.alive else Vector3.ZERO
 	var local := Basis(Vector3.UP, -yaw) * vel / _size # small legs run faster
 	_hold = lerpf(_hold, float(actor.held != null), _ease(14.0, dt))
+	_low = lerpf(_low, actor.low if actor.alive else 0.0, _ease(20.0, dt))
 	_squat = lerpf(_squat, float(actor.laying > 0), _ease(8.0, dt))
 	if actor.weapon != _weapon or _fresh:
 		_weapons[_weapon].visible = false
@@ -320,7 +325,7 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 		_dead += dt
 	_body_mat.set_shader_parameter("flash", _flash)
 	_weapon_mat.set_shader_parameter("flash", _flash * 0.4)
-	_model.visible = _dead < 1.6
+	_model.visible = _dead < 1.6 and not _hidden
 
 static func _q(axis: Vector3, angle: float) -> Quaternion:
 	return Quaternion(axis, angle)
@@ -375,7 +380,7 @@ func _pose(actor: Actor, dt: float) -> void:
 
 	# hips and torso
 	var bob := (absf(sin(_phase)) - 0.55) * 0.11 * run
-	var crouch := maxf(_squash.x, -0.3) * 0.2 + _squat * (0.3 + sin(_time * 38.0) * 0.012)
+	var crouch := maxf(_squash.x, -0.3) * 0.2 + maxf(_squat * (0.3 + sin(_time * 38.0) * 0.012), _low * 0.3)
 	_p[B.HIPS] = _rest[B.HIPS] + Vector3(sin(_phase) * 0.06 * walk, bob - crouch - 0.035 * walk + sin(_time * 2.0 + id) * 0.03 * _water, 0)
 	var lean := Vector3(clampf(_move.z * 0.028, -0.22, 0.12), 0, clampf(-_move.x * 0.02, -0.16, 0.16))
 	_g[B.HIPS] = _q(Vector3.BACK, lean.z) * _q(Vector3.RIGHT, lean.x * 0.5) * hips_turn * _q(Vector3.BACK, sin(_phase) * -0.15 * walk)
@@ -390,6 +395,8 @@ func _pose(actor: Actor, dt: float) -> void:
 	var head_pitch := _pitch * 0.75 - _head_lag.x + _flinch.x * 0.18 + lean.x * 0.3
 	_join(B.HEAD, _q(Vector3.BACK, sin(_phase) * 0.05 * run + _swing_side.x * 0.12) * _q(Vector3.UP, twist * 0.12 + sin(_time * 0.6 + id) * 0.12 * (1.0 - walk) * (1.0 - _aim)) * _q(Vector3.RIGHT, head_pitch))
 	_p[B.HEAD].y += absf(cos(_phase)) * 0.018 * run
+	# ducking pulls the head in between the shoulders
+	_p[B.HEAD] += Vector3(0, -0.24, -0.05) * _low
 	# the head pecks forward at every step
 	_p[B.HEAD].z -= (0.5 - 0.5 * cos(_phase * 2.0)) * 0.07 * walk
 	var closed := clampf(1.0 - absf(_blink + 0.065) / 0.065, 0.0, 1.0)
@@ -466,8 +473,8 @@ func _keep_off(dt: float) -> void:
 	var want := 0.0
 	if _dead < 0.0:
 		const R := 0.1
-		var front := BEAK * (1.0 - _free(Vector3(0, 1.5, 0), Vector3(0, 1.5, R - BEAK), R))
-		var rear := TAIL * (1.0 - _free(Vector3(0, 1.05, 0), Vector3(0, 1.05, TAIL - R), R))
+		var front := BEAK * (1.0 - _free(Vector3(0, 1.5 - _low * 0.54, 0), Vector3(0, 1.5 - _low * 0.54, R - BEAK), R))
+		var rear := TAIL * (1.0 - _free(Vector3(0, 1.05 - _low * 0.3, 0), Vector3(0, 1.05 - _low * 0.3, TAIL - R), R))
 		want = clampf(front - rear, -SHY, SHY)
 	_shy = lerpf(_shy, want, 1.0 if _fresh else _ease(28.0, dt))
 

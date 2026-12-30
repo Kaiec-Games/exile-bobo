@@ -91,6 +91,7 @@ func _make_mask(island: Island) -> void:
 				_path(c, c.lerp(_nearest_place(island, c), 0.85), 0.9)
 			"lighthouse": half = Vector2(4.2, 4.2)
 			"shipwreck": half = Vector2(5.0, 11.5)
+			"gate": half = Vector2(6.4, 0.8)
 			"pier": continue
 		_blobs[i] = [c, half * s, p.xf.basis.get_euler().y, strength]
 	for i in _blobs:

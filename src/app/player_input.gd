@@ -112,6 +112,11 @@ func command(me: Actor) -> Command:
 		c.buttons |= Command.FIRE
 	if pad.aiming or (not Device.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		c.buttons |= Command.AIM
+	if pad.running or Input.is_physical_key_pressed(KEY_SHIFT):
+		c.buttons |= Command.RUN
+	# not in the browser: Ctrl and W together would close the page
+	if pad.ducking or Input.is_physical_key_pressed(KEY_C) or (not Device.web and Input.is_physical_key_pressed(KEY_CTRL)):
+		c.buttons |= Command.DUCK
 	if _reload:
 		c.buttons |= Command.RELOAD
 	if _egg:

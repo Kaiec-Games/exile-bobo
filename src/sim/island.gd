@@ -5,6 +5,7 @@ extends RefCounted
 
 const HALF := 104.0
 const STEP := 2.0
+const PRACTICE := -1                # the seed of the practice island, which is laid out by hand
 const N := int(HALF * 2 / STEP)   # cells per side; there are N + 1 height samples
 
 ## kind -> collision boxes [size, centre] or a trunk {radius, height}; timber = hook hits it survives (0: cannot be harvested).
@@ -27,6 +28,8 @@ const PROPS := {
 	"lighthouse": {"boxes": [[Vector3(5.0, 17.0, 5.0), Vector3(0, 8.5, 0)]], "timber": 0},
 	# big hull lying on the beach, 7 wide, 20 long, deck at 4 m
 	"shipwreck": {"boxes": [[Vector3(6.4, 4.0, 18.0), Vector3(0, 2.0, 0)], [Vector3(0.8, 9.0, 0.8), Vector3(0, 8.0, 1.0)]], "timber": 0},
+	# a beam to duck under: free below 1.45 m, too high to jump
+	"gate": {"boxes": [[Vector3(12.0, 1.6, 0.6), Vector3(0, 2.25, 0)], [Vector3(0.6, 3.2, 0.8), Vector3(-6.2, 1.6, 0)], [Vector3(0.6, 3.2, 0.8), Vector3(6.2, 1.6, 0)]], "timber": 0},
 	# jetty 3 wide, 14 long, walkway top at 1.2 m
 	"pier": {"boxes": [[Vector3(3.0, 0.3, 14.0), Vector3(0, 1.05, 0)]], "timber": 0},
 }
@@ -49,7 +52,10 @@ func _init(s: int) -> void:
 	_noise.fractal_octaves = 3
 	_fine.seed = (s + 7) & 0x7fffffff
 	_fine.frequency = 0.05
-	_choose_places(rng)
+	if s == PRACTICE:
+		places = [{"kind": "lighthouse", "pos": Vector3(-46, 6, -22), "radius": 9.0}]
+	else:
+		_choose_places(rng)
 	heights.resize((N + 1) * (N + 1))
 	for j in N + 1:
 		for i in N + 1:
@@ -58,8 +64,11 @@ func _init(s: int) -> void:
 			top = maxf(top, h)
 	for p in places:
 		p.pos.y = height(p.pos.x, p.pos.z)
-	_choose_spawns()
-	_furnish(rng)
+	if s == PRACTICE:
+		_furnish_practice(rng)
+	else:
+		_choose_spawns()
+		_furnish(rng)
 
 ## Ground height exactly as meshed: the same two triangles per cell as the collision and the picture.
 func height(x: float, z: float) -> float:
@@ -81,7 +90,15 @@ func height(x: float, z: float) -> float:
 func normal(x: float, z: float) -> Vector3:
 	return Vector3(height(x - 1, z) - height(x + 1, z), 2.0, height(x, z - 1) - height(x, z + 1)).normalized()
 
+## A flat round island with one hill in the north-east.
+func _plain(x: float, z: float) -> float:
+	var h := -6.0 + 12.0 * smoothstep(94.0, 68.0, Vector2(x, z).length() + _noise.get_noise_2d(x, z) * 7.0)
+	h += 9.0 * smoothstep(24.0, 4.0, Vector2(x - 46, z + 30).length())
+	return h + _fine.get_noise_2d(x, z) * 0.3
+
 func _natural(x: float, z: float) -> float:
+	if seed_value == PRACTICE:
+		return _plain(x, z)
 	var r := Vector2(x, z).length() + _noise.get_noise_2d(x * 0.7 + 300, z * 0.7) * 16.0
 	var t := clampf(1.0 - r / 96.0, 0.0, 1.0)
 	var h := -6.0 + 9.0 * smoothstep(0.0, 0.22, t) + 19.0 * pow(maxf(0.0, t - 0.12) / 0.88, 1.25)
@@ -121,6 +138,34 @@ func _choose_spawns() -> void:
 
 func _add(kind: String, x: float, z: float, yaw: float, s := 1.0, sink := 0.12) -> void:
 	props.append({"kind": kind, "xf": Transform3D(Basis(Vector3.UP, yaw), Vector3(x, height(x, z) - sink, z)), "scale": s})
+
+func _furnish_practice(rng: RandomNumberGenerator) -> void:
+	spawns.append(Vector3(0, height(0, 46), 46))
+	for i in range(1, Rules.ACTORS):
+		var t: Vector2 = Practice.TARGETS[i]
+		spawns.append(Vector3(t.x, height(t.x, t.y), t.y))
+	_add("lighthouse", -46, -22, 0.6)
+	for i in 6:
+		_add("barrels", -5.0 + i * 2.0, Practice.BARRELS_Z, PI * (i % 2))
+	_add("gate", 0, Practice.GATE_Z, 0.0, 1.0, 0.02)
+	for q in [[-9.5, Practice.BARRELS_Z], [9.5, Practice.BARRELS_Z], [-9.5, Practice.GATE_Z + 0.5], [9.0, Practice.GATE_Z - 1.0]]:
+		_add("rock", q[0], q[1], rng.randf() * TAU, 1.3)
+	for q in [Vector2(-13, -6), Vector2(-15, -2), Vector2(-12, -10)]:
+		_add("pine", q.x, q.y, rng.randf() * TAU)
+	_add("boat", -16, 8, 0.7)
+	_add("hut", 24, 4, 0.0, 1.0, 0.05)
+	for q in [Vector2(18, -13), Vector2(27, -14), Vector2(30, -20)]:
+		_add("bush", q.x, q.y, rng.randf() * TAU, 1.2)
+	var want := {"palm": 34, "pine": 40, "rock": 14, "bush": 50}
+	for kind in want:
+		for i in want[kind]:
+			var x := rng.randf_range(-88, 88)
+			var z := rng.randf_range(-88, 88)
+			var y := height(x, z)
+			var beach := y < 4.8
+			if y < 1.0 or beach != (kind == "palm") or (absf(x) < 34 and z > -62 and z < 52) or _taken(x, z, 3.2):
+				continue
+			_add(kind, x, z, rng.randf() * TAU, rng.randf_range(0.85, 1.2))
 
 func _furnish(rng: RandomNumberGenerator) -> void:
 	for p in places:

@@ -65,6 +65,12 @@ Measure it: in bot matches and test rounds the sniper should not cause clearly m
 ## Humour
 It comes from what happens: eggs rolling away, bombs going off at the wrong moment, tiny birds with huge guns. Texts stay plain and serious ("Brindle is extinct."). No joke texts, no catchphrases.
 
+## Moving
+Walking, running (forwards only; not while shooting, aiming or carrying), ducking (half speed, lower, more exact), jumping. Under something low a dodo stays down.
+
+## Practice island
+A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Fifteen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
+
 ## Look
 - Round dodos: bulging eyes, big beak, stubby wings, ammunition belt, grim stare. Exaggerated and expressive.
 - Eight birds must be told apart at a distance, by body colour and one item of kit each. Every egg carries its owner's colour.

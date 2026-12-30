@@ -6,8 +6,8 @@ extends Node
 var sim: MatchSim
 var me: Actor
 
-func open(map_seed: int, title: String, bot_level: int) -> void:
-	sim = MatchSim.new()
+func open(map_seed: int, title: String, bot_level: int, practice := false) -> void:
+	sim = Practice.new() if practice else MatchSim.new()
 	add_child(sim)
 	sim.setup(map_seed, PackedStringArray([title]) if title != "" else PackedStringArray(), bot_level)
 	me = sim.actors[0]

@@ -32,3 +32,5 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 
 ## Towards multiplayer
 A server runs `MatchSim` headless and takes `Command` packets; clients send commands, receive seed, state and events, and feed the same views. Missing so far: transport, state packets, prediction for the own fighter.
+
+`Practice` is a `MatchSim` without opponents, tide and end; its seed is `Island.PRACTICE`. It counts the steps, `src/ui/hud/coach.gd` words them, `PracticeView` marks the place.

@@ -16,6 +16,8 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 godot --headless --path . --import                                   # after adding files or classes
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
+tests/run.sh --headless --fixed-fps 60 -s tests/practice.gd          # walks through the practice island
+tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls
 tests/balance.sh                                                     # numbers from 16 bot matches, under a minute
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget
 TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth

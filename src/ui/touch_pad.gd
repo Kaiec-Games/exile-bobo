@@ -18,10 +18,13 @@ const BUILDS := {"wall": Rules.Kind.WALL, "ramp": Rules.Kind.RAMP, "deck": Rules
 ## name -> [distance from the bottom right corner, radius]; pause counts from the top right
 const BUTTONS := {
 	"fire": [Vector2(129, 235), 64.0], "jump": [Vector2(79, 90), 48.0], "aim": [Vector2(265, 218), 42.0], "reload": [Vector2(236, 322), 34.0],
-	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(342, 300), 38.0], "pause": [Vector2(232, 44), 26.0]}
+	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(342, 300), 38.0],
+	"duck": [Vector2(362, 192), 36.0], "run": [Vector2(448, 246), 36.0], "pause": [Vector2(232, 44), 26.0]}
 
 var stick := Vector2.ZERO          # x right, y forward
-var aiming := false
+var aiming := false                # these three stay on until tapped again
+var ducking := false
+var running := false
 var slot_at := Callable()          # position -> weapon slot or -1, from the HUD
 var _roles := {}                   # finger -> button name, "stick" or "look"
 var _origin := Vector2.ZERO
@@ -57,6 +60,8 @@ func release_all() -> void:
 			build.emit(BUILDS[r], false)
 	_roles.clear()
 	aiming = false
+	ducking = false
+	running = false
 	_rest()
 	_buttons.queue_redraw()
 
@@ -90,6 +95,8 @@ func _press(finger: int, at: Vector2) -> void:
 				pause.emit()
 				return
 			"aim": aiming = not aiming
+			"duck": ducking = not ducking
+			"run": running = not running
 			"reload": reload.emit()
 			"jump": jump.emit()
 			"fire": fire.emit()
@@ -162,7 +169,7 @@ func _draw_knob() -> void:
 func _draw_buttons() -> void:
 	var p := UiPaint.new()
 	for b in BUTTONS:
-		button(p, b, centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming))
+		button(p, b, centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming) or (b == "duck" and ducking) or (b == "run" and running))
 	p.flush(_buttons)
 
 static func button(p: UiPaint, b: String, at: Vector2, r: float, on := false) -> void:

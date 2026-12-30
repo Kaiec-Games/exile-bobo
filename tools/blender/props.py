@@ -331,6 +331,17 @@ def pier():
             parts.append(tube([(sx * 1.6, a + (b - a) * t, 1.42 - 0.3 * math.sin(math.pi * t)) for t in (0, 0.3, 0.7, 1)], 0.055, SAND, seg=3, smooth=False, caps=False))
     return parts, {"reach": 0.8, "strength": 0.75, "ground": False, "inset": 0.12}
 
+def gate():
+    """Two posts and a heavy beam with a cloth: walk under it ducking."""
+    parts = []
+    for i, (z, h, col) in enumerate(((1.69, 0.46, WOOD_LIGHT), (2.2, 0.5, WOOD), (2.74, 0.5, WOOD_LIGHT))):
+        parts.append(cbox((12.0, 0.42, h), (0, 0.02 * (i - 1), z), (0, 0.004 * (i - 1), 0), color=col, ch=0.06))
+    for sx in (-1, 1):
+        parts.append(lathe([(0.42, -0.4, GRASS_DARK), (0.36, 0.3, WOOD_DARK), (0.3, 3.0, WOOD_DARK), (0.37, 3.08, CLOTH), (0.37, 3.3, CLOTH), (0.16, 3.45, CORAL)], 8, (sx * 6.2, 0, 0), smooth=False))
+    for i in range(12):
+        parts.append(cbox((0.8, 0.5, 0.2), (-5.5 + i, 0, 1.56), color=CORAL if i % 2 else CLOTH, ch=0.03))
+    return parts, {"reach": 0.8, "strength": 0.6}
+
 # ---------------------------------------------------------------- buildings
 
 def frame(centre, w, h, along, out, col=CLOTH, pane=LAMP, t=0.16, cross=True, depth=0.14):
@@ -637,8 +648,8 @@ def shipwreck():
 # ----------------------------------------------------------------
 
 KINDS = {"palm": palm, "pine": pine, "bush": bush, "rock": rock, "cliff": cliff, "boat": boat, "barrels": barrels, "hut": hut,
-         "lighthouse": lighthouse, "shipwreck": shipwreck, "pier": pier}
-BUDGET = {"bush": 350, "rock": 250, "palm": 900, "pine": 700, "cliff": 500, "boat": 900, "barrels": 900, "hut": 3000, "lighthouse": 4000, "shipwreck": 5000, "pier": 1200}
+         "lighthouse": lighthouse, "shipwreck": shipwreck, "pier": pier, "gate": gate}
+BUDGET = {"bush": 350, "rock": 250, "palm": 900, "pine": 700, "cliff": 500, "boat": 900, "barrels": 900, "hut": 3000, "lighthouse": 4000, "shipwreck": 5000, "pier": 1200, "gate": 1200}
 
 wanted = (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or list(KINDS)
 for kind in wanted:

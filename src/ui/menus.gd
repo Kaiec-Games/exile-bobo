@@ -4,6 +4,7 @@ extends Control
 ## and opens or closes the menus itself.
 
 signal play
+signal practice
 signal resume
 signal leave
 signal quit
@@ -22,6 +23,7 @@ const LICENSES := [
 	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]
 
 var page := ""
+var practising := false    # the pause page belongs to the practice island
 var tab := 0
 var license := 0
 var _root := "home"        # where Back ends up: home, pause or result
@@ -208,6 +210,7 @@ func _home() -> Control:
 	column.add_child(sub)
 	column.add_child(_gap(14))
 	var first := _button(column, tr("Play"), func(): play.emit(), "PrimaryButton", 38, Vector2(330, 88))
+	_button(column, tr("Practice"), func(): practice.emit(), "", 26, Vector2(330, 62))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(330, 62))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
 	if Device.can_quit():
@@ -252,7 +255,7 @@ func _pause() -> Control:
 	var first := _button(column, tr("Continue"), func(): resume.emit(), "PrimaryButton", 34, Vector2(0, 80))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(0, 60))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(0, 60))
-	_button(column, tr("End match"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	_button(column, tr("End practice") if practising else tr("End match"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
 	return first
 
 func _show() -> Control:
@@ -410,7 +413,7 @@ func _help() -> Control:
 	sides.add_child(keys)
 	if Device.touch:
 		_fingers(keys)
-	for k in [] if Device.touch else [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"],
+	for k in [] if Device.touch else [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"], [[tr("Shift")], "Run"], [["C"], "Duck"],
 			[[tr("Left click")], "Shoot or strike"], [[tr("Right click")], "Aim"], [["1", "2", "3", "4"], "Choose weapon"],
 			[["R"], "Reload"], [["Q"], "Sail (wall)"], [["E"], "Gangway (ramp)"], [["F"], "Raft (floor)"], [["G"], "Egg: lay, pick up, put down"], [["Esc"], "Pause"]]:
 		var row := _box(false, 8)
@@ -451,7 +454,7 @@ func _help() -> Control:
 func _fingers(to: Node) -> void:
 	for t in ["Left thumb: move", "Right thumb: look around", "Tap a weapon to choose it"]:
 		to.add_child(_label(tr(t), 19))
-	for k in [["fire", "Shoot or strike"], ["aim", "Aim"], ["jump", "Jump"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
+	for k in [["fire", "Shoot or strike"], ["aim", "Aim"], ["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
 		var row := _box(false, 14)
 		var icon := Control.new()
 		icon.custom_minimum_size = Vector2(44, 42)

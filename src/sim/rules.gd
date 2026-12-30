@@ -5,6 +5,12 @@ const TICK := 60
 const ACTORS := 8
 
 const SPEED := 7.2
+const RUN_SPEED := 1.3      # forwards only, and not while shooting, aiming or carrying
+const DUCK_SPEED := 0.5
+const DUCK_SPREAD := 0.7    # a ducking dodo shoots more exactly
+const DUCK_HEIGHT := 1.2    # instead of HEIGHT
+const DUCK_TIME := 0.14
+const HEIGHT := 1.8
 const AIM_SPEED := 0.6
 const WATER_SPEED := 0.5
 const JUMP := 9.6
@@ -74,6 +80,6 @@ const L_SOLID := 8          # big enough to stop the camera; trunks are not
 static func look_basis(yaw: float, pitch: float) -> Basis:
 	return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 
-## size: below 1 for chicks, whose camera sits lower.
-static func pivot(pos: Vector3, yaw: float, aiming: bool, size := 1.0) -> Vector3:
-	return pos + Vector3(0, 2.0, 0) * lerpf(size, 1.0, 0.15) + Basis(Vector3.UP, yaw).x * (0.6 if aiming else 0.75) * size
+## size: below 1 for chicks, whose camera sits lower. low: 0 standing to 1 ducking.
+static func pivot(pos: Vector3, yaw: float, aiming: bool, size := 1.0, low := 0.0) -> Vector3:
+	return pos + Vector3(0, 2.0 - low * (HEIGHT - DUCK_HEIGHT), 0) * lerpf(size, 1.0, 0.15) + Basis(Vector3.UP, yaw).x * (0.6 if aiming else 0.75) * size

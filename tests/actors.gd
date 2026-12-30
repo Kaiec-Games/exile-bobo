@@ -97,7 +97,7 @@ func go() -> void:
 		look(Vector3(0, 1.9, -6.0), Vector3(0, 1.0, 0))
 	elif mode == "poses":
 		var names := ["idle", "run a", "run b", "back", "strafe", "jump", "fall", "land", "aim up", "aim down", "recoil", "reload a", "reload b",
-			"hook wind", "hook hit", "water", "build", "flinch", "dead a", "dead b", "hook run", "horn run", "glass aim", "turn"]
+			"hook wind", "hook hit", "water", "build", "flinch", "dead a", "dead b", "hook run", "horn run", "glass aim", "turn", "duck", "duck walk", "duck aim"]
 		for i in names.size():
 			var part := int(env("PART", "0"))
 			if i / 12 != part:
@@ -175,6 +175,10 @@ func go() -> void:
 					a.weapon = 3
 					a.aiming = true
 					run(k, 0.8)
+				"duck", "duck walk", "duck aim":
+					a.low = 1.0
+					a.aiming = names[i] == "duck aim"
+					run(k, 1.12, Vector3(0, 0, -3.6) if names[i] == "duck walk" else Vector3.ZERO)
 				"turn": run(k, 0.7, Vector3(5, 0, -5))
 			var label := Label3D.new()
 			label.text = names[i]

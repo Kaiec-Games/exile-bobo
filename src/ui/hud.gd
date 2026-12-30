@@ -13,6 +13,7 @@ const Damage := preload("res://src/ui/hud/damage.gd")
 const Numbers := preload("res://src/ui/hud/numbers.gd")
 const Counter := preload("res://src/ui/hud/counter.gd")
 const EggMark := preload("res://src/ui/hud/egg_mark.gd")
+const Coach := preload("res://src/ui/hud/coach.gd")
 const Notes := preload("res://src/ui/hud/notes.gd")
 
 var sim: MatchSim
@@ -31,12 +32,13 @@ var _vitals := Vitals.new()
 var _weapons := WeaponBar.new()
 var _egg := EggMark.new()
 var _notes := Notes.new()
+var _coach := Coach.new()     # practice island only
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	for part in [_damage, _numbers, _crosshair, _tide, _counter, _minimap, _vitals, _weapons, _egg, _notes]:
+	for part in [_damage, _numbers, _crosshair, _tide, _counter, _minimap, _vitals, _weapons, _egg, _notes, _coach]:
 		add_child(part)
 	_egg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_numbers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -53,6 +55,10 @@ func setup(match_sim: MatchSim, own: Actor) -> void:
 	_notes.reset()
 	_vitals.reset(own.hp, own.armor, own.timber)
 	_minimap.build(sim.island)
+	var practice := sim is Practice
+	_coach.visible = practice
+	_tide.visible = not practice
+	_counter.visible = not practice
 	_own_parts(own.alive)
 	for part in [_crosshair, _tide, _counter, _vitals, _weapons]:
 		part.queue_redraw()
@@ -62,16 +68,21 @@ func setup(match_sim: MatchSim, own: Actor) -> void:
 func arrange(fingers: bool, inset := Vector2.ZERO) -> void:
 	_weapons.fingers = fingers
 	_egg.fingers = fingers
+	_coach.fingers = fingers
 	_notes.feed_at = Vector2(22 + inset.y, 190 if fingers else 250)
 	_notes.layout()
 	if fingers:
 		_tide.move(Vector2.ZERO, Vector2(8 + inset.x, 6), 0.75)
-		_vitals.move(Vector2.ZERO, Vector2(208 + inset.x, 4), 0.75)
+		_vitals.move(Vector2.ZERO, Vector2((8 if sim is Practice else 208) + inset.x, 4), 0.75)
 		_minimap.move(Vector2(1, 0), Vector2(-167 - inset.y, 16), 0.75)
 		_weapons.move(Vector2(0.5, 1), Vector2(-196, -96), 0.8)
 	else:
 		for part in [_tide, _vitals, _minimap, _weapons]:
 			part.move()
+
+## Is this place on the button that skips a step?
+func skips(at: Vector2) -> bool:
+	return _coach.visible and _coach.get_global_rect().has_point(at)
 
 func slot_at(at: Vector2) -> int:
 	return _weapons.slot_at(at)
@@ -182,6 +193,8 @@ func _process(dt: float) -> void:
 	_counter.update(sim.alive_count(), me.kills)
 	_egg.update(sim, me, dt)
 	_minimap.update(sim, shown.global_position, shown.yaw, me.egg)
+	if sim is Practice:
+		_coach.update(sim, dt)
 	_notes.water(alive and me.in_water)
 	_notes.update(dt)
 	_damage.update(sim, me, dt)

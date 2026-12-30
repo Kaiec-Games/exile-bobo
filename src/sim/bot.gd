@@ -113,6 +113,8 @@ func think(dt: float) -> void:
 	c.pitch = _pitch
 	var local := Basis(Vector3.UP, -_yaw) * (to.normalized() if walks else Vector3.ZERO)
 	c.move = Vector2(local.x, -local.z)
+	if to.length() > 6.0 and not (target and visible):
+		c.buttons |= Command.RUN
 	c.build = _build
 	_build = Rules.Kind.NONE
 

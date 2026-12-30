@@ -5,6 +5,7 @@ var session: Session
 var world: WorldView
 var builds: BuildView
 var eggs: EggView
+var marks: PracticeView      # practice island only
 var fx: Fx
 var sounds: Sounds
 var hud: Hud
@@ -57,6 +58,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_arrange)
 	get_tree().quit_on_go_back = false
 	menus.play.connect(play)
+	menus.practice.connect(practice)
 	menus.resume.connect(resume)
 	menus.leave.connect(leave)
 	menus.quit.connect(get_tree().quit)
@@ -72,16 +74,20 @@ func _ready() -> void:
 		play()
 
 ## ---- a match from start to end ----
-func _new_island() -> void:
+func _new_island(practice := false) -> void:
 	if session:
 		for n: Node in [session, world, builds, eggs, fx, hud]:
 			n.queue_free()
+		if marks:
+			marks.queue_free()
+			marks = null
 		for f in fighters:
 			f.queue_free()
 		fighters.clear()
 	session = Session.new()
 	add_child(session)
-	session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"))
+	session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"), practice)
+	menus.practising = practice
 	world = WorldView.new()
 	add_child(world)
 	world.setup(session.sim.island)
@@ -90,6 +96,9 @@ func _new_island() -> void:
 	eggs = EggView.new()
 	add_child(eggs)
 	eggs.setup(session.sim)
+	if practice:
+		marks = PracticeView.new()
+		add_child(marks)
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(func(id: int) -> Vector3: return fighters[id].muzzle())
@@ -118,8 +127,16 @@ func _seed() -> int:
 	return randi() & 0x7fffffff
 
 func play() -> void:
-	if session.sim.tick > 0:
+	if session.sim.tick > 0 or session.sim is Practice:
 		_new_island()
+	_begin()
+
+## The practice island: every move, every weapon and the egg, one step after the other.
+func practice() -> void:
+	_new_island(true)
+	_begin()
+
+func _begin() -> void:
 	if Device.web:
 		_setting("window") # browsers allow it only right after a click
 	# opponents may have been changed in the menu after the island was made
@@ -172,6 +189,8 @@ func _on_event(e: Dictionary) -> void:
 	if e.has("actor"):
 		fighters[e.actor].on_event(e)
 	match e.type:
+		"practice":
+			sounds.ui("click")
 		"fire":
 			if e.actor == watched.id:
 				camera.kick += [0.0, 0.004, 0.03, 0.035][e.weapon]
@@ -226,6 +245,8 @@ func _process(dt: float) -> void:
 	for i in fighters.size():
 		fighters[i].update_from(sim.actors[i], alpha, dt)
 	eggs.update_from(sim, alpha, dt)
+	if marks:
+		marks.update_from(sim as Practice, dt)
 	var instead := eggs.place_of(watched.id) if watched.hatching > 0 and _clock > _waiting else Vector3.INF
 	if not playing:
 		camera.orbit(_clock, sim.island.top)
@@ -258,6 +279,8 @@ func _near_opponent() -> float:
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and ev.pressed:
 		_use_touch(true)
+		if input.active and hud.skips(ev.position):
+			(session.sim as Practice).skip()
 	elif (ev is InputEventKey and ev.pressed and ev.physical_keycode in range(KEY_SPACE, KEY_Z + 1)) or (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
 		_use_touch(false)
 
@@ -322,6 +345,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.physical_keycode == KEY_ESCAPE and input.active:
 			pause()
 			get_viewport().set_input_as_handled()
+		elif ev.physical_keycode == KEY_N and input.active and session.sim is Practice:
+			(session.sim as Practice).skip()
 		elif ev.physical_keycode == KEY_F11:
 			Prefs.put("window", "window" if Menus.setting("window") == "fullscreen" else "fullscreen")
 			_setting("window")

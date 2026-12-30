@@ -24,6 +24,8 @@ var alive := true
 var hatching := 0.0         # knocked out, but the egg hatches in this many seconds
 var chick := false
 var size := 1.0
+var low := 0.0              # 0 standing to 1 ducking
+var running := false
 var safe := 0.0             # seconds without damage after hatching
 var laying := 0.0           # seconds left of laying the egg
 var egg: Egg
@@ -54,8 +56,23 @@ func _resize(s: float) -> void:
 	size = s
 	var cap := _shape.shape as CapsuleShape3D
 	cap.radius = 0.42 * s
-	cap.height = 1.8 * s
-	_shape.position.y = 0.9 * s
+	cap.height = height()
+	_shape.position.y = height() * 0.5
+
+func height() -> float:
+	return lerpf(Rules.HEIGHT, Rules.DUCK_HEIGHT, low) * size
+
+## Goes down at once, but up only where there is room.
+func _duck(dt: float) -> void:
+	var want := 1.0 if cmd.has(Command.DUCK) and laying <= 0 else 0.0
+	if want == low:
+		return
+	if want < low:
+		var up := (Rules.HEIGHT - Rules.DUCK_HEIGHT) * low * size + 0.03
+		if test_move(global_transform, Vector3(0, up, 0)):
+			return
+	low = move_toward(low, want, dt / Rules.DUCK_TIME)
+	_resize(size)
 
 func max_hp() -> float:
 	return Rules.CHICK_HP if chick else 100.0
@@ -76,6 +93,7 @@ func hatch_from(at: Vector3) -> void:
 	hatching = 0.0
 	chick = true
 	safe = Rules.HATCH_SAFE
+	low = 0.0
 	_resize(Rules.CHICK_SIZE)
 	hp = max_hp()
 	armor = 0.0
@@ -91,8 +109,23 @@ func hatch_from(at: Vector3) -> void:
 	last_pos = at
 	velocity = Vector3(0, 5.5, 0)
 
+## On its feet and full size, as at the start.
+func restore(to: Vector3) -> void:
+	alive = true
+	hatching = 0.0
+	chick = false
+	low = 0.0
+	_resize(1.0)
+	hp = max_hp()
+	armor = 0.0
+	collision_layer = Rules.L_ACTOR
+	collision_mask = Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR
+	global_position = to
+	last_pos = to
+	velocity = Vector3.ZERO
+
 func eye() -> Vector3:
-	return global_position + Vector3(0, Rules.EYE * size, 0)
+	return global_position + Vector3(0, (Rules.EYE - low * (Rules.HEIGHT - Rules.DUCK_HEIGHT)) * size, 0)
 
 func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0, -cos(yaw))
@@ -111,6 +144,7 @@ func step(dt: float) -> void:
 	if cmd.weapon >= 0 and not busy():
 		_select(cmd.weapon)
 	aiming = cmd.has(Command.AIM) and weapon != Rules.Weapon.HOOK and not busy()
+	_duck(dt)
 	in_water = global_position.y + 0.9 * size < sim.tide
 	_walk(dt)
 	if in_water:
@@ -165,6 +199,8 @@ func can_lay() -> bool:
 func _walk(dt: float) -> void:
 	var speed := Rules.SPEED * (Rules.WATER_SPEED if in_water else (Rules.AIM_SPEED if aiming else 1.0))
 	speed *= (Rules.CHICK_SPEED if chick else 1.0) * (Rules.CARRY_SPEED if held else 1.0)
+	running = cmd.has(Command.RUN) and not cmd.has(Command.FIRE) and cmd.move.y > 0.3 and low <= 0.0 and not aiming and not in_water and not busy()
+	speed *= Rules.RUN_SPEED if running else lerpf(1.0, Rules.DUCK_SPEED, low)
 	var m := cmd.move.limit_length(1.0) if laying <= 0 else Vector2.ZERO
 	var want := Basis(Vector3.UP, yaw) * Vector3(m.x, 0, -m.y) * speed
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (60.0 if is_on_floor() else 28.0) * dt)
@@ -237,7 +273,7 @@ func _attack() -> void:
 		return
 	_cool = 1.0 / w.rate
 	var dir := look_dir()
-	var from := Rules.pivot(global_position, yaw, aiming, size) if bot == null else eye()
+	var from := Rules.pivot(global_position, yaw, aiming, size, low) if bot == null else eye()
 	if bot == null:
 		# the shoulder may poke through a wall: then shoot from in front of the head instead
 		var block := sim.ray(eye(), from, Rules.L_WORLD | Rules.L_PIECE, self)
@@ -245,7 +281,7 @@ func _attack() -> void:
 			from = eye()
 	if weapon > 0:
 		ammo[weapon] -= 1
-	var spread: float = w.spread * (0.45 if aiming else 1.0) * (1.0 + Vector2(velocity.x, velocity.z).length() * 0.06)
+	var spread: float = w.spread * (0.45 if aiming else 1.0) * lerpf(1.0, Rules.DUCK_SPREAD, low) * (1.0 + Vector2(velocity.x, velocity.z).length() * 0.06)
 	if weapon == Rules.Weapon.GLASS:
 		spread = w.spread + Rules.GLASS_WALK * Vector2(velocity.x, velocity.z).length() / Rules.SPEED if aiming else Rules.GLASS_LOOSE
 	var ends := PackedVector3Array()
