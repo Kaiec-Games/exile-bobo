@@ -88,7 +88,7 @@ func go() -> void:
 		if mode == "perf":
 			look(Vector3(0, 5, -13), Vector3(0, 0.8, 1.3))
 		else:
-			look(Vector3(0, 2.6, -11.5), Vector3(0, 1.0, 0), 58)
+			look(Vector3(0, 1.9, -11.5), Vector3(0, 1.0, 0), 36)
 	elif mode == "close":
 		for i in 3:
 			var k := fighter(i, Vector3(i * 1.7 - 1.7, 0, 0), [-0.4, PI - 0.5, PI / 2][i])
@@ -183,7 +183,7 @@ func go() -> void:
 			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			label.position = at + Vector3(0, 0.05, -1.0)
 			root.add_child(label)
-		look(Vector3(0, 7.0, -8.5), Vector3(0, 0.3, 2.5), 45)
+		look(Vector3(0, 9.0, -9.0), Vector3(0, 0.6, 2.8), 38)
 	elif mode == "cycle":
 		var kind := env("KIND", "run")
 		for i in 8:

@@ -5,7 +5,7 @@ from kit import _finish
 # Pure channels never occur in the palette: fighter.gdshader repaints them, their value stays as shading.
 SUIT, SUIT_LOW = "#00ff00", "#00b800"      # fighter colour (weapons: tier colour)
 TROUSER, TROUSER_LOW = "#00cc00", "#009000"
-ACCENT, ACCENT_LOW = "#ff0000", "#c00000"  # scarf, trim
+ACCENT, ACCENT_LOW = "#ff0000", "#c00000"  # belly, tail, wing tips
 GLASS, GLASS_LOW = "#0000ff", "#0000b0"    # glows
 
 

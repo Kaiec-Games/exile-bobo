@@ -1,6 +1,6 @@
 shader_type spatial;
 // stylized.gdshader for fighters and their weapons: pure key channels in the vertex colour are repainted
-// per fighter (green: suit, red: scarf and trim, blue: glowing glass), and hits flash.
+// per fighter (green: feathers, red: belly, tail and wing tips, blue: glowing glass on weapons), and hits flash.
 render_mode diffuse_burley, specular_disabled;
 
 uniform vec3 suit : source_color = vec3(1.0, 0.48, 0.27);

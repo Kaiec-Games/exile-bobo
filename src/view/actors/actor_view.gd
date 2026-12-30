@@ -1,19 +1,22 @@
 class_name ActorView
 extends Node3D
-## Picture of one fighter. All motion is computed here from the actor's state: the joints are placed in
+## Picture of one dodo. All motion is computed here from the actor's state: the joints are placed in
 ## model space (arms and legs by two-bone IK) and then written to the skeleton as one rigid skin.
 
 const FIGHTER := preload("res://assets/actors/fighter.glb")
 const SHADER := preload("res://src/view/shaders/fighter.gdshader")
 const BLOB := preload("res://src/view/shaders/blob.gdshader")
+const HATS := [preload("res://assets/actors/hat_0.glb"), preload("res://assets/actors/hat_1.glb"), preload("res://assets/actors/hat_2.glb"), preload("res://assets/actors/hat_3.glb"),
+	preload("res://assets/actors/hat_4.glb"), preload("res://assets/actors/hat_5.glb"), preload("res://assets/actors/hat_6.glb"), preload("res://assets/actors/hat_7.glb")]
 const WEAPONS := [preload("res://assets/actors/hook.glb"), preload("res://assets/actors/rattler.glb"), preload("res://assets/actors/horn.glb"), preload("res://assets/actors/glass.glb")]
 ## Barrel tip and left-hand grip in weapon space, as modelled by tools/blender/weapons.py.
 const MUZZLE := [Vector3(0, 0.2, -1.0), Vector3(0, 0.12, -0.8), Vector3(0, 0.13, -0.82), Vector3(0, 0.16, -1.12)]
 const FORE := [Vector3.ZERO, Vector3(-0.04, 0.05, -0.34), Vector3(-0.05, 0.05, -0.34), Vector3(-0.02, 0.07, -0.34)]
+const WEAPON_SIZE := 1.15     # the birds are small for their guns
 const KICK := [0.0, 0.45, 1.0, 1.2]
-const BONES := ["hips", "spine", "chest", "head", "scarf1", "scarf2", "upper_arm_L", "lower_arm_L", "hand_L", "upper_arm_R", "lower_arm_R", "hand_R",
-	"upper_leg_L", "lower_leg_L", "foot_L", "upper_leg_R", "lower_leg_R", "foot_R"]
-enum B { HIPS, SPINE, CHEST, HEAD, SCARF1, SCARF2, ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R, LEG_L, SHIN_L, FOOT_L, LEG_R, SHIN_R, FOOT_R }
+const BONES := ["hips", "spine", "chest", "head", "tail1", "tail2", "upper_arm_L", "lower_arm_L", "hand_L", "upper_arm_R", "lower_arm_R", "hand_R",
+	"upper_leg_L", "lower_leg_L", "foot_L", "upper_leg_R", "lower_leg_R", "foot_R", "lids", "jaw"]
+enum B { HIPS, SPINE, CHEST, HEAD, TAIL1, TAIL2, ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R, LEG_L, SHIN_L, FOOT_L, LEG_R, SHIN_R, FOOT_R, LIDS, JAW }
 
 const FAR := 60.0
 const FAR_EVERY := 4
@@ -58,7 +61,7 @@ var _squash := Vector2.ZERO   # value, speed
 var _recoil := Vector2.ZERO
 var _flinch := Vector2.ZERO
 var _head_lag := Vector2.ZERO
-var _lift := Vector2.ZERO     # scarf
+var _lift := Vector2.ZERO     # tail
 var _swing_side := Vector2.ZERO
 var _flash := 0.0
 var _swing := 1.0             # hook, 0..1
@@ -72,6 +75,9 @@ var _dead := -1.0
 var _size := 1.0             # small for a chick, whose head and weapon stay large
 var _hold := 0.0             # an egg in both arms
 var _squat := 0.0            # laying
+var _hat: MeshInstance3D
+var _beak := 0.0             # how far it is open
+var _blink := 1.0            # seconds until the next one
 
 func setup(actor_id: int) -> void:
 	id = actor_id
@@ -86,10 +92,15 @@ func setup(actor_id: int) -> void:
 	_body_mat.shader = SHADER
 	_body_mat.set_shader_parameter("suit", colour)
 	_body_mat.set_shader_parameter("accent", colour.lerp(Look.CLOTH, 0.82))
-	_body_mat.set_shader_parameter("lamp", colour.lerp(Look.LAMP, 0.75))
 	_mesh.material_override = _body_mat
 	# the bent and fallen poses reach outside the rest box
 	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.6, -1.4), Vector3(2.8, 3.2, 2.8))
+	_hat = MeshInstance3D.new()
+	var hat: Node = HATS[id % HATS.size()].instantiate()
+	_hat.mesh = (hat.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	hat.free()
+	_hat.material_override = Look.solid()
+	_model.add_child(_hat)
 	_weapon_mat = ShaderMaterial.new()
 	_weapon_mat.shader = SHADER
 	_weapon_mat.set_shader_parameter("lamp", Look.FOAM)
@@ -119,6 +130,7 @@ func apply_quality() -> void:
 	var shadows: bool = Quality.now.shadows > 0
 	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh.cast_shadow = cast
+	_hat.cast_shadow = cast
 	for w in _weapons:
 		w.cast_shadow = cast
 	if is_instance_valid(_blobs):
@@ -135,6 +147,7 @@ func on_event(e: Dictionary) -> void:
 				_swing = 0.0
 			else:
 				_recoil.y += KICK[e.weapon] * 16.0
+			_beak = maxf(_beak, 0.45)
 		"reload":
 			_reload_len = e.time
 		"weapon":
@@ -145,6 +158,7 @@ func on_event(e: Dictionary) -> void:
 			_squash.y -= 4.0
 		"hit":
 			_flash = 1.0
+			_beak = 1.0
 			_flinch.y += clampf(e.damage / 12.0, 1.0, 4.0) * 2.2
 		"built":
 			_gesture = 0.4
@@ -276,6 +290,10 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 	_swing_side = _spring(_swing_side, clampf(-_turn * 0.12 - _move.x * 0.05, -0.7, 0.7), 70.0, 7.0, dt)
 	_flash = move_toward(_flash, 0.0, dt * 6.0)
 	_swing = minf(_swing + dt / 0.42, 1.0)
+	_beak = move_toward(_beak, 0.0, dt * 3.5)
+	_blink -= dt
+	if _blink < -0.13:
+		_blink = 1.5 + fposmod(_time * 7.3 + id * 1.7, 3.0)
 	_draw = move_toward(_draw, 0.0, dt * 4.5)
 	_gesture -= dt
 	_gesture_w = lerpf(_gesture_w, 1.0 if _gesture > 0.0 else 0.0, _ease(16.0, dt))
@@ -288,7 +306,6 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 	if _dead >= 0.0:
 		_dead += dt
 	_body_mat.set_shader_parameter("flash", _flash)
-	_body_mat.set_shader_parameter("glow", 1.0 if _dead < 0.0 else clampf(1.0 - _dead / 0.45, 0.0, 1.0))
 	_weapon_mat.set_shader_parameter("flash", _flash * 0.4)
 	_model.visible = _dead < 1.6
 
@@ -345,24 +362,32 @@ func _pose(actor: Actor, dt: float) -> void:
 	# hips and torso
 	var bob := (absf(sin(_phase)) - 0.55) * 0.11 * run
 	var crouch := maxf(_squash.x, -0.3) * 0.2 + _squat * (0.3 + sin(_time * 38.0) * 0.012)
-	_p[B.HIPS] = _rest[B.HIPS] + Vector3(sin(_phase) * 0.025 * walk, bob - crouch - 0.035 * walk + sin(_time * 2.0 + id) * 0.03 * _water, 0)
+	_p[B.HIPS] = _rest[B.HIPS] + Vector3(sin(_phase) * 0.06 * walk, bob - crouch - 0.035 * walk + sin(_time * 2.0 + id) * 0.03 * _water, 0)
 	var lean := Vector3(clampf(_move.z * 0.028, -0.22, 0.12), 0, clampf(-_move.x * 0.02, -0.16, 0.16))
-	_g[B.HIPS] = _q(Vector3.BACK, lean.z) * _q(Vector3.RIGHT, lean.x * 0.5) * hips_turn * _q(Vector3.BACK, cos(_phase) * 0.07 * run)
-	var carry := -0.62 if gun else -0.1
+	_g[B.HIPS] = _q(Vector3.BACK, lean.z) * _q(Vector3.RIGHT, lean.x * 0.5) * hips_turn * _q(Vector3.BACK, sin(_phase) * -0.15 * walk)
+	var carry := -0.4 if gun else -0.1
 	var twist := carry * (1.0 - _gesture_w * 0.5) - cos(_phase) * 0.09 * run * (0.4 if gun else 1.6)
 	if _weapon == Rules.Weapon.HOOK and _swing < 1.0:
 		twist += _swing_curve(-0.8, 0.7, 0.0)
-	var chest_pitch := _pitch * 0.42 + lean.x * 0.7 - _squash.x * 0.18 + _flinch.x * 0.11 + breath * 0.018 * (1.0 - walk) - 0.05 * run
-	_join(B.SPINE, _q(Vector3.BACK, lean.z * 0.6) * _q(Vector3.UP, lerp_angle(_hip_yaw, twist, 0.55)) * _q(Vector3.RIGHT, chest_pitch * 0.5))
-	_join(B.CHEST, _q(Vector3.BACK, lean.z * 0.5) * _q(Vector3.UP, twist) * _q(Vector3.RIGHT, chest_pitch))
+	var chest_pitch := _pitch * 0.25 + lean.x * 0.7 - _squash.x * 0.18 + _flinch.x * 0.11 + breath * 0.018 * (1.0 - walk) - 0.05 * run
+	_join(B.SPINE, _q(Vector3.BACK, lean.z * 0.6) * _q(Vector3.UP, lerp_angle(_hip_yaw, twist, 0.55)) * _q(Vector3.RIGHT, chest_pitch * 0.4))
+	_join(B.CHEST, _q(Vector3.BACK, lean.z * 0.5 - sin(_phase) * 0.08 * walk) * _q(Vector3.UP, twist) * _q(Vector3.RIGHT, chest_pitch))
 	_p[B.CHEST].y += breath * 0.008
 	var head_pitch := _pitch * 0.75 - _head_lag.x + _flinch.x * 0.18 + lean.x * 0.3
 	_join(B.HEAD, _q(Vector3.BACK, sin(_phase) * 0.05 * run + _swing_side.x * 0.12) * _q(Vector3.UP, twist * 0.12 + sin(_time * 0.6 + id) * 0.12 * (1.0 - walk) * (1.0 - _aim)) * _q(Vector3.RIGHT, head_pitch))
 	_p[B.HEAD].y += absf(cos(_phase)) * 0.018 * run
+	# the head pecks forward at every step
+	_p[B.HEAD].z -= (0.5 - 0.5 * cos(_phase * 2.0)) * 0.07 * walk
+	var closed := clampf(1.0 - absf(_blink + 0.065) / 0.065, 0.0, 1.0)
+	if _dead >= 0.0:
+		closed = 1.0
+	_join(B.LIDS, _g[B.HEAD] * _q(Vector3.RIGHT, -lerpf(0.12 + _aim * 0.25 + _squat * 0.5, 1.45, closed)))
+	var open := maxf(_beak, maxf(_squat * (0.6 + 0.4 * sin(_time * 21.0)), maxf(run * 0.12, limp)))
+	_join(B.JAW, _g[B.HEAD] * _q(Vector3.RIGHT, -open * 0.5))
 
 	var flutter := sin(_time * 13.0 + id) * 0.14 * clampf(speed / 5.0, 0.0, 1.0) + sin(_time * 1.7) * 0.04
-	_join(B.SCARF1, _g[B.CHEST] * _q(Vector3.UP, _swing_side.x * 0.6) * _q(Vector3.RIGHT, -_lift.x * 0.55 - flutter * 0.4))
-	_join(B.SCARF2, _g[B.SCARF1] * _q(Vector3.UP, _swing_side.x * 0.7 + flutter * 0.5) * _q(Vector3.RIGHT, -_lift.x * 0.55 - flutter))
+	_join(B.TAIL1, _g[B.HIPS] * _q(Vector3.UP, _swing_side.x * 0.6) * _q(Vector3.RIGHT, _lift.x * 0.3 - flutter * 0.4))
+	_join(B.TAIL2, _g[B.TAIL1] * _q(Vector3.UP, _swing_side.x * 0.7 + flutter * 0.5) * _q(Vector3.RIGHT, _lift.x * 0.3 - flutter))
 
 	# legs: planted on a gait cycle that runs in the direction of travel
 	var travel := Vector3(_move.x, 0, _move.z)
@@ -372,7 +397,7 @@ func _pose(actor: Actor, dt: float) -> void:
 		var p := _phase + (PI if i == 1 else 0.0)
 		var foot_rest := _rest[B.FOOT_R if i == 1 else B.FOOT_L]
 		var foot := hips_turn * foot_rest
-		var stride := (0.35 * run + 0.06 * walk)
+		var stride := (0.27 * run + 0.06 * walk)
 		var up := maxf(0.0, -sin(p))
 		foot += travel * cos(p) * stride
 		foot.y += up * (0.2 * walk + 0.06 * run) - _squash.x * 0.02
@@ -382,11 +407,11 @@ func _pose(actor: Actor, dt: float) -> void:
 		var tuck := Vector3(side * 0.04, 0.26 if i == 0 else 0.11, -0.2 if i == 0 else 0.22)
 		var reach_down := Vector3(side * 0.09, 0.05, -0.06 if i == 0 else 0.1)
 		foot = foot.lerp(hips_turn * (foot_rest + reach_down.lerp(tuck, rising)), _air)
-		toe = lerpf(toe, -0.5 if i == 1 else 0.15, _air)
+		toe = lerpf(toe, -0.6 if i == 1 else 0.15, _air)
 		foot = foot.lerp(hips_turn * (foot_rest + Vector3(0, 0.12 + sin(_time * 4.0 + PI * i) * 0.09, cos(_time * 4.0 + PI * i) * 0.14)), _water * (1.0 - walk * 0.6))
 		foot = foot.lerp(foot_rest + Vector3(side * 0.16, 0.05, -0.12), limp)
 		var leg := B.LEG_R if i == 1 else B.LEG_L
-		_reach(leg, foot, hips_turn * Vector3(side * 0.22, 0, -1))
+		_reach(leg, foot, hips_turn * Vector3(side * 0.3, 0, -1))
 		_g[leg + 2] = hips_turn * _q(Vector3.RIGHT, toe)
 
 	_pose_arms(run, walk, breath, limp, gun)
@@ -414,14 +439,14 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 	var weapon := _weapons[_weapon]
 	var shoulder_y := _p[B.CHEST].y - _rest[B.CHEST].y
 	var aim := _q(Vector3.RIGHT, _pitch)
-	var pivot := Vector3(0.42, 1.42 + shoulder_y, -0.02)
+	var pivot := Vector3(0.36, 1.2 + shoulder_y, -0.02).lerp(Vector3(0.36, 1.27 + shoulder_y, -0.02), _aim)
 	var sway := Vector3(cos(_phase) * 0.02, sin(_phase * 2.0) * 0.025, 0) * run * (1.0 - _aim) + Vector3(0, breath * 0.008, 0)
 	var turn := aim
 	var at: Vector3
 	var left: Vector3
 	var right: Vector3
 	if gun:
-		var hold := Vector3(0.1, -0.08, -0.38).lerp(Vector3(0.03, 0.0, -0.36), _aim)
+		var hold := Vector3(0.0, -0.06, -0.40).lerp(Vector3(-0.02, 0.0, -0.42), _aim)
 		at = pivot + aim * (hold + Vector3(0, 0, _recoil.x * 0.17)) + sway
 		turn = aim * _q(Vector3.RIGHT, _recoil.x * 0.34) * _q(Vector3.UP, 0.04 * (1.0 - _aim))
 		at.y += _water * 0.12
@@ -429,7 +454,7 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 		var roll := _reload_on
 		turn = turn * _q(Vector3.BACK, roll * 0.75) * _q(Vector3.RIGHT, roll * (0.35 + sin(clampf((_reload - 0.72) / 0.28, 0.0, 1.0) * PI) * 0.35))
 		at += Vector3(-0.08, -0.03, 0.05) * roll
-		left = at + turn * FORE[_weapon]
+		left = at + turn * FORE[_weapon] * WEAPON_SIZE
 		var fetch := sin(clampf(_reload / 0.7, 0.0, 1.0) * PI)
 		var load_at := at + turn * Vector3(-0.1, -0.08, -0.2)
 		var belt := Vector3(-0.34, 0.9 + shoulder_y, -0.14)
@@ -477,9 +502,11 @@ func _pose_arms(run: float, walk: float, breath: float, limp: float, gun: bool) 
 		# the wrist stops short so that the glove closes around the grip
 		goal -= (goal - from).normalized() * 0.08
 		_reach(arm, goal, _g[B.CHEST] * Vector3(side, -0.7, 0.45))
-	weapon.transform = Transform3D(Basis(turn).scaled_local(Vector3.ONE * (1.5 if _size < 1.0 else 1.0)), at)
+	weapon.transform = Transform3D(Basis(turn).scaled_local(Vector3.ONE * WEAPON_SIZE * (1.45 if _size < 1.0 else 1.0)), at)
 
 func _apply() -> void:
+	# a chick wears a hat that is far too big for it
+	_hat.transform = Transform3D(Basis(_g[B.HEAD]).scaled_local(Vector3.ONE * (1.65 if _size < 1.0 else 1.0)), _p[B.HEAD] - _g[B.HEAD] * Vector3(0, 0.1 if _size < 1.0 else 0.0, 0))
 	for b in BONES.size():
 		var up := _parent[b]
 		var global := _g[b] * _rest_rot[b]

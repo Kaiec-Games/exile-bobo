@@ -1,6 +1,6 @@
 # Concept: Exile Dodo
 
-Status: the egg prototype (step 1) is built, with the present divers instead of dodos; stomping and the limits on the sniper are in it as well. Steps 2 to 6 are open. Test it before going on. The trademark check for the name is still open and must be done before publishing. The package ID never changes.
+Status: the egg prototype (step 1) is built; stomping and the limits on the sniper are in it as well. The dodo model and the chick from step 4 are built too. The rest of steps 2 to 6 is open. Test it before going on. The trademark check for the name is still open and must be done before publishing. The package ID never changes.
 
 Points marked **(proposal)** are not decided yet. All numbers are starting values for testing.
 
@@ -66,9 +66,9 @@ Measure it: in bot matches and test rounds the sniper should not cause clearly m
 It comes from what happens: eggs rolling away, bombs going off at the wrong moment, tiny birds with huge guns. Texts stay plain and serious ("Brindle is extinct."). No joke texts, no catchphrases.
 
 ## Look
-- Bare, round dodos instead of divers: bulging eyes, big beak, stubby wings, ammunition belt, grim stare. Exaggerated and expressive.
+- Round dodos: bulging eyes, big beak, stubby wings, ammunition belt, grim stare. Exaggerated and expressive.
 - Eight birds must be told apart at a distance, by body colour and one item of kit each. Every egg carries its owner's colour.
-- Island, sea, buildings and palette stay as in [STYLE.md](STYLE.md). Its line about divers changes together with the new model.
+- Island, sea, buildings and palette stay as in [STYLE.md](STYLE.md).
 
 ## Risks
 | Risk | Answer |
@@ -90,10 +90,10 @@ It comes from what happens: eggs rolling away, bombs going off at the wrong mome
 - `tests/sim.gd` gets cases for rolling, tide, carrying, hatching and extinction.
 
 ## Order
-1. **Egg prototype:** laying, rolling, carrying, kicking, hatching, and bots that use it. Plain egg, the present fighter scaled down as the chick.
+1. **Egg prototype:** laying, rolling, carrying, kicking, hatching, and bots that use it. 
 2. Remote bombs and the shove.
 3. Shrink gun and stomping.
-4. Dodo model, chick, eggs, sounds.
+4. Dodo model and chick (done), sounds of the birds.
 5. Machine gun and pump gun remodelled, ship's cannon.
 6. Trademark check, before anything is published under the name.
 

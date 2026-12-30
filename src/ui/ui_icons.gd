@@ -79,9 +79,11 @@ static func logs(p: UiPaint, at: Vector2, s: float) -> void:
 		p.disc(at + q * s, s * 0.38, Look.WOOD_LIGHT)
 		p.disc(at + q * s, s * 0.14, Look.WOOD)
 
+## A dodo from the side.
 static func fighter(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
-	p.disc(at + Vector2(0, -0.45) * s, s * 0.46, col)
-	p.poly(_p(at, s, [-0.45, 0.08, 0.45, 0.08, 0.8, 0.5, 0.72, 0.92, -0.72, 0.92, -0.8, 0.5]), col)
+	p.disc(at + Vector2(-0.12, -0.5) * s, s * 0.42, col)
+	p.poly(_p(at, s, [0.0, -0.86, 0.55, -0.72, 0.92, -0.42, 0.86, -0.02, 0.62, -0.26, 0.0, -0.2]), col)
+	p.poly(_p(at, s, [-0.5, -0.4, 0.26, -0.3, 0.52, 0.2, 0.5, 0.68, 0.16, 0.98, -0.42, 0.98, -0.72, 0.62, -1.0, 0.2, -0.62, 0.26]), col)
 
 ## A speckled egg, col is the owner's colour.
 static func egg(p: UiPaint, at: Vector2, s: float, col: Color) -> void:
