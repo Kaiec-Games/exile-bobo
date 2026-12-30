@@ -22,7 +22,7 @@ Controllers work too. Every key and button can be changed under Settings > Contr
 ### Steam Deck
 The normal Linux build notices when it runs on a Steam Deck: full screen at 1280 x 800, larger small texts, the Deck's button names, graphics that fit, a pause after sleep. In desktop mode unpack the Linux zip, choose "Add a Non-Steam Game" in Steam and pick `Exile-Dodo.x86_64`. Back in gaming mode, use the controller layout "Gamepad". Trackpads and gyro may be set to mouse for aiming; they work together with the sticks.
 
-`./build.sh` puts finished builds into `dist/`.
+`./build.sh` puts finished builds into `dist/`. `./deck.sh` builds the Linux version and copies it over SSH to a Steam Deck, into `~/Games/Exile-Dodo`; it expects an SSH host named `deck`.
 
 All models, sounds and music are made in this repository: models by Blender scripts in `tools/blender`, sound in code. Fonts: Fredoka (SIL OFL 1.1) and Luckiest Guy (Apache 2.0).
 

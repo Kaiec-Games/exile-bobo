@@ -27,6 +27,7 @@ tests/balance.sh                                                     # numbers f
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget
 TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth
 ./build.sh [Windows|Linux|macOS]                                     # dist/
+./deck.sh [copy]                                                     # build Linux and copy it to the Steam Deck (SSH host "deck"); copy: last build again
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/<script>.py
 godot --path . -- --watch --level=low --fps --seed=7                 # bots only, for looking and measuring
 ```
