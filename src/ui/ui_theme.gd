@@ -31,8 +31,14 @@ static func text() -> Font:
 		_text = f
 	return _text
 
+## Smallest text on a Steam Deck: its screen is small, small letters should be 9 pixels high there.
+const SMALLEST := 19
+
+static func px(size: int) -> int:
+	return maxi(size, SMALLEST) if Device.deck else size
+
 static func width(s: String, size: int, font: Font = null) -> float:
-	return (font if font else text()).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return (font if font else text()).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px(size)).x
 
 ## Draws a string around `at`: vertically centred, horizontally by `align`. An outline keeps it readable over the world.
 ## Every font size and outline width has its own glyph texture, so several texts that share them should use pass
@@ -40,6 +46,7 @@ static func width(s: String, size: int, font: Font = null) -> float:
 enum { BOTH, OUTLINE, FILL }
 
 static func write(ci: CanvasItem, at: Vector2, s: String, size: int, col := PAPER, align := HORIZONTAL_ALIGNMENT_CENTER, outline := 0, font: Font = null, outline_col := Color(0.04, 0.08, 0.18, 0.95), stage := BOTH) -> void:
+	size = px(size)
 	var f := font if font else text()
 	var w := width(s, size, f)
 	var x := at.x - (w * 0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else (w if align == HORIZONTAL_ALIGNMENT_RIGHT else 0.0))
@@ -117,7 +124,7 @@ static func theme() -> Theme:
 		t.set_stylebox(s, "VScrollBar", grip)
 	t.set_color("default_color", "RichTextLabel", MUTED)
 	t.set_font("normal_font", "RichTextLabel", text())
-	t.set_font_size("normal_font_size", "RichTextLabel", 17)
+	t.set_font_size("normal_font_size", "RichTextLabel", px(17))
 	t.set_stylebox("focus", "RichTextLabel", StyleBoxEmpty.new())
 	_theme = t
 	return t

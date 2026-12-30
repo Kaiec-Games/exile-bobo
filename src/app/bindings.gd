@@ -49,9 +49,10 @@ const DEFAULT := {"keys": "standard", "pad": "builder"}
 const NAMES := {
 	"xbox": {0: "A", 1: "B", 2: "X", 3: "Y", 4: "View", 6: "Menu", 7: "LS", 8: "RS", 9: "LB", 10: "RB", "l": "LT", "r": "RT"},
 	"switch": {0: "B", 1: "A", 2: "Y", 3: "X", 4: "-", 6: "+", 7: "L3", 8: "R3", 9: "L", 10: "R", "l": "ZL", "r": "ZR"},
+	"deck": {0: "A", 1: "B", 2: "X", 3: "Y", 4: "View", 6: "Menu", 7: "L3", 8: "R3", 9: "L1", 10: "R1", "l": "L2", "r": "R2"},
 	"playstation": {0: "Cross", 1: "Circle", 2: "Square", 3: "Triangle", 4: "Create", 6: "Options", 7: "L3", 8: "R3", 9: "L1", 10: "R1", "l": "L2", "r": "R2"}}
 
-static var device := "keys"      # what was used last: "keys" or "pad"
+static var device := "pad" if Device.deck else "keys" # what was used last: "keys" or "pad"
 static var pad_id := 0
 static var version := 0          # rises whenever a name on screen may have changed
 static var _now := {}
@@ -155,7 +156,7 @@ static func style() -> String:
 	for w in ["playstation", "dualsense", "dualshock", "ps3", "ps4", "ps5", "sony"]:
 		if n.contains(w):
 			return "playstation"
-	return "xbox"
+	return "deck" if Device.deck else "xbox"
 
 static func name_of(c: int) -> String:
 	if c == 0:

@@ -10,6 +10,7 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 - `src/sim` must run without a window and never refer to views, input or sound.
 - Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
 - A choice is saved the moment it is made (`Prefs.put`).
+- `Device.deck` stands for a Steam Deck (`--deck` pretends one). Font sizes go through `UiTheme.px`, so nothing gets too small there.
 - Never write a key into a text: `{jump}` and the like, filled by `Bindings.fill`. New actions go into `Bindings.ACTIONS` and every preset.
 
 ## Commands
@@ -18,6 +19,7 @@ godot --headless --path . --import                                   # after add
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
 tests/run.sh --headless --fixed-fps 60 -s tests/practice.gd          # walks through the practice island
+TW_HOME=/tmp/tw tests/run.sh --resolution 1280x800 -s tests/deck.gd -- --deck       # Steam Deck; tests/ui.gd takes --deck, too
 tests/run.sh --headless -s tests/sounds.gd                           # stored sounds and voices
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/pad.gd -- --level=low     # controller, changing buttons
 tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Menus in both languages at two sizes, saved choices, and the HUD over a running match with faked events.
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
-## Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
+## With --deck as on a Steam Deck. Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
 const PAGES := ["home", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
@@ -98,7 +98,7 @@ func menus() -> void:
 	Prefs.put("matches", 12)
 	Prefs.put("wins", 3)
 	for lang in ["en", "de"]:
-		for window in SIZES:
+		for window in [Vector2i(1280, 800)] if Device.deck else SIZES:
 			Prefs.put("language", lang)
 			var v := view(window)
 			backdrop(v)

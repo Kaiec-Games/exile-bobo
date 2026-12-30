@@ -17,6 +17,8 @@ static func use(l: String) -> void:
 
 ## First guess from the graphics chip; the game corrects it by measuring.
 static func guess() -> String:
+	if Device.deck:
+		return "medium"
 	var n := RenderingServer.get_video_adapter_name().to_lower()
 	if Device.handheld:
 		for strong in ["adreno (tm) 7", "adreno (tm) 8", "mali-g71", "mali-g72", "immortalis", "apple"]:
@@ -32,8 +34,12 @@ static func guess() -> String:
 		return "high"
 	return "medium"
 
+## A Deck shows few pixels and has a graphics chip to match, so medium keeps all of them there.
+static func full_scale() -> float:
+	return 1.0 if Device.deck and level != "low" else now.scale
+
 static func apply_viewport(v: Viewport) -> void:
-	v.scaling_3d_scale = now.scale
+	v.scaling_3d_scale = full_scale()
 	if Device.handheld: # small screens have more pixels than anyone can see
 		var win := v.get_window().size if v.get_window() else Vector2i(1280, 720)
 		v.scaling_3d_scale = clampf(800.0 / maxf(mini(win.x, win.y), 1.0), 0.4, now.scale)

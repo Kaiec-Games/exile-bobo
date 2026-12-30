@@ -121,7 +121,7 @@ func _build() -> void:
 		"buttons": first = _buttons()
 	queue_redraw()
 	if first and first.is_inside_tree():
-		first.grab_focus(true) # the ring shows as soon as a key is used
+		first.grab_focus(Bindings.device != "pad") # with a mouse the ring shows as soon as a key is used
 
 ## Darkens the world behind: only the left third on the home page, everything elsewhere.
 func _draw() -> void:
@@ -145,7 +145,7 @@ func _notification(what: int) -> void:
 func _label(text_: String, size_px: int, col := UiTheme.PAPER, big := false, outline := 0) -> Label:
 	var l := Label.new()
 	l.text = text_
-	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_font_size_override("font_size", UiTheme.px(size_px))
 	l.add_theme_color_override("font_color", col)
 	if big:
 		l.add_theme_font_override("font", UiTheme.title())
@@ -476,9 +476,9 @@ func _buttons() -> Control:
 			(row.get_child(0) as Label).custom_minimum_size.x = 0
 	else:
 		_choice(line, "duck", "Duck", [["hold", tr("Hold")], ["toggle", tr("Toggle")]])
-	if not pad_page:
-		for row in line.get_children():
-			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for row in line.get_children():
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if not pad_page:
 			(row.get_child(0) as Label).custom_minimum_size.x = 0
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -533,7 +533,7 @@ func _answer(ev: InputEvent) -> void:
 	_build()
 	var b := _body.find_child("bind_" + action, true, false) as Button
 	if b:
-		b.grab_focus(true)
+		b.grab_focus(not pad_page)
 	if kept != "":
 		for a in Bindings.ACTIONS:
 			if a[0] == kept:

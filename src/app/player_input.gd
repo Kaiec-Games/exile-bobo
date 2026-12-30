@@ -61,7 +61,7 @@ func set_active(on: bool) -> void:
 	_clear()
 	_locked = false
 	pad.show_pad(on and Device.touch)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and not Device.touch else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and not Device.touch else (Input.MOUSE_MODE_HIDDEN if Bindings.device == "pad" else Input.MOUSE_MODE_VISIBLE)
 
 ## Browsers free the mouse on Esc without telling the page about the key.
 func mouse_lost() -> bool:

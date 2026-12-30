@@ -17,7 +17,7 @@ one() { # preset, file inside the folder
     export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(prop STORE_PASSWORD)"
     export_to Android "$dir.apk"; rm -f "$dir.apk.idsig"; echo "$dir.apk"; return
   fi
-  mkdir -p "$dir"; export_to "$1" "$dir/$2"
+  mkdir -p "$dir"; export_to "$1" "$dir/$2"; [ "$1" != Linux ] || chmod +x "$dir/$2"
   if [ "$1" = macOS ]; then mv "$dir/$2" "$dir.zip"; rm -rf "$dir"
   else cp LICENSE "$dir/"; (cd dist && zip -qr "$(basename "$dir").zip" "$(basename "$dir")"); [ "$1" = Web ] || rm -rf "$dir"; fi
   test -s "$dir.zip"; echo "$dir.zip"

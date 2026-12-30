@@ -8,7 +8,7 @@ static func make(label: String, variation := "", size_px := 24) -> UiButton:
 	var b := UiButton.new()
 	b.text = label
 	b.theme_type_variation = variation
-	b.add_theme_font_size_override("font_size", size_px)
+	b.add_theme_font_size_override("font_size", UiTheme.px(size_px))
 	return b
 
 func _init() -> void:

@@ -16,6 +16,7 @@ var camera := ChaseCamera.new()
 var fighters: Array[ActorView] = []
 var footwork: Footwork
 var watched: Actor
+const ASLEEP := 5.0         # seconds without a frame
 var pause_unfocused := true # tests switch this off
 var playing := false        # a match is on screen, running or paused
 var _hud_layer := CanvasLayer.new()
@@ -24,6 +25,7 @@ var _turn: ColorRect        # asks for landscape
 var _pad := TouchPad.new()
 var _bots_only := false     # --watch: no player, for looking and measuring
 var _clock := 0.0
+var _awake := Time.get_unix_time_from_system()
 var _waiting := 0.0         # when the camera goes from the fallen dodo to its egg
 
 func _ready() -> void:
@@ -267,11 +269,18 @@ func _process(dt: float) -> void:
 	hud.building = input.preview()
 	if input.active and (Device.touch or Bindings.device == "pad"):
 		input.slow = _near_opponent()
-	if input.mouse_lost():
+	if input.mouse_lost() or _slept():
 		pause()
 	_preview(sim)
 	if _fps.visible:
 		_fps.text = "%d fps  %s  %d%%" % [Engine.get_frames_per_second(), Quality.level, roundi(get_viewport().scaling_3d_scale * 100)]
+
+## The device was asleep since the last frame: the clock on the wall went on, the game did not.
+func _slept() -> bool:
+	var now := Time.get_unix_time_from_system()
+	var gap := now - _awake
+	_awake = now
+	return gap > ASLEEP and pause_unfocused
 
 ## Half speed while an opponent is close to the crosshair: thumbs are less exact than a mouse.
 func _near_opponent() -> float:
@@ -286,6 +295,10 @@ func _near_opponent() -> float:
 ## ---- fingers or mouse, shape of the screen ----
 ## Letters and digits mean a keyboard; phones send keys for back and volume, too.
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if Device.deck and (ev is InputEventScreenTouch or ev is InputEventMouseButton):
+		return # screen, trackpads and gyro help out, but the buttons stay the ones that are shown
 	if ev is InputEventScreenTouch and ev.pressed:
 		_use_touch(true)
 		if input.active and hud.skips(ev.position):
@@ -295,6 +308,8 @@ func _input(ev: InputEvent) -> void:
 		Bindings.use("keys")
 	elif (ev is InputEventJoypadButton and ev.pressed) or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.5):
 		_use_touch(false)
+		if not input.active and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN # until it moves
 		if Bindings.device != "pad" or ev.device != Bindings.pad_id:
 			Bindings.use("pad", ev.device)
 			Bindings.menu_buttons()
@@ -409,6 +424,7 @@ func _setting(key: String) -> void:
 			Prefs.put("auto_level", Quality.guess()) # start measuring afresh
 			_choose_level()
 			_apply_graphics()
+			governor.restart()
 		"scale":
 			_apply_graphics()
 		"window":
@@ -418,7 +434,8 @@ func _setting(key: String) -> void:
 		"fps":
 			var f: int = Menus.setting("fps")
 			# "display" caps just above the refresh rate: vsync does the pacing, the cap catches drivers that ignore it
-			var hz := DisplayServer.screen_get_refresh_rate()
+			# on a Deck the rate can change at any time from outside, 90 is the most its screen does
+			var hz := 90.0 if Device.deck else DisplayServer.screen_get_refresh_rate()
 			Engine.max_fps = maxi(f, 0) if f != 0 else (int(hz) + 2 if hz > 0 else 120)
 		"show_fps":
 			_fps.visible = Menus.setting("show_fps") or OS.get_cmdline_user_args().has("--fps")
