@@ -229,10 +229,14 @@ func _egg_errand(c: Command, p: Vector3) -> bool:
 			goal = p + out * 12.0
 			if sim.island.height(p.x + out.x * 1.6, p.z + out.z * 1.6) < sim.tide - 0.4:
 				c.buttons |= Command.EGG
+				# leave it to the sea instead of picking it up again and again
+				_prey = -1
+				_prey_until = sim.time + 12.0
 		return true
 	if visible or p.y < sim.tide + 1.0:
 		return false
-	if sim.time > _lay_after and me.can_lay() and (p.y > sim.tide + _lay_margin or me.hp < 45 or sim.time > _lay_after + 35) and me.get_floor_normal().y > 0.97:
+	# the same button would pick up an egg that lies here
+	if sim.time > _lay_after and me.can_lay() and sim.egg_near(p, Rules.EGG_REACH) == null and (p.y > sim.tide + _lay_margin or me.hp < 45 or sim.time > _lay_after + 35) and me.get_floor_normal().y > 0.97:
 		c.buttons |= Command.EGG
 		return true
 	var own := me.egg
