@@ -6,10 +6,17 @@ extends Node3D
 const VOICES := 20      # positioned
 const OWN_VOICES := 10  # own actions, interface
 const SPREAD := 0.06    # random pitch
+const THROATS := [1.0, 0.86, 1.14, 0.94, 1.22, 0.8, 1.07, 0.9] # every dodo has a voice of its own
+const CHICK := 1.75     # chicks speak that much higher
+const EARSHOT := 28.0   # how far idle talk carries
 
 static var _bank := {}
 
 var _position := Callable()
+var _actor := Callable()
+var _spoke := {}            # actor -> [time, priority, player], nobody says two things at once
+var _talk_at := 5.0
+var _latest: Node            # the player started last
 var _voices: Array[AudioStreamPlayer3D] = []
 var _own: Array[AudioStreamPlayer] = []
 var _rank := {}             # player -> [priority, started at]
@@ -80,8 +87,11 @@ static func stream_of(name: String) -> AudioStreamWAV:
 	return _bank[name]
 
 ## ---- interface to the game ----
-func setup(position_of: Callable) -> void:
+## actor_of is optional; with it chicks sound like chicks and quiet moments get some talk.
+func setup(position_of: Callable, actor_of := Callable()) -> void:
 	_position = position_of
+	_actor = actor_of
+	_spoke.clear()
 	_armor.clear()
 	_pieces.clear()
 	_later.clear()
@@ -115,7 +125,75 @@ func step(pos: Vector3, surface: String) -> void:
 func splash(pos: Vector3) -> void:
 	_at("splash", pos, 3, -2.0, 0.08)
 
+## A dodo says something. Own voice without direction and quieter; the more important word cuts in.
+func say(id: int, name: String, priority: int, me: int, db := 0.0, late := 0.0) -> void:
+	if id < 0:
+		return
+	if late > 0.0:
+		_later.append([_clock + late, name, id, priority, me, db])
+		return
+	var before: Array = _spoke.get(id, [-9.0, 0, null, null])
+	if _clock - before[0] < 0.9:
+		# a knock-out cuts in at once, anything else more important after a moment
+		if priority <= before[1] or (priority < 9 and _clock - before[0] < 0.45):
+			return
+		if before[2] and before[2].stream == before[3]:
+			before[2].stop()
+	var pitch: float = THROATS[id % THROATS.size()] * (CHICK if _is_chick(id) else 1.0)
+	_latest = null
+	if id == me:
+		_play(name, priority, db - 7.0, 0.0, pitch)
+	else:
+		_at(name, _where(id), priority, db + 1.0, 0.0, pitch)
+	_spoke[id] = [_clock, priority, _latest, stream_of(name)]
+
+func _is_chick(id: int) -> bool:
+	return _actor.is_valid() and (_actor.call(id) as Actor).chick
+
+func _voices_of(e: Dictionary, me: int) -> void:
+	match e.type:
+		"jump":
+			if randf() < 0.35:
+				say(e.actor, "v_hop", 1, me, -8.0)
+		"hit":
+			say(e.actor, "v_hurt_" + ["a", "b", "c"].pick_random(), 5, me, -2.0)
+		"down", "out":
+			say(e.actor, "v_out", 9, me, 2.0)
+		"laid":
+			say(e.actor, "v_laid", 6, me, 0.0, 0.45)
+		"hatch":
+			say(e.actor, "v_cheep", 6, me, 0.0, 0.8)
+		"egg_kick":
+			say(e.actor, "v_kick", 4, me, -3.0)
+		"egg_taken":
+			if e.egg != e.actor:
+				say(e.actor, "v_grin", 5, me)
+				say(e.egg, "v_angry", 7, me, 0.0, 0.7)
+		"egg_lost":
+			say(e.egg, "v_angry", 7, me, 0.0, 0.5)
+		"over":
+			say(e.winner, "v_win", 9, me, 3.0, 1.2)
+
+## Now and then a dodo nearby talks to itself. Whoever ducks keeps quiet.
+func _chatter(dt: float) -> void:
+	_talk_at -= dt
+	if _talk_at > 0.0 or not _actor.is_valid():
+		return
+	_talk_at = randf_range(2.5, 6.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var near := []
+	for id in THROATS.size():
+		var a := _actor.call(id) as Actor
+		if a and a.alive and a.hatching <= 0.0 and a.low < 0.5 and cam.global_position.distance_to(a.position) < EARSHOT:
+			near.append(id)
+	if near:
+		var id: int = near.pick_random()
+		say(id, "v_cheep" if _is_chick(id) else "v_talk_" + ["a", "b", "c"].pick_random(), 1, -1, -7.0)
+
 func on_event(e: Dictionary, me: int) -> void:
+	_voices_of(e, me)
 	match e.type:
 		"fire":
 			var n: String = ["swing", "rattler", "horn", "glass"][e.weapon]
@@ -243,11 +321,12 @@ func _voice(pool: Array, priority: int) -> Node:
 			best_rank = r
 	return best
 
-func _start(p: Node, s: AudioStreamWAV, priority: int, db: float) -> void:
+func _start(p: Node, s: AudioStreamWAV, priority: int, db: float, pitch := 1.0) -> void:
 	_rank[p] = [priority, _clock]
+	_latest = p
 	p.stream = s
 	p.volume_db = db
-	p.pitch_scale = randf_range(1.0 - SPREAD, 1.0 + SPREAD)
+	p.pitch_scale = pitch * randf_range(1.0 - SPREAD, 1.0 + SPREAD)
 	p.play()
 
 func _too_soon(name: String, gap: float) -> bool:
@@ -256,15 +335,15 @@ func _too_soon(name: String, gap: float) -> bool:
 	_last[name] = _clock
 	return false
 
-func _play(name: String, priority: int, db: float, gap := 0.0) -> void:
+func _play(name: String, priority: int, db: float, gap := 0.0, pitch := 1.0) -> void:
 	var s := stream_of(name)
 	if s == null or _too_soon("own " + name, gap):
 		return
 	var p := _voice(_own, priority)
 	if p:
-		_start(p, s, priority, db)
+		_start(p, s, priority, db, pitch)
 
-func _at(name: String, pos: Vector3, priority: int, db: float, gap := 0.0) -> void:
+func _at(name: String, pos: Vector3, priority: int, db: float, gap := 0.0, pitch := 1.0) -> void:
 	var s := stream_of(name)
 	if s == null:
 		return
@@ -276,7 +355,7 @@ func _at(name: String, pos: Vector3, priority: int, db: float, gap := 0.0) -> vo
 	var p := _voice(_voices, priority) as AudioStreamPlayer3D
 	if p:
 		p.global_position = pos
-		_start(p, s, priority, db)
+		_start(p, s, priority, db, pitch)
 
 ## ---- the running background ----
 func _process(dt: float) -> void:
@@ -285,8 +364,13 @@ func _process(dt: float) -> void:
 		_clock += dt
 		for i in range(_later.size() - 1, -1, -1):
 			if _clock >= _later[i][0]:
-				_play(_later[i][1], 8, -4.0)
+				var l: Array = _later[i]
 				_later.remove_at(i)
+				if l.size() > 2:
+					say(l[2], l[1], l[3], l[4], l[5])
+				else:
+					_play(l[1], 8, -4.0)
+		_chatter(dt)
 	_ambience(dt)
 	_soundtrack(dt)
 

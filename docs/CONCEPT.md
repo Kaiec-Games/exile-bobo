@@ -68,6 +68,11 @@ It comes from what happens: eggs rolling away, bombs going off at the wrong mome
 ## Moving
 Walking, running (forwards only; not while shooting, aiming or carrying), ducking (half speed, lower, more exact), jumping. Under something low a dodo stays down.
 
+On a controller running lasts until the stick is let go, ducking until the button is pressed again. The preset "Builder" has a building mode: triggers and left shoulder then place wall, ramp and floor.
+
+## Voices
+Every dodo has its own pitch, chicks speak much higher. They squawk when hit, scold when their egg is taken or lost, chuckle over a stolen one, cluck after laying and call "doo-doh" when all is quiet. Only dodos within about 28 m can be heard talking, and whoever ducks keeps quiet.
+
 ## Practice island
 A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Fifteen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
 
@@ -99,7 +104,7 @@ A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. F
 1. **Egg prototype:** laying, rolling, carrying, kicking, hatching, and bots that use it. 
 2. Remote bombs and the shove.
 3. Shrink gun and stomping.
-4. Dodo model and chick (done), sounds of the birds.
+4. Dodo model, chick and voices (done).
 5. Machine gun and pump gun remodelled, ship's cannon.
 6. Trademark check, before anything is published under the name.
 

@@ -22,16 +22,19 @@ const EFFECTS := ["rattler", "horn", "glass", "swing", "weapon", "reload", "relo
 	"hit_armor", "kill", "hurt", "imp_ground", "imp_prop", "imp_piece", "chop", "build", "break", "pick_weapon",
 	"pick_armor", "pick_health", "pick_timber", "jump", "splash", "step_ground", "step_sand", "step_wood", "step_rock",
 	"step_water", "strain", "plop", "egg_grab", "egg_kick", "egg_crack", "egg_break", "hatch", "squash", "alarm", "extinct", "tide_horn", "out", "win", "lose", "ui_hover", "ui_click", "ui_back"]
+const VOICES := ["v_hop", "v_hurt_a", "v_hurt_b", "v_hurt_c", "v_out", "v_laid", "v_kick", "v_grin", "v_angry", "v_win", "v_talk_a", "v_talk_b", "v_talk_c", "v_cheep"]
 const AMBIENT := ["surf", "wind", "gull_a", "gull_b"]
 
 ## ---- basic pieces ----
 ## Names of all sounds, in assets/sounds after tools/bake_sounds.gd has run.
 static func all() -> Array:
-	return ["ui_hover", "ui_click", "ui_back"] + EFFECTS + AMBIENT + ["music_calm", "music_tense"]
+	return ["ui_hover", "ui_click", "ui_back"] + EFFECTS + VOICES + AMBIENT + ["music_calm", "music_tense"]
 
 static func sound(name: String) -> AudioStreamWAV:
 	if name.begins_with("music_"):
 		return music(name == "music_tense")
+	if VOICES.has(name):
+		return voice(name)
 	return ambient(name) if AMBIENT.has(name) else effect(name)
 
 static func buf(sec: float, sr := SR) -> PackedFloat32Array:
@@ -278,10 +281,8 @@ static func effect(name: String) -> AudioStreamWAV:
 			peak = 0.6
 		"strain": # two pressed croaks, the second one higher
 			b = buf(1.9)
-			for i in 26:
-				tone(b, 0.05 + i * 0.028, 0.035, 170 + i * 3, 130 + i * 3, 0.5 + i * 0.01, 1.0, 0.9)
-			for i in 30:
-				tone(b, 0.98 + i * 0.028, 0.034, 210 + i * 7, 165 + i * 7, 0.6 + i * 0.014, 1.0, 1.0)
+			call_out(b, 0.05, 0.75, [150, 165, 180, 170], [[450, 520], [1000, 1150]], 0.8, 0.75, 0.15, 90)
+			call_out(b, 0.95, 0.92, [170, 200, 250, 330], [[480, 700], [1050, 1700]], 1.0, 0.65, 0.2, 91)
 			drive = 1.8
 			peak = 0.6
 		"plop":
@@ -434,6 +435,117 @@ static func effect(name: String) -> AudioStreamWAV:
 		_:
 			b = buf(0.05)
 	return wav(master(b, peak, drive))
+
+## ---- voices of the dodos ----
+## One syllable: a rough buzz through a throat (two resonances that glide, [from, to] in Hz each).
+## pitch: Hz at evenly spaced moments. rough 0-1 makes it croak, breath adds hiss.
+static func call_out(b: PackedFloat32Array, at: float, dur: float, pitch: Array, throat: Array, amp: float, rough := 0.3, breath := 0.1, seed_no := 1) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_no
+	var start := int(at * SR)
+	var n := mini(int(dur * SR), b.size() - start)
+	var ph := 0.0
+	var growl := 0.0
+	var wobble := 0.0
+	var lo := [0.0, 0.0]
+	var mid := [0.0, 0.0]
+	var last := 0.0
+	for i in n:
+		var t := float(i) / n
+		if i % 96 == 0:
+			wobble = lerpf(wobble, r.randf_range(-1.0, 1.0), 0.35)
+		var k := t * (pitch.size() - 1)
+		var a := mini(int(k), pitch.size() - 2)
+		var f: float = lerpf(pitch[a], pitch[a + 1], smoothstep(0.0, 1.0, k - a)) * (1.0 + wobble * (0.02 + 0.05 * rough))
+		ph = fposmod(ph + f / SR, 1.0)
+		growl = fposmod(growl + (f * 0.25 + 11.0) / SR, 1.0)
+		# a soft pulse: opens slowly, shuts fast
+		var s := (ph / 0.7 if ph < 0.7 else (1.0 - ph) / 0.3) * 2.0 - 1.0
+		var buzz := (s - last) * SR / (f * 9.0) + s * 0.4
+		last = s
+		buzz *= 1.0 - rough * 0.75 * (0.5 + 0.5 * sin(TAU * growl))
+		buzz += r.randf_range(-1.0, 1.0) * breath
+		var sum := buzz * 0.12
+		for q in 2:
+			var w := 2.0 * sin(PI * lerpf(throat[q][0], throat[q][1], t) / SR)
+			lo[q] += w * mid[q]
+			mid[q] += w * (buzz - lo[q] - mid[q] * (0.22 if q == 0 else 0.16))
+			sum += mid[q] * (0.5 if q == 0 else 0.32)
+		b[start + i] += sum * amp * minf(t * dur / 0.012, 1.0) * minf((1.0 - t) * dur / 0.05, 1.0) * (1.0 - 0.35 * t)
+
+static func voice(name: String) -> AudioStreamWAV:
+	var b: PackedFloat32Array
+	var peak := 0.7
+	match name:
+		"v_hop":
+			b = buf(0.17)
+			call_out(b, 0.0, 0.16, [260, 380, 420], [[480, 700], [1200, 1500]], 1.0, 0.15, 0.15, 101)
+			peak = 0.5
+		"v_hurt_a": # "bwak"
+			b = buf(0.3)
+			call_out(b, 0.0, 0.29, [330, 620, 540, 300], [[600, 1150], [1500, 2300]], 1.0, 0.45, 0.25, 102)
+		"v_hurt_b": # "ack-ack"
+			b = buf(0.34)
+			call_out(b, 0.0, 0.13, [480, 560, 420], [[900, 1100], [1900, 2200]], 0.9, 0.35, 0.25, 103)
+			call_out(b, 0.15, 0.18, [520, 610, 360], [[950, 1000], [2000, 1900]], 1.0, 0.45, 0.25, 104)
+		"v_hurt_c": # "oomp"
+			b = buf(0.26)
+			call_out(b, 0.0, 0.25, [360, 300, 190], [[700, 380], [1300, 800]], 1.0, 0.5, 0.2, 105)
+		"v_out": # a long squawk that runs out of breath
+			b = buf(1.25)
+			call_out(b, 0.0, 0.3, [420, 760, 700], [[700, 1200], [1700, 2500]], 1.0, 0.4, 0.3, 106)
+			call_out(b, 0.29, 0.94, [690, 560, 380, 260, 150], [[1150, 420], [2300, 850]], 0.9, 0.6, 0.35, 107)
+			peak = 0.8
+		"v_laid": # "bok bok bo-gaak"
+			b = buf(1.15)
+			call_out(b, 0.0, 0.1, [260, 300, 240], [[520, 620], [1100, 1200]], 0.7, 0.2, 0.1, 108)
+			call_out(b, 0.19, 0.1, [270, 310, 250], [[520, 620], [1100, 1200]], 0.75, 0.2, 0.1, 109)
+			call_out(b, 0.4, 0.12, [280, 330, 340], [[500, 650], [1050, 1300]], 0.8, 0.2, 0.1, 110)
+			call_out(b, 0.52, 0.58, [420, 640, 620, 560, 380], [[800, 1100], [1700, 2100]], 1.0, 0.35, 0.2, 111)
+		"v_kick": # a short honk
+			b = buf(0.24)
+			call_out(b, 0.0, 0.23, [240, 330, 270], [[620, 800], [1300, 1250]], 1.0, 0.3, 0.1, 112)
+			peak = 0.6
+		"v_grin": # low and pleased, five short ones
+			b = buf(0.85)
+			for i in 5:
+				call_out(b, i * 0.155, 0.1, [235 - i * 8, 280 - i * 10, 210 - i * 8], [[560, 680], [1250, 1350]], 0.9 - i * 0.08, 0.3, 0.25, 113 + i)
+			peak = 0.6
+		"v_angry": # scolding, faster and faster
+			b = buf(1.05)
+			var at := 0.0
+			for i in 6:
+				var dur := 0.2 - i * 0.018
+				call_out(b, at, dur, [380 + i * 25, 560 + i * 30, 420 + i * 20], [[800, 1150], [1800, 2300]], 0.8 + i * 0.04, 0.5, 0.25, 120 + i)
+				at += dur + 0.02
+			peak = 0.75
+		"v_win": # "doo-doo-doooh", rising
+			b = buf(1.7)
+			call_out(b, 0.0, 0.22, [290, 300, 290], [[400, 480], [900, 950]], 0.8, 0.1, 0.08, 130)
+			call_out(b, 0.27, 0.22, [365, 375, 365], [[430, 520], [950, 1000]], 0.9, 0.1, 0.08, 131)
+			call_out(b, 0.55, 1.1, [430, 455, 590, 580, 585, 400], [[450, 900], [950, 1700]], 1.0, 0.2, 0.12, 132)
+		"v_talk_a": # "doo-doh"
+			b = buf(0.62)
+			call_out(b, 0.0, 0.2, [230, 260, 250], [[330, 400], [850, 800]], 0.9, 0.12, 0.08, 140)
+			call_out(b, 0.25, 0.35, [205, 200, 170], [[520, 470], [950, 850]], 1.0, 0.15, 0.08, 141)
+			peak = 0.5
+		"v_talk_b": # "mrrr-bok?"
+			b = buf(0.6)
+			call_out(b, 0.0, 0.33, [165, 170, 190], [[320, 420], [800, 900]], 0.8, 0.8, 0.08, 142)
+			call_out(b, 0.38, 0.14, [250, 330, 390], [[500, 680], [1100, 1350]], 0.9, 0.2, 0.1, 143)
+			peak = 0.5
+		"v_talk_c": # three low clucks
+			b = buf(0.6)
+			for i in 3:
+				call_out(b, i * 0.19, 0.1, [225 + i * 12, 265 + i * 12, 200], [[480, 600], [1050, 1150]], 0.8, 0.25, 0.1, 144 + i)
+			peak = 0.45
+		_: # "v_cheep": two, for chicks
+			b = buf(0.34)
+			for t in [0.0, 0.17]:
+				tone(b, t, 0.07, 1500, 2300, 0.7, 0.7, 0.2, 0.008)
+				tone(b, t + 0.06, 0.08, 2300, 1500, 0.6, 1.2, 0.2, 0.004)
+			peak = 0.45
+	return wav(master(b, peak, 1.3))
 
 ## ---- ambience ----
 static func ambient(name: String) -> AudioStreamWAV:

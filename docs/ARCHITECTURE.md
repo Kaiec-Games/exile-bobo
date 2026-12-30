@@ -23,7 +23,7 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 | `BuildView` (Node3D) | `src/view/build_view.gd` | `on_event(e)` for built, piece_hurt, broken, crate, crate_gone, pickup; `show_ghost(kind, xf, affordable)`, `hide_ghost()`, `piece_position(id)`, `apply_quality()` |
 | `EggView` (Node3D) | `src/view/egg_view.gd` | `setup(sim)`, `apply_quality()`, `update_from(sim, alpha, dt)`, `place_of(id)` |
 | `Fx` (Node3D) | `src/view/fx/fx.gd` | `setup(muzzle: Callable)` (actor id -> Vector3), `apply_quality()`, `on_event(e, me)` (me: own actor id), `set_tide(y)`, `dust(pos)`, `splash(pos)` |
-| `Sounds` (Node3D) | `src/view/fx/sounds.gd` | `setup(position_of: Callable)` (actor id -> Vector3), `on_event(e, me)`, `ui(name)`, `set_tide(y)`, `music(on)` |
+| `Sounds` (Node3D) | `src/view/fx/sounds.gd` | `setup(position_of, actor_of)` (actor id -> Vector3, Actor), `say(id, voice, priority, me)`, `on_event(e, me)`, `ui(name)`, `set_tide(y)`, `music(on)` |
 | `Hud` (Control) | `src/ui/hud.gd` | `setup(sim, me: Actor)`, `on_event(e)`, `watch(actor)`; draws one match |
 | `Menus` (Control) | `src/ui/menus.gd` | `open(page)`, `close()`, `back()`, `show_result(sim, me)`; signals `play`, `resume`, `leave`, `quit`, `settings_changed(key)` |
 

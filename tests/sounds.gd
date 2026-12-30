@@ -42,6 +42,34 @@ func go() -> void:
 		if i % 8 == 0:
 			OS.delay_msec(20)
 	s.splash(Vector3(2, 0, -2))
+	var bad := 0
+	for n in Synth.VOICES:
+		var w := Synth.sound(n)
+		var peak := 0; var clipped := 0; var sum := 0.0; var count := w.data.size() / 2
+		for i in count:
+			var v := absi(w.data.decode_s16(i * 2))
+			peak = maxi(peak, v); clipped += int(v >= 32000); sum += float(v) * v
+		var ends := maxi(absi(w.data.decode_s16(0)), absi(w.data.decode_s16(w.data.size() - 2)))
+		var rms := sqrt(sum / count) / 32768.0
+		var ok := peak > 9000 and clipped == 0 and ends < 600 and rms > 0.03 and w.get_length() < 2.0
+		bad += int(not ok)
+		print("%s %-9s %.2f s, peak %.2f, loudness %.3f" % ["ok   " if ok else "FAIL ", n, w.get_length(), peak / 32768.0, rms])
+	for p in s._voices + s._own:
+		p.stop()
+	s._later.clear()
+	s._spoke.clear()
+	for id in 4:
+		s.say(id, "v_hurt_a", 5, 0)
+		s.say(id, "v_talk_a", 1, 0) # must not cut in
+	var pitches := (s._voices + s._own).filter(func(p: Node) -> bool: return p.playing and p.stream == Sounds.stream_of("v_hurt_a")).map(func(p: Node) -> float: return p.pitch_scale)
+	bad += int(pitches.size() != 4 or pitches.max() - pitches.min() < 0.1)
+	print("voices of four dodos: ", pitches)
+	s.say(1, "v_out", 9, 0)
+	var cut := s._voices.filter(func(p: Node) -> bool: return p.playing and p.stream == Sounds.stream_of("v_hurt_a")).size()
+	var outs := s._voices.filter(func(p: Node) -> bool: return p.playing and p.stream == Sounds.stream_of("v_out")).size()
+	bad += int(cut != 2 or outs != 1)
+	print("a knock-out cuts the hit short: %d still squawking, %d going out" % [cut, outs])
+	print("FAILED" if bad else "ALL OK")
 	print("nodes %d -> %d, voices busy %d/%d and %d/%d, tension %.2f" % [nodes, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		s._voices.filter(func(p: Node) -> bool: return p.playing).size(), Sounds.VOICES,
 		s._own.filter(func(p: Node) -> bool: return p.playing).size(), Sounds.OWN_VOICES, s._tension])
@@ -49,4 +77,4 @@ func go() -> void:
 	for i in 20:
 		OS.delay_msec(30) # let the mixer drop its playbacks
 		await process_frame
-	quit()
+	quit(bad)
