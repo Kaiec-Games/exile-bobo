@@ -2,7 +2,7 @@
 
 Guidance for AI coding agents working in this repository. What the game is becoming: [docs/CONCEPT.md](docs/CONCEPT.md). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/STYLE.md](docs/STYLE.md) first.
 
-Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard, unlike its sister apps. GPL-3.0-or-later.
+Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard or a controller, unlike its sister apps. GPL-3.0-or-later.
 
 ## Ground rules
 - Offline, no tracking, no ads. No outside assets. No names of other games anywhere, including commits.
@@ -10,6 +10,7 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 - `src/sim` must run without a window and never refer to views, input or sound.
 - Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
 - A choice is saved the moment it is made (`Prefs.put`).
+- Never write a key into a text: `{jump}` and the like, filled by `Bindings.fill`. New actions go into `Bindings.ACTIONS` and every preset.
 
 ## Commands
 ```sh
@@ -17,6 +18,8 @@ godot --headless --path . --import                                   # after add
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
 tests/run.sh --headless --fixed-fps 60 -s tests/practice.gd          # walks through the practice island
+tests/run.sh --headless -s tests/sounds.gd                           # stored sounds and voices
+TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/pad.gd -- --level=low     # controller, changing buttons
 tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls
 tests/balance.sh                                                     # numbers from 16 bot matches, under a minute
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget

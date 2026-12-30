@@ -3,7 +3,7 @@ extends SceneTree
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
 ## Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
-const PAGES := ["home", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "licenses"]
+const PAGES := ["home", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
 
 var fails := 0
@@ -108,6 +108,9 @@ func menus() -> void:
 				if p.begins_with("settings"):
 					m.tab = int(p.right(1))
 					m.open("settings")
+				elif p.begins_with("buttons"):
+					m.pad_page = p.ends_with("1")
+					m.open("buttons")
 				elif p == "result":
 					m.show_result(sim, me)
 				else:

@@ -13,7 +13,7 @@ signal settings_changed(key: String)
 ## Every setting and its default, stored with Prefs. scale 0 = from the graphics level, fps 0 = display, -1 = unlimited.
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
-	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "invert_y": false, "bots": 1, "language": "auto"}
+	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto"}
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
@@ -26,6 +26,8 @@ var page := ""
 var practising := false    # the pause page belongs to the practice island
 var tab := 0
 var license := 0
+var pad_page := false      # buttons page: controller instead of keyboard
+var _asking := ""          # the action that waits for its new button
 var _root := "home"        # where Back ends up: home, pause or result
 var _result := {}
 var _body: Control
@@ -68,7 +70,7 @@ func back() -> void:
 			resume.emit()
 		"result":
 			leave.emit()
-		"licenses":
+		"licenses", "buttons":
 			open("settings")
 		_:
 			open(_root)
@@ -83,6 +85,14 @@ func show_result(sim: MatchSim, me: Actor) -> void:
 	open("result")
 
 func _input(ev: InputEvent) -> void:
+	if visible and _asking != "":
+		_answer(ev)
+		return
+	var r := Bindings.read(ev)
+	if visible and page == "pause" and r[1] and r[0] == Bindings.code("pad" if Bindings.of_pad(r[0]) else "keys", "pause"):
+		get_viewport().set_input_as_handled()
+		resume.emit()
+		return
 	if visible and ev.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()
@@ -108,6 +118,7 @@ func _build() -> void:
 		"help": first = _help()
 		"settings": first = _settings()
 		"licenses": first = _licenses()
+		"buttons": first = _buttons()
 	queue_redraw()
 	if first and first.is_inside_tree():
 		first.grab_focus(true) # the ring shows as soon as a key is used
@@ -328,7 +339,9 @@ func _settings() -> Control:
 				_slider(rows, "touch", "Look speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
 			if not Device.handheld:
 				_slider(rows, "mouse", "Mouse speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
+			_slider(rows, "stick", "Stick speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
 			_choice(rows, "invert_y", "Invert vertical look", [[false, tr("Off")], [true, tr("On")]])
+			_button(_row(rows, "Buttons and keys"), tr("Change"), _open_buttons, "", 21, Vector2(260, 0))
 		"Game":
 			_choice(rows, "bots", "Opponents", [[0, tr("Easy")], [1, tr("Normal")], [2, tr("Hard")]])
 			_choice(rows, "language", "Language", [["auto", tr("Automatic")], ["en", "English"], ["de", "Deutsch"]])
@@ -399,9 +412,132 @@ func _save(key: String, v: Variant) -> void:
 func _choose(key: String, v: Variant) -> void:
 	_click()
 	_save(key, v)
+	if key == "pad_names":
+		Bindings.version += 1
+		Bindings.menu_buttons()
+		_build()
 	if key == "language":
 		apply_language()
 		_build()
+
+## ---- buttons and keys ----
+func _open_buttons() -> void:
+	pad_page = Bindings.device == "pad"
+	open("buttons")
+
+func _buttons() -> Control:
+	_asking = ""
+	var dev := "pad" if pad_page else "keys"
+	var column := _card(tr("Buttons and keys"), 1200, 10, true)
+	var tabs := _box(false, 14)
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(tabs)
+	var group := ButtonGroup.new()
+	var first: Control
+	for i in 2:
+		var b := UiButton.make(tr(["Keyboard and mouse", "Controller"][i]), "PlainButton", 21)
+		b.name = ["Keys", "Pad"][i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = pad_page == (i == 1)
+		b.custom_minimum_size = Vector2(300, 0)
+		b.pressed.connect(func():
+			_click()
+			pad_page = i == 1
+			_build())
+		tabs.add_child(b)
+		if b.button_pressed:
+			first = b
+	var line := _box(false, 24)
+	column.add_child(line)
+	var top := _row(line, "Preset")
+	var now := Bindings.preset(dev)
+	var presets := ButtonGroup.new()
+	for q in Bindings.PRESET_NAMES[dev] + ([["", "Own"]] if now == "" else []):
+		var b := UiButton.make(tr(q[1]), "PlainButton", 20)
+		b.name = "preset_" + q[0]
+		b.toggle_mode = true
+		b.button_group = presets
+		b.button_pressed = q[0] == now
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if q[0] != "":
+			b.pressed.connect(func():
+				_click()
+				Bindings.use_preset(dev, q[0])
+				_build())
+		top.add_child(b)
+	if pad_page:
+		var both := _box(false, 24)
+		column.add_child(both)
+		_choice(both, "sticks", "Sticks", [["normal", tr("Normal")], ["swapped", tr("Swapped")]])
+		_choice(both, "pad_names", "Button names", [["auto", tr("Auto")], ["switch", tr("Switch")], ["xbox", tr("Xbox")], ["playstation", tr("PlayStation")]])
+		for row in both.get_children():
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(row.get_child(0) as Label).custom_minimum_size.x = 0
+	else:
+		_choice(line, "duck", "Duck", [["hold", tr("Hold")], ["toggle", tr("Toggle")]])
+	if not pad_page:
+		for row in line.get_children():
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(row.get_child(0) as Label).custom_minimum_size.x = 0
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 3)
+	column.add_child(grid)
+	var shown := Bindings.ACTIONS.filter(func(a): return not pad_page or a[0] not in Bindings.STICK_ONLY)
+	var rows := ceili(shown.size() / 3.0)
+	for i in rows * 3: # reads downwards
+		var k := (i % 3) * rows + i / 3
+		var cell := _box(false, 8)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cell)
+		if k >= shown.size():
+			continue
+		var l := _label(tr(shown[k][1]), 18)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cell.add_child(l)
+		var b := _button(cell, Bindings.name_of(Bindings.code(dev, shown[k][0])), _ask.bind(shown[k][0]), "PlainButton", 16, Vector2(152, 38))
+		b.name = "bind_" + shown[k][0]
+	var note := _label(tr("Choose an action, then press the new button. If it is taken, both change places."), 17, UiTheme.MUTED)
+	note.name = "Note"
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(note)
+	return first
+
+func _ask(action: String) -> void:
+	_asking = action
+	var b := _body.find_child("bind_" + action, true, false) as Button
+	b.text = "..."
+	(_body.find_child("Note", true, false) as Label).text = tr("Press a button") if pad_page else tr("Press a key or mouse button")
+
+## The next button pressed on the right device is taken; Esc keeps the old one.
+func _answer(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion:
+		return
+	get_viewport().set_input_as_handled()
+	var r := Bindings.read(ev)
+	var c: int = r[0]
+	if not r[1] or c == 0 or ev.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var esc := c == KEY_ESCAPE * 8
+	if not esc and Bindings.of_pad(c) != pad_page:
+		return
+	var action := _asking
+	_asking = ""
+	var kept := ""
+	if not esc:
+		kept = Bindings.assign("pad" if pad_page else "keys", action, c)
+	_click()
+	_build()
+	var b := _body.find_child("bind_" + action, true, false) as Button
+	if b:
+		b.grab_focus(true)
+	if kept != "":
+		for a in Bindings.ACTIONS:
+			if a[0] == kept:
+				(_body.find_child("Note", true, false) as Label).text = tr("This button is needed for: %s") % tr(a[1])
 
 ## ---- how to play ----
 func _help() -> Control:
@@ -413,9 +549,19 @@ func _help() -> Control:
 	sides.add_child(keys)
 	if Device.touch:
 		_fingers(keys)
-	for k in [] if Device.touch else [[["W", "A", "S", "D"], "Move"], [[tr("Mouse")], "Look around"], [[tr("Space")], "Jump"], [[tr("Shift")], "Run"], [["C"], "Duck"],
-			[[tr("Left click")], "Shoot or strike"], [[tr("Right click")], "Aim"], [["1", "2", "3", "4"], "Choose weapon"],
-			[["R"], "Reload"], [["Q"], "Sail (wall)"], [["E"], "Gangway (ramp)"], [["F"], "Raft (floor)"], [["G"], "Egg: lay, pick up, put down"], [["Esc"], "Pause"]]:
+	var list := []
+	if not Device.touch:
+		var pad := Bindings.device == "pad"
+		var swapped: bool = setting("sticks") == "swapped"
+		list = [[[tr("right stick" if swapped else "left stick")] if pad else ["forward", "left", "back", "right"].map(Bindings.label), "Move"],
+			[[tr("left stick" if swapped else "right stick") if pad else tr("Mouse")], "Look around"]]
+		for q in [["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["fire", "Shoot or strike"], ["aim", "Aim"], ["", "Choose weapon"], ["reload", "Reload"], ["build", "Building mode"],
+				["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
+			if q[0] == "":
+				list.append([(["hook", "prev", "next"] if pad else Bindings.WEAPONS).map(Bindings.label), q[1]])
+			elif Bindings.code(Bindings.device, q[0]) != 0:
+				list.append([[Bindings.label(q[0])], q[1]])
+	for k in list:
 		var row := _box(false, 8)
 		var caps := _box(false, 6)
 		caps.custom_minimum_size.x = 190

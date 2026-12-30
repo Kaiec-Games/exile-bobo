@@ -2,7 +2,7 @@ extends "res://src/ui/hud/hud_part.gd"
 ## The four weapon slots with ammunition and reload progress, and the three building keys.
 
 const SLOT := Vector2(92, 82)
-const BUILD := [[Rules.Kind.WALL, "Q", "Sail"], [Rules.Kind.RAMP, "E", "Gangway"], [Rules.Kind.DECK, "F", "Raft"]]
+const BUILD := [[Rules.Kind.WALL, "wall", "Sail"], [Rules.Kind.RAMP, "ramp", "Gangway"], [Rules.Kind.DECK, "deck", "Raft"]]
 
 var me: Actor
 var building := 0           # Rules.Kind being placed
@@ -31,7 +31,7 @@ func update(a: Actor, held: int, dt: float) -> void:
 	building = held
 	_poor = move_toward(_poor, 0.0, dt * 1.2)
 	var share := _reload_share()
-	refresh([a.busy(), a.spare, a.weapon, a.tiers.duplicate(), a.ammo.duplicate(), int(share * 40), held, a.timber >= Rules.BUILD_COST, int(_poor * 6)])
+	refresh([a.busy(), a.spare, a.weapon, a.tiers.duplicate(), a.ammo.duplicate(), int(share * 40), held, a.timber >= Rules.BUILD_COST, int(_poor * 6), Bindings.version])
 
 func _reload_share() -> float:
 	if me == null or me.reloading <= 0:
@@ -56,9 +56,11 @@ func _draw() -> void:
 		else:
 			p.panel(r, Color(UiTheme.PANEL_TOP, 0.55), Color(UiTheme.PANEL_LOW, 0.6), 15, 9, 0, 3, 0.15)
 		UiIcons.weapon(p, i, r.position + Vector2(48, 36), 27.0, Color("f4f8ff") if has else Color(0.75, 0.82, 0.95, 0.25))
-		if not fingers:
-			p.disc(r.position + Vector2(16, 6), 12, UiTheme.DEEP)
-			texts.append([r.position + Vector2(16, 6), str(i + 1), UiTheme.PAPER if has else UiTheme.MUTED, false])
+		if not fingers and Bindings.code(Bindings.device, Bindings.WEAPONS[i]) != 0:
+			var key := Bindings.label(Bindings.WEAPONS[i])
+			var wide := maxf(24.0, UiTheme.width(key, 17) + 12.0)
+			p.panel(Rect2(r.position + Vector2(4, -6), Vector2(wide, 24)), UiTheme.DEEP, UiTheme.DEEP, 11, 0, 0, 0, 0.0)
+			texts.append([r.position + Vector2(4 + wide * 0.5, 6), key, UiTheme.PAPER if has else UiTheme.MUTED, false])
 		if has and i > 0:
 			var empty: bool = me.ammo[i] == 0
 			texts.append([r.position + Vector2(46, 64), "%d/%d" % [me.ammo[i], me.spare if i == Rules.Weapon.GLASS else Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
@@ -78,8 +80,14 @@ func _draw() -> void:
 			p.poly(UiPaint.outline(r.grow(6), 19, 9), Color(Look.CORAL, _poor))
 		p.panel(r, Color(UiTheme.BUTTON_TOP if on else UiTheme.PANEL_TOP, 0.94), Color(UiTheme.BUTTON_LOW if on else UiTheme.PANEL_LOW, 0.94), 15, 9, 5, 3, 0.3)
 		UiIcons.piece(p, kind, r.position + Vector2(48, 31), 23.0, 0.35 if poor else 1.0)
-		p.panel(Rect2(r.position + Vector2(4, -6), Vector2(24, 24)), UiTheme.PAPER, Color("cfd8ee"), 6, 3, 3, 2, 0.0)
-		texts.append([r.position + Vector2(16, 4), BUILD[i][1], UiTheme.DEEP, false])
+		# before the building mode is on, only the button that turns it on
+		var key := Bindings.label(BUILD[i][1])
+		if building == 0 and Bindings.needs_mode(Bindings.device, BUILD[i][1]):
+			key = Bindings.label("build") if i == 0 else ""
+		if key != "":
+			var wide := maxf(24.0, UiTheme.width(key, 17) + 12.0)
+			p.panel(Rect2(r.position + Vector2(4, -6), Vector2(wide, 24)), UiTheme.PAPER, Color("cfd8ee"), 6, 3, 3, 2, 0.0)
+			texts.append([r.position + Vector2(4 + wide * 0.5, 4), key, UiTheme.DEEP, false])
 		texts.append([r.position + Vector2(48, 62), tr(BUILD[i][2]), Look.CORAL.lightened(0.25) if poor else UiTheme.PAPER, true])
 	p.flush(self)
 	UiTheme.write_group(self, texts, 17, 6)

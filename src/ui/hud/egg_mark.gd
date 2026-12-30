@@ -33,7 +33,7 @@ func update(sim: MatchSim, own: Actor, dt: float) -> void:
 		_alarm = g.carrier >= 0 or (g.last_touch != own.id and g.velocity.length() > 1.0) or g.global_position.y < sim.tide + (Rules.RISE_BY if not sim.rising else 1.5)
 	_share = 1.0 - own.laying / Rules.LAY_TIME if own.laying > 0 else 0.0
 	_hint = _what(sim, own)
-	refresh([_mark.round() if _mark != Vector2.INF else _mark, _far, _alarm and fmod(_clock, 0.6) < 0.3, _alarm, _hint, int(_share * 60), fingers])
+	refresh([_mark.round() if _mark != Vector2.INF else _mark, _far, _alarm and fmod(_clock, 0.6) < 0.3, _alarm, _hint, int(_share * 60), fingers, Bindings.version])
 
 func _what(sim: MatchSim, a: Actor) -> String:
 	if not a.alive:
@@ -73,15 +73,16 @@ func _draw() -> void:
 	if _hint != "":
 		var key := not fingers and me.alive and me.laying <= 0
 		var at := Vector2(size.x * 0.5, size.y - (196 if fingers else 150))
-		var w := UiTheme.width(_hint, 21) + (74 if key else 40)
+		var cap := maxf(28.0, UiTheme.width(Bindings.label("egg"), 21) + 14.0) if key else 0.0
+		var w := UiTheme.width(_hint, 21) + (46 + cap if key else 40.0)
 		var r := Rect2(at - Vector2(w * 0.5, 20), Vector2(w, 40))
 		p.panel(r, Color(UiTheme.PANEL_TOP, 0.9), Color(UiTheme.PANEL_LOW, 0.92), 13, 9, 3)
 		if _share > 0:
 			p.bar(Rect2(r.position + Vector2(12, 32), Vector2(w - 24, 6)), _share, UiTheme.PICK_TOP, UiTheme.PICK_LOW, 2)
 		if key:
-			p.panel(Rect2(r.position + Vector2(9, 6), Vector2(28, 26)), UiTheme.PAPER, Color("cfd8ee"), 6, 3, 3, 2, 0.0)
-			texts.append([r.position + Vector2(23, 18), "G", UiTheme.DEEP, false])
-		texts.append([r.get_center() + Vector2(17 if key else 0, -3 if _share > 0 else -1), _hint, UiTheme.PAPER, false])
+			p.panel(Rect2(r.position + Vector2(9, 6), Vector2(cap, 26)), UiTheme.PAPER, Color("cfd8ee"), 6, 3, 3, 2, 0.0)
+			texts.append([r.position + Vector2(9 + cap * 0.5, 18), Bindings.label("egg"), UiTheme.DEEP, false])
+		texts.append([r.get_center() + Vector2(cap * 0.5 + 3.0 if key else 0.0, -3 if _share > 0 else -1), _hint, UiTheme.PAPER, false])
 	p.flush(self)
 	if texts:
 		UiTheme.write_group(self, texts, 21, 6)

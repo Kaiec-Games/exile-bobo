@@ -33,6 +33,14 @@ func _ready() -> void:
 	_bots_only = OS.get_cmdline_user_args().has("--watch")
 	add_child(camera)
 	input.use_pad(_pad)
+	input.pause.connect(pause)
+	input.skip.connect(_skip)
+	Input.joy_connection_changed.connect(func(id: int, on: bool):
+		Bindings.version += 1
+		Bindings.menu_buttons()
+		if not on and Bindings.device == "pad" and id == Bindings.pad_id:
+			pause())
+	Bindings.menu_buttons()
 	add_child(input)
 	add_child(governor)
 	governor.level_changed.connect(_apply_graphics)
@@ -102,7 +110,8 @@ func _new_island(practice := false) -> void:
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(func(id: int) -> Vector3: return fighters[id].muzzle())
-	sounds.setup(func(id: int) -> Vector3: return session.sim.actors[id].position)
+	sounds.setup(func(id: int) -> Vector3: return session.sim.actors[id].position,
+		func(id: int) -> Actor: return session.sim.actors[id] if id < session.sim.actors.size() else null)
 	for a in session.sim.actors:
 		var v: ActorView = ActorView.new()
 		add_child(v)
@@ -255,8 +264,8 @@ func _process(dt: float) -> void:
 		input.zoom = camera.fov / ChaseCamera.FOV
 	else:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt, instead)
-	hud.building = input.building
-	if input.active and Device.touch:
+	hud.building = input.preview()
+	if input.active and (Device.touch or Bindings.device == "pad"):
 		input.slow = _near_opponent()
 	if input.mouse_lost():
 		pause()
@@ -280,9 +289,19 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and ev.pressed:
 		_use_touch(true)
 		if input.active and hud.skips(ev.position):
-			(session.sim as Practice).skip()
+			_skip()
 	elif (ev is InputEventKey and ev.pressed and ev.physical_keycode in range(KEY_SPACE, KEY_Z + 1)) or (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
 		_use_touch(false)
+		Bindings.use("keys")
+	elif (ev is InputEventJoypadButton and ev.pressed) or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.5):
+		_use_touch(false)
+		if Bindings.device != "pad" or ev.device != Bindings.pad_id:
+			Bindings.use("pad", ev.device)
+			Bindings.menu_buttons()
+
+func _skip() -> void:
+	if input.active and session.sim is Practice:
+		(session.sim as Practice).skip()
 
 func _use_touch(on: bool) -> void:
 	if on == Device.touch:
@@ -333,8 +352,8 @@ func _load_behind(cover: ColorRect) -> void:
 
 func _preview(sim: MatchSim) -> void:
 	var t := {}
-	if input.active and input.building != Rules.Kind.NONE and session.me.alive:
-		t = sim.grid.target(session.me, input.building)
+	if input.active and input.preview() != Rules.Kind.NONE and not session.me.busy() and session.me.alive:
+		t = sim.grid.target(session.me, input.preview())
 	if t:
 		builds.show_ghost(t.kind, t.xf, session.me.timber >= Rules.BUILD_COST)
 	else:
@@ -345,8 +364,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.physical_keycode == KEY_ESCAPE and input.active:
 			pause()
 			get_viewport().set_input_as_handled()
-		elif ev.physical_keycode == KEY_N and input.active and session.sim is Practice:
-			(session.sim as Practice).skip()
 		elif ev.physical_keycode == KEY_F11:
 			Prefs.put("window", "window" if Menus.setting("window") == "fullscreen" else "fullscreen")
 			_setting("window")
