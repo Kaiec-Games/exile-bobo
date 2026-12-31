@@ -1,6 +1,6 @@
 class_name Session
 extends Node
-## Connects one player to a match. This one runs the match itself; a network session will offer the same three things:
+## Connects one player to a match. This one runs the match itself; HostSession and GuestSession offer the same things:
 ## `sim` to look at, `me` to steer, `send()` to steer it.
 
 var sim: MatchSim

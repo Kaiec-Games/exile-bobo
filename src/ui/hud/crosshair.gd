@@ -27,7 +27,7 @@ func knocked_out() -> void:
 func update(a: Actor, dt: float) -> void:
 	_weapon = a.weapon
 	var speed := Vector2(a.velocity.x, a.velocity.z).length()
-	var target := speed * 1.1 + (0.0 if a.is_on_floor() else 5.0) - (4.0 if a.aiming else 0.0)
+	var target := speed * 1.1 + (0.0 if a.grounded else 5.0) - (4.0 if a.aiming else 0.0)
 	_open = lerpf(_open, target, 1.0 - exp(-12.0 * dt))
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-9.0 * dt))
 	_mark = move_toward(_mark, 0.0, dt * 4.0)

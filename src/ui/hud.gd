@@ -93,6 +93,9 @@ func watch(actor: Actor) -> void:
 	if me and not me.alive and actor:
 		_notes.watching(actor.title)
 
+func network(s: String) -> void:
+	_notes.network(s)
+
 func on_event(e: Dictionary) -> void:
 	if me == null:
 		return
@@ -106,6 +109,9 @@ func on_event(e: Dictionary) -> void:
 				_numbers.add(e.actor, e.damage, e.head, e.at)
 			if e.actor == me.id:
 				_damage.hurt(e.damage, e.by)
+		"left":
+			_down[e.actor] = true
+			_notes.feed(tr("%s has left") % _name(e.actor), false)
 		"out":
 			_on_out(e)
 		"down":

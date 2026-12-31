@@ -197,7 +197,7 @@ static func _spring(s: Vector2, target: float, stiffness: float, damping: float,
 
 func update_from(actor: Actor, alpha: float, dt: float) -> void:
 	var alive := actor.alive
-	var at := actor.last_pos.lerp(actor.position, alpha) if alive else actor.position
+	var at := actor.shown(alpha) if alive else actor.position
 	var yaw := lerp_angle(actor.last_yaw, actor.yaw, alpha) if alive else actor.yaw
 	position = at
 	rotation.y = yaw
@@ -268,9 +268,9 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 	# ground contact; the short hold bridges the top of a jump, where vertical speed is near zero
 	var was := _grounded
 	_air_hold -= dt
-	if actor.is_on_floor() and _air_hold <= 0.0:
+	if actor.grounded and _air_hold <= 0.0:
 		_grounded = true
-	elif absf(vel.y) > 2.0 and not actor.is_on_floor():
+	elif absf(vel.y) > 2.0 and not actor.grounded:
 		_grounded = false
 		_air_hold = 0.12
 	elif _air_hold <= 0.0:
@@ -648,8 +648,8 @@ func _place_blob(actor: Actor, at: Vector3) -> void:
 	var size := actor.size if actor.alive else (1.0 - clampf(_dead, 0.0, 1.0)) * actor.size
 	if actor.in_water:
 		size = 0.0
-	elif actor.is_on_floor():
-		normal = actor.get_floor_normal()
+	elif actor.grounded:
+		normal = actor.slope
 	elif not _grounded and actor.is_inside_tree():
 		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, at + Vector3.DOWN * 8.0, Rules.L_WORLD | Rules.L_PIECE)
 		var hit := actor.get_world_3d().direct_space_state.intersect_ray(q)

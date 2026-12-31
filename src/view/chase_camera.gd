@@ -30,7 +30,7 @@ func snap() -> void:
 
 ## instead: a place to look at while the actor waits to hatch.
 func follow(a: Actor, yaw: float, pitch: float, alpha: float, dt: float, instead := Vector3.INF) -> void:
-	var pos := a.last_pos.lerp(a.position, alpha)
+	var pos := a.shown(alpha)
 	_size = _ease(_size, a.size, 5, dt)
 	_low = _ease(_low, a.low if a.alive else 0.0, 16, dt)
 	var waiting := instead != Vector3.INF

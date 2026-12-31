@@ -25,12 +25,18 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 | `Fx` (Node3D) | `src/view/fx/fx.gd` | `setup(muzzle: Callable)` (actor id -> Vector3), `apply_quality()`, `on_event(e, me)` (me: own actor id), `set_tide(y)`, `dust(pos)`, `splash(pos)` |
 | `Sounds` (Node3D) | `src/view/fx/sounds.gd` | `setup(position_of, actor_of)` (actor id -> Vector3, Actor), `say(id, voice, priority, me)`, `on_event(e, me)`, `ui(name)`, `set_tide(y)`, `music(on)` |
 | `Hud` (Control) | `src/ui/hud.gd` | `setup(sim, me: Actor)`, `on_event(e)`, `watch(actor)`; draws one match |
-| `Menus` (Control) | `src/ui/menus.gd` | `open(page)`, `close()`, `back()`, `show_result(sim, me)`; signals `play`, `resume`, `leave`, `quit`, `settings_changed(key)` |
+| `Menus` (Control) | `src/ui/menus.gd` | `open(page)`, `close()`, `back()`, `show_result(sim, me)`; `use(lan)`; signals `play`, `lobby`, `resume`, `leave`, `quit`, `settings_changed(key)` |
 
 ## Performance budget (whole frame, level "low")
 150 draw calls, 200,000 triangles, no real shadows, no screen-reading shaders, no allocation of nodes during play (pools, MultiMesh). "high" may use 450 draw calls and 900,000 triangles.
 
-## Towards multiplayer
-A server runs `MatchSim` headless and takes `Command` packets; clients send commands, receive seed, state and events, and feed the same views. Missing so far: transport, state packets, prediction for the own fighter.
+## Local network
+One device hosts and runs the match, up to seven join. ENet for the match (UDP 47811), plain UDP for finding games (47810).
+
+- `Lan` keeps the connection and the list of people, `Finder` finds games: searching devices ask everybody and are answered directly, hosts also announce themselves once a second.
+- `HostSession` runs a normal `MatchSim`. Commands of others go into an `Inbox`, which evens out their arrival; their fighters move by their own commands, so both devices work out the same path. State goes out 30 times a second, events exactly once and in order.
+- `GuestSession` feeds a `Replica`, a `MatchSim` that only shows. Others appear about 70 ms late, between two known states. The own fighter obeys at once; if the host's answer differs (`Actor.same_core`), the commands since then are gone over again.
+- `Rewind` judges a guest's shot by where the others were on the guest's screen.
+- A menu does not stop such a match. A device that stays silent for 10 to 20 seconds counts as gone.
 
 `Practice` is a `MatchSim` without opponents, tide and end; its seed is `Island.PRACTICE`. It counts the steps, `src/ui/hud/coach.gd` words them, `PracticeView` marks the place.

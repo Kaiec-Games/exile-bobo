@@ -5,10 +5,11 @@ Guidance for AI coding agents working in this repository. What the game is becom
 Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard or a controller, unlike its sister apps. GPL-3.0-or-later.
 
 ## Ground rules
-- Offline, no tracking, no ads. No outside assets. No names of other games anywhere, including commits.
+- No internet, no tracking, no ads. The only network use is a game in the local network (`src/net`), and nothing is sent before its page is opened. No outside assets. No names of other games anywhere, including commits.
 - English and German: every text through `tr()`, German in `src/ui/texts.gd`. Plain language, no jokes.
 - `src/sim` must run without a window and never refer to views, input or sound.
 - Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
+- Fighters may be steered from another device: in `src/sim` say `sim.tell()` instead of `event.emit()` for what a fighter does itself, use `grounded` instead of `is_on_floor()`, and add new state of a fighter to `Actor.core()` and `Wire`. Change `Lan.PROTO` whenever devices with the old version could no longer play along.
 - A choice is saved the moment it is made (`Prefs.put`).
 - `Device.deck` stands for a Steam Deck (`--deck` pretends one). Font sizes go through `UiTheme.px`, so nothing gets too small there.
 - Never write a key into a text: `{jump}` and the like, filled by `Bindings.fill`. New actions go into `Bindings.ACTIONS` and every preset.
@@ -22,6 +23,7 @@ tests/run.sh --headless --fixed-fps 60 -s tests/practice.gd          # walks thr
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x800 -s tests/deck.gd -- --deck       # Steam Deck; tests/ui.gd takes --deck, too
 tests/run.sh --headless -s tests/sounds.gd                           # stored sounds and voices
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/pad.gd -- --level=low     # controller, changing buttons
+LIMIT=80 tests/run.sh --headless -s tests/lan.gd                     # two devices over a bad line, 40 s; tests/lan_app.gd: the whole game twice
 tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls
 tests/balance.sh                                                     # numbers from 16 bot matches, under a minute
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget

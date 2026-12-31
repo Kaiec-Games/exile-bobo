@@ -1,6 +1,6 @@
 # Exile Dodo
 
-Third-person action on an island that sinks: collect, build upwards, guard your egg and be the last of eight. Knocked out, you hatch from the egg as a chick; without one you are extinct. For Windows, Linux and macOS, offline against computer opponents, in English and German. No ads, no account, no tracking.
+Third-person action on an island that sinks: collect, build upwards, guard your egg and be the last of eight. Knocked out, you hatch from the egg as a chick; without one you are extinct. For Windows, Linux, macOS, Android and the browser, against computer opponents or others in the same local network, in English and German. No ads, no account, no tracking.
 
 Runs on ordinary computers. On the graphics level "Low" it is meant for older laptops with integrated Intel graphics; "Automatic" measures and chooses.
 
@@ -18,6 +18,9 @@ Open the folder in Godot 4.7 and press F5, or run `godot --path .`
 | Esc, F11 | pause, full screen |
 
 Controllers work too. Every key and button can be changed under Settings > Controls, where there are also presets for keyboard and controller and button names for Switch, Xbox and PlayStation.
+
+### Playing together
+Up to eight devices in the same Wi-Fi or local network, in any mix of computers, Steam Decks and Android phones: one opens a game under "Local network", the others see it there and join. The host chooses whether computer opponents fill up the island. All need the same version. No internet, no account. Not possible in the browser.
 
 ### Steam Deck
 The normal Linux build notices when it runs on a Steam Deck: full screen at 1280 x 800, larger small texts, the Deck's button names, graphics that fit, a pause after sleep. In desktop mode unpack the Linux zip, choose "Add a Non-Steam Game" in Steam and pick `Exile-Dodo.x86_64`. Back in gaming mode, use the controller layout "Gamepad". Trackpads and gyro may be set to mouse for aiming; they work together with the sticks.

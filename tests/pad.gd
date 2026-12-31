@@ -63,7 +63,7 @@ func go() -> void:
 	root.add_child(m)
 	await wait(1.0)
 	await tap(JOY_BUTTON_DPAD_DOWN)
-	check("the cross moves through the menu", root.gui_get_focus_owner() != null and (root.gui_get_focus_owner() as Button).text == "Practice")
+	check("the cross moves through the menu", root.gui_get_focus_owner() != null and (root.gui_get_focus_owner() as Button).text == "Local network")
 	m.play()
 	await wait(0.6)
 	for a in m.session.sim.actors:

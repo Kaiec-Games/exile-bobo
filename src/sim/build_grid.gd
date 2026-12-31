@@ -60,15 +60,19 @@ func _slot(kind: int, c: Vector2i, b: float, d: Vector2i) -> Dictionary:
 	return {"kind": kind, "key": k, "cell": c, "base": b, "dir": d, "xf": Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3((c.x + 0.5) * Rules.CELL, b, (c.y + 0.5) * Rules.CELL))}
 
 func place(t: Dictionary, by: Actor) -> void:
-	var p := Piece.new()
-	p.id = _next
+	var p := add(t, _next)
 	_next += 1
+	sim.event.emit({"type": "built", "piece": p.id, "kind": p.kind, "xf": p.transform, "actor": by.id if by else -1, "slot": t})
+	if pieces.size() > Rules.MAX_PIECES:
+		remove(pieces.values()[0])
+
+func add(t: Dictionary, id: int) -> Piece:
+	var p := Piece.new()
+	p.id = id
 	p.build(t)
 	sim.add_child(p)
 	pieces[p.key] = p
-	sim.event.emit({"type": "built", "piece": p.id, "kind": p.kind, "xf": p.transform, "actor": by.id if by else -1})
-	if pieces.size() > Rules.MAX_PIECES:
-		remove(pieces.values()[0])
+	return p
 
 func hurt(p: Piece, d: float) -> void:
 	if p.hp <= 0:

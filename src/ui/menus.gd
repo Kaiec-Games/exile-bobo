@@ -5,6 +5,7 @@ extends Control
 
 signal play
 signal practice
+signal lobby               # after a network match
 signal resume
 signal leave
 signal quit
@@ -13,7 +14,8 @@ signal settings_changed(key: String)
 ## Every setting and its default, stored with Prefs. scale 0 = from the graphics level, fps 0 = display, -1 = unlimited.
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
-	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto"}
+	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
+	"name": "", "lan_bots": false, "lan_address": ""}
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
@@ -23,6 +25,8 @@ const LICENSES := [
 	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]
 
 var page := ""
+var lan: Lan               # games in the local network; null in browsers and picture tests
+var message := ""          # why the last connection ended, in English
 var practising := false    # the pause page belongs to the practice island
 var tab := 0
 var license := 0
@@ -51,6 +55,8 @@ func _ready() -> void:
 	apply_language()
 
 func open(p: String) -> void:
+	if lan:
+		lan.finder.search(p == "lan")
 	if p in ["home", "pause", "result"]:
 		_root = p
 	page = p
@@ -59,6 +65,8 @@ func open(p: String) -> void:
 
 func close() -> void:
 	visible = false
+	if lan:
+		lan.finder.search(false)
 	page = ""
 	_clear()
 
@@ -68,7 +76,7 @@ func back() -> void:
 			pass
 		"pause":
 			resume.emit()
-		"result":
+		"result", "lobby":
 			leave.emit()
 		"licenses", "buttons":
 			open("settings")
@@ -113,6 +121,8 @@ func _build() -> void:
 	var first: Control
 	match page:
 		"home": first = _home()
+		"lan": first = _lan()
+		"lobby": first = _lobby()
 		"pause": first = _pause()
 		"result": first = _show()
 		"help": first = _help()
@@ -221,6 +231,8 @@ func _home() -> Control:
 	column.add_child(sub)
 	column.add_child(_gap(14))
 	var first := _button(column, tr("Play"), func(): play.emit(), "PrimaryButton", 38, Vector2(330, 88))
+	if lan:
+		_button(column, tr("Local network"), _open_lan, "", 26, Vector2(330, 62))
 	_button(column, tr("Practice"), func(): practice.emit(), "", 26, Vector2(330, 62))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(330, 62))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
@@ -262,11 +274,12 @@ func _gap(h: float) -> Control:
 	return c
 
 func _pause() -> Control:
-	var column := _card(tr("Paused"), 460)
+	var online := lan != null and lan.on()
+	var column := _card(tr("The match goes on") if online else tr("Paused"), 460)
 	var first := _button(column, tr("Continue"), func(): resume.emit(), "PrimaryButton", 34, Vector2(0, 80))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(0, 60))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(0, 60))
-	_button(column, tr("End practice") if practising else tr("End match"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	_button(column, tr("Leave the game") if online else (tr("End practice") if practising else tr("End match")), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
 	return first
 
 func _show() -> Control:
@@ -294,9 +307,154 @@ func _show() -> Control:
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(w)
 	column.add_child(_gap(2))
+	if lan and lan.on():
+		var on := _button(column, tr("Continue"), func(): lobby.emit(), "PrimaryButton", 34, Vector2(0, 80))
+		_button(column, tr("Leave the game"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+		return on
 	var first := _button(column, tr("Play again"), func(): play.emit(), "PrimaryButton", 34, Vector2(0, 80))
 	_button(column, tr("Menu"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
 	return first
+
+## ---- local network ----
+func use(l: Lan) -> void:
+	lan = l
+	lan.finder.changed.connect(func():
+		if page == "lan":
+			_list_games())
+	lan.changed.connect(func():
+		if page == "lobby" or (page == "lan" and lan.on()):
+			var had := get_viewport().gui_get_focus_owner()
+			var name_ := str(had.name) if had and is_ancestor_of(had) else ""
+			var could := _can_press("Start")
+			open("lobby")
+			if _can_press("Start") and not could:
+				return # the match can start now: that button is chosen, not the one for leaving
+			var again := _body.find_child(name_, true, false) as Control if name_ != "" else null
+			if again:
+				again.grab_focus(Bindings.device != "pad"))
+
+func _can_press(button: String) -> bool:
+	var b := _body.find_child(button, true, false) as Button if _body else null
+	return b != null and not b.disabled
+
+func _open_lan() -> void:
+	message = ""
+	open("lan")
+
+func _field(to: Node, key: String, hint: String, length: int) -> LineEdit:
+	var f := LineEdit.new()
+	f.name = key
+	f.text = setting(key)
+	f.placeholder_text = hint
+	f.max_length = length
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f.add_theme_font_size_override("font_size", UiTheme.px(21))
+	f.text_changed.connect(func(s: String): _save(key, s))
+	to.add_child(f)
+	return f
+
+func _lan() -> Control:
+	var column := _card(tr("Local network"), 860, 12, true)
+	var top := _row(column, "Your name")
+	(top.get_child(0) as Label).custom_minimum_size.x = 210
+	_field(top, "name", Lan.own_name(), 16)
+	var first := _button(column, tr("Open a game"), func():
+		message = ""
+		if lan.host():
+			open("lobby")
+		else:
+			message = "This device cannot open a game"
+			open("lan"), "PrimaryButton", 30, Vector2(0, 74))
+	first.name = "Host"
+	column.add_child(_gap(2))
+	column.add_child(_label(tr("Games in this network"), 23, Color("ffd862"), true, 6))
+	var list := _box(true, 8)
+	list.name = "Games"
+	list.custom_minimum_size.y = 196
+	column.add_child(list)
+	var by := _row(column, "Not in the list?")
+	(by.get_child(0) as Label).custom_minimum_size.x = 210
+	var address := _field(by, "lan_address", tr("Address of the host"), 15)
+	_button(by, tr("Join"), func(): _join(address.text.strip_edges(), Lan.PORT), "PlainButton", 21, Vector2(160, 0)).name = "JoinAddress"
+	_list_games()
+	return first
+
+func _list_games() -> void:
+	var list := _body.find_child("Games", true, false)
+	var had := get_viewport().gui_get_focus_owner()
+	var focus := str(had.name) if had and list.is_ancestor_of(had) else ""
+	for c in list.get_children():
+		list.remove_child(c)
+		c.queue_free()
+	if message != "":
+		list.add_child(_label(tr(message), 20, Look.CORAL.lightened(0.3)))
+	var games := lan.finder.games
+	for id in games.keys().slice(0, 3 if message == "" else 2):
+		var g: Dictionary = games[id]
+		var text_ := "%s    %d / %d" % [g.name, g.people, g.most]
+		if g.busy:
+			text_ += "    " + tr("Match is running")
+		if g.proto != Lan.PROTO:
+			text_ = "%s    %s" % [g.name, tr("Different version")]
+		var b := _button(list, text_, _join.bind(g.address, g.port), "", 23, Vector2(0, 56))
+		b.name = "game_%d" % id
+		b.disabled = g.proto != Lan.PROTO or g.people >= g.most
+		if b.name == focus:
+			b.grab_focus(Bindings.device != "pad")
+	if games.is_empty():
+		var l := _label(tr("Searching. Both devices must be in the same Wi-Fi."), 20, UiTheme.MUTED)
+		list.add_child(l)
+	if focus != "" and get_viewport().gui_get_focus_owner() == null:
+		(_body.find_child("Host", true, false) as Control).grab_focus(Bindings.device != "pad")
+
+func _join(address: String, port: int) -> void:
+	message = ""
+	lan.join(address, port)
+
+func _lobby() -> Control:
+	var column := _card(tr("Local network"), 700, 14)
+	var hosting := lan.role == Lan.HOST
+	if lan.role == Lan.JOINING:
+		column.add_child(_label(tr("Connecting"), 24))
+	else:
+		column.add_child(_label(tr("People"), 23, Color("ffd862"), true, 6))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 30)
+		grid.custom_minimum_size.y = 120
+		column.add_child(grid)
+		for i in lan.people.size():
+			var l := _label(lan.people[i].name + ("  (%s)" % tr("Host") if i == 0 else ""), 23)
+			l.custom_minimum_size.x = 290
+			grid.add_child(l)
+	var first: Control
+	if hosting:
+		_choice(column, "lan_bots", "Computer opponents", [[false, tr("None")], [true, tr("Fill up to 8")]])
+		var start := _button(column, tr("Start match"), func(): play.emit(), "PrimaryButton", 32, Vector2(0, 78))
+		start.name = "Start"
+		_allow(start)
+		first = start
+		var note := ""
+		if lan.busy:
+			note = tr("Match is running")
+		elif lan.people.size() < 2:
+			note = tr("Waiting for others. They choose this game under Local network.")
+		column.add_child(_label(note, 19, UiTheme.MUTED))
+		var own := Finder.own_addresses()
+		column.add_child(_label(tr("Address of this device: %s") % (own[0] if own else tr("no network")), 19, UiTheme.MUTED))
+	elif lan.role == Lan.GUEST:
+		column.add_child(_label(tr("Match is running") if lan.busy else tr("The host starts the match."), 21, UiTheme.MUTED))
+	var out := _button(column, tr("Leave the game"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	out.name = "Leave"
+	return first if first and not (first as Button).disabled else out
+
+func _allow(start: Button) -> void:
+	start.disabled = not can_start()
+	start.focus_mode = Control.FOCUS_NONE if start.disabled else Control.FOCUS_ALL
+	start.modulate.a = 0.5 if start.disabled else 1.0
+
+func can_start() -> bool:
+	return lan.role == Lan.HOST and not lan.busy and (lan.people.size() > 1 or setting("lan_bots"))
 
 ## ---- settings ----
 func _settings() -> Control:
@@ -416,6 +574,8 @@ func _choose(key: String, v: Variant) -> void:
 		Bindings.version += 1
 		Bindings.menu_buttons()
 		_build()
+	if key == "lan_bots":
+		_allow(_body.find_child("Start", true, false))
 	if key == "language":
 		apply_language()
 		_build()

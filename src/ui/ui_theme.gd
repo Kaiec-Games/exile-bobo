@@ -96,6 +96,14 @@ static func theme() -> Theme:
 		t.set_color("font_outline_color", n, Color(Look.INK, 0.55))
 		t.set_constant("outline_size", n, 0 if n == "PlainButton" else 6)
 
+	var field := ChunkyBox.make(Color("101c3b"), Color("101c3b"), 14, 0, 0, 18, 10)
+	t.set_stylebox("normal", "LineEdit", field)
+	t.set_stylebox("read_only", "LineEdit", field)
+	t.set_stylebox("focus", "LineEdit", ChunkyBox.ring(PAPER, 16, 0))
+	t.set_color("font_color", "LineEdit", PAPER)
+	t.set_color("font_placeholder_color", "LineEdit", Color(MUTED, 0.6))
+	t.set_color("caret_color", "LineEdit", PICK_TOP)
+
 	var track := StyleBoxFlat.new()
 	track.bg_color = DEEP
 	track.set_corner_radius_all(8)

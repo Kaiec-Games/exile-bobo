@@ -56,6 +56,7 @@ var _pickups: Array[Plate] = []
 var _banner := Plate.new()
 var _water := Plate.new()
 var _watch := Plate.new()
+var _net := Plate.new()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,7 +85,9 @@ func _init() -> void:
 	_water.icon = "wave"
 	_watch.height = 48
 	_watch.size_px = 24
-	for p in [_banner, _water, _watch]:
+	_net.height = 46
+	_net.size_px = 25
+	for p in [_banner, _water, _watch, _net]:
 		add_child(p)
 	resized.connect(layout)
 
@@ -100,6 +103,7 @@ func layout() -> void:
 		_pickups[i].position = Vector2(size.x * 0.5, size.y - 200 - i * 42)
 	_banner.position = Vector2(size.x * 0.5, size.y * 0.19)
 	_water.position = Vector2(size.x * 0.5, size.y * 0.19 + 66)
+	_net.position = Vector2(size.x * 0.5, size.y * 0.42)
 	_watch.position = Vector2(size.x * 0.5, size.y - 70)
 
 func feed(s: String, mine: bool) -> void:
@@ -130,6 +134,12 @@ func water(on: bool) -> void:
 			_water.say(tr("Get out of the water"))
 		else:
 			_water.visible = false
+
+## Network: what everybody is waiting for, "" for nothing.
+func network(s: String) -> void:
+	if s != (_net.text if _net.visible else ""):
+		_net.say(s)
+		_net.visible = s != ""
 
 func watching(who: String) -> void:
 	var s := tr("Watching %s") % who

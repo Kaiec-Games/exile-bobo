@@ -37,7 +37,7 @@ var _again := {}             # egg id -> seconds until it may be laid again
 func id() -> String:
 	return STEPS[step][0]
 
-func setup(_seed_no: int, people: PackedStringArray, level := 1) -> void:
+func setup(_seed_no: int, people: PackedStringArray, level := 1, _total := Rules.ACTORS) -> void:
 	super(Island.PRACTICE, people, level)
 	me = actors[0]
 	for a in actors:

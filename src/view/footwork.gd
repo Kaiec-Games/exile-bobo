@@ -32,7 +32,7 @@ func step(dt: float, ear: Vector3) -> void:
 				var top := Vector3(a.position.x, _sim.tide, a.position.z)
 				_fx.splash(top)
 				_sounds.splash(top)
-		if a.is_on_floor():
+		if a.grounded:
 			if _air[i] < -5.0 and not a.in_water:
 				_fx.dust(a.position, clampf(-_air[i] / 12.0, 0.5, 1.5))
 				_sounds.step(a.position, _surface(a))

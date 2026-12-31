@@ -7,11 +7,14 @@ var id := 0
 var title := ""
 var bot: Bot                # null for people
 var cmd := Command.new()
+var inbox: Inbox            # set for a player on another device: commands come from there
 
 # state everybody may see
 var last_pos := Vector3.ZERO # position, yaw and pitch one tick ago, for smooth drawing
 var last_yaw := 0.0
 var last_pitch := 0.0
+var drift := Vector3.ZERO    # what is left of a correction from the network; only for drawing
+var last_drift := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
 var hp := 100.0
@@ -20,6 +23,8 @@ var weapon := Rules.Weapon.RATTLER
 var aiming := false
 var reloading := 0.0
 var in_water := false
+var grounded := false
+var slope := Vector3.UP      # of what it stands on
 var alive := true
 var hatching := 0.0         # knocked out, but the egg hatches in this many seconds
 var chick := false
@@ -124,6 +129,51 @@ func restore(to: Vector3) -> void:
 	last_pos = to
 	velocity = Vector3.ZERO
 
+## Where to draw it between two ticks.
+func shown(alpha: float) -> Vector3:
+	return last_pos.lerp(position, alpha) + last_drift.lerp(drift, alpha)
+
+## Everything the own device works out ahead of the host, to compare and to put right.
+func core() -> Array:
+	return [global_position, velocity, low, chick, alive, grounded, weapon, _cool, reloading, laying, spare, ammo.duplicate(),
+		held.id if held else -1, _egg_held, tiers.duplicate()]
+
+func set_core(k: Array) -> void:
+	alive = k[4]
+	collision_layer = Rules.L_ACTOR if alive else 0
+	collision_mask = Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR if alive else 0
+	chick = k[3]
+	low = k[2]
+	_resize(Rules.CHICK_SIZE if chick else 1.0)
+	global_position = k[0]
+	velocity = k[1]
+	grounded = k[5]
+	weapon = k[6]
+	_cool = k[7]
+	reloading = k[8]
+	laying = k[9]
+	spare = k[10]
+	ammo = k[11].duplicate()
+	held = sim.eggs[k[12]] if k[12] >= 0 else null
+	_egg_held = k[13]
+	tiers = k[14].duplicate()
+
+static func same_core(a: Array, b: Array) -> bool:
+	return a[0].distance_squared_to(b[0]) < 0.0004 and a[1].distance_squared_to(b[1]) < 0.04 and absf(a[2] - b[2]) < 0.01 \
+		and absf(a[8] - b[8]) < 0.03 and absf(a[9] - b[9]) < 0.03 and a.slice(3, 5) == b.slice(3, 5) and a[6] == b[6] and a.slice(10, 13) == b.slice(10, 13) and a[14] == b[14]
+
+## Body and size of a fighter that is only shown here.
+func pose(to: Vector3, up: bool, small: bool, down: float) -> void:
+	if up != alive:
+		alive = up
+		collision_layer = Rules.L_ACTOR if up else 0
+		collision_mask = Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR if up else 0
+	if small != chick or down != low:
+		chick = small
+		low = down
+		_resize(Rules.CHICK_SIZE if small else 1.0)
+	global_position = to
+
 func eye() -> Vector3:
 	return global_position + Vector3(0, (Rules.EYE - low * (Rules.HEIGHT - Rules.DUCK_HEIGHT)) * size, 0)
 
@@ -183,6 +233,8 @@ func _use_egg(dt: float) -> void:
 			sim.lay_egg(self)
 	elif not pressed:
 		return
+	elif sim.guest and (held or sim.egg_near(global_position, Rules.EGG_REACH)):
+		return # the host decides who has an egg
 	elif held:
 		held.put_down(forward() * 1.2 + velocity * 0.5)
 	else:
@@ -191,10 +243,10 @@ func _use_egg(dt: float) -> void:
 			near.pick_up(self)
 		elif can_lay():
 			laying = Rules.LAY_TIME
-			sim.event.emit({"type": "laying", "actor": id})
+			sim.tell({"type": "laying", "actor": id})
 
 func can_lay() -> bool:
-	return egg.state == Egg.State.UNLAID and is_on_floor() and not in_water and laying <= 0 and held == null
+	return egg.state == Egg.State.UNLAID and grounded and not in_water and laying <= 0 and held == null
 
 func _walk(dt: float) -> void:
 	var speed := Rules.SPEED * (Rules.WATER_SPEED if in_water else (Rules.AIM_SPEED if aiming else 1.0))
@@ -203,18 +255,21 @@ func _walk(dt: float) -> void:
 	speed *= Rules.RUN_SPEED if running else lerpf(1.0, Rules.DUCK_SPEED, low)
 	var m := cmd.move.limit_length(1.0) if laying <= 0 else Vector2.ZERO
 	var want := Basis(Vector3.UP, yaw) * Vector3(m.x, 0, -m.y) * speed
-	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (60.0 if is_on_floor() else 28.0) * dt)
+	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(want, (60.0 if grounded else 28.0) * dt)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	if in_water:
 		velocity.y = move_toward(velocity.y, 3.4 if cmd.has(Command.JUMP) else 0.9, 14.0 * dt)
 	else:
 		velocity.y -= Rules.GRAVITY * dt
-		if cmd.has(Command.JUMP) and is_on_floor() and laying <= 0:
+		if cmd.has(Command.JUMP) and grounded and laying <= 0:
 			velocity.y = Rules.JUMP
-			sim.event.emit({"type": "jump", "actor": id})
+			sim.tell({"type": "jump", "actor": id})
 	var falling := -velocity.y
 	move_and_slide()
+	grounded = is_on_floor()
+	if grounded:
+		slope = get_floor_normal()
 	_slip(want, dt)
 	if falling > Rules.STOMP_SPEED and not chick:
 		_stomp()
@@ -229,7 +284,7 @@ func _stomp() -> void:
 		var a := hit.get_collider() as Actor
 		if a and a.chick and a.alive and a.safe <= 0 and hit.get_normal().y > 0.3:
 			velocity.y = 6.5
-			sim.event.emit({"type": "stomp", "actor": a.id, "by": id})
+			sim.tell({"type": "stomp", "actor": a.id, "by": id})
 			sim.damage(a, 999.0, self)
 			return
 
@@ -253,14 +308,14 @@ func _select(i: int) -> void:
 	weapon = i as Rules.Weapon
 	reloading = 0.0
 	_cool = 0.25
-	sim.event.emit({"type": "weapon", "actor": id, "weapon": i})
+	sim.tell({"type": "weapon", "actor": id, "weapon": i})
 
 func _reload() -> void:
 	if weapon > 0 and reloading <= 0 and ammo[weapon] < Rules.WEAPONS[weapon].mag:
 		if weapon == Rules.Weapon.GLASS and spare <= 0:
 			return
 		reloading = reload_time()
-		sim.event.emit({"type": "reload", "actor": id, "time": reloading})
+		sim.tell({"type": "reload", "actor": id, "time": reloading})
 
 func reload_time() -> float:
 	var t: float = Rules.WEAPONS[weapon].reload
@@ -272,6 +327,12 @@ func _attack() -> void:
 		_reload()
 		return
 	_cool = 1.0 / w.rate
+	if sim.quiet: # going over old commands again: only the numbers count
+		if weapon > 0:
+			ammo[weapon] -= 1
+			if ammo[weapon] <= 0:
+				_reload()
+		return
 	var dir := look_dir()
 	var from := Rules.pivot(global_position, yaw, aiming, size, low) if bot == null else eye()
 	if bot == null:
@@ -289,17 +350,23 @@ func _attack() -> void:
 	for i in w.pellets:
 		var d := (dir + Vector3(sim.rng.randfn(0, spread), sim.rng.randfn(0, spread), sim.rng.randfn(0, spread))).normalized()
 		var to: Vector3 = from + d * w.range
-		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_ACTOR | Rules.L_EGG, self)
+		var late := sim.rewind != null and cmd.seen >= 0
+		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_EGG | (0 if late else Rules.L_ACTOR), self)
+		if late:
+			var body := sim.rewind.ray(self, sim.actors, from, hit.position if hit else to)
+			hit = body if body else hit
 		ends.append(hit.position if hit else to)
 		if hit:
 			hits.append(hit)
-	sim.event.emit({"type": "fire", "actor": id, "weapon": weapon, "ends": ends})
+	sim.tell({"type": "fire", "actor": id, "weapon": weapon, "ends": ends})
 	for h in hits:
 		sim.strike(self, h, w)
 	if weapon > 0 and ammo[weapon] <= 0:
 		_reload()
 
 func _build(dt: float) -> void:
+	if sim.guest:
+		return
 	_build_wait -= dt
 	if cmd.build == Rules.Kind.NONE:
 		_build_last = Rules.Kind.NONE
@@ -311,7 +378,7 @@ func _build(dt: float) -> void:
 	_build_wait = Rules.BUILD_REPEAT
 	if timber < Rules.BUILD_COST:
 		if fresh:
-			sim.event.emit({"type": "no_timber", "actor": id})
+			sim.tell({"type": "no_timber", "actor": id})
 		return
 	var t := sim.grid.target(self, cmd.build, fresh)
 	if t:

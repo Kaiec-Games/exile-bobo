@@ -11,6 +11,7 @@ extends Node3D
 ## The key "egg" is the owner's actor id; "out" means finally out, "down" that the egg still has to hatch.
 ##   laying {actor}  laid {egg, actor, at}  egg_taken {egg, actor}  egg_down {egg, actor}  egg_kick {egg, actor, at}
 ##   egg_hurt {egg, hp 0..1, at, by}  egg_lost {egg, how: "tide"|"fall"|"broken", by or -1, at}
+##   left {actor}  a player on another device is gone
 ##   down {actor, by or -1}  hatch {actor, at}  stomp {actor, by}
 
 signal event(e: Dictionary)
@@ -32,6 +33,9 @@ var stage := 0
 var rising := false
 var phase_left := Rules.CALM
 var phase_length := Rules.CALM
+var guest := false          # only shows a match that another device runs, see Replica
+var quiet := false          # nothing to see or hear while old commands are gone over again
+var rewind: Rewind          # host of a network match
 var _tide_from := 0.0
 var _next_crate := 1
 var _props := {}            # id -> {body, left}
@@ -39,7 +43,7 @@ var _props := {}            # id -> {body, left}
 const BOT_NAMES := ["Brindle", "Osk", "Merrow", "Tansy", "Quill", "Bosun", "Fenn", "Pim", "Sorrel"]
 
 ## people: names of human players; bots fill up the rest.
-func setup(map_seed: int, people: PackedStringArray, level := 1) -> void:
+func setup(map_seed: int, people: PackedStringArray, level := 1, total := Rules.ACTORS) -> void:
 	rng.seed = map_seed
 	bot_level = level
 	island = Island.new(map_seed)
@@ -48,7 +52,8 @@ func setup(map_seed: int, people: PackedStringArray, level := 1) -> void:
 	for i in island.props.size():
 		_make_prop(i)
 	var names := BOT_NAMES.duplicate()
-	for i in Rules.ACTORS:
+	for i in total:
+		var spawn := island.spawns[i * Rules.ACTORS / total] # as far apart as possible
 		var a := Actor.new()
 		a.sim = self
 		a.id = i
@@ -56,11 +61,11 @@ func setup(map_seed: int, people: PackedStringArray, level := 1) -> void:
 			a.title = people[i]
 		else:
 			a.title = names.pop_at(rng.randi() % names.size())
-			a.bot = Bot.new(a, atan2(island.spawns[i].x, island.spawns[i].z))
+			a.bot = Bot.new(a, atan2(spawn.x, spawn.z))
 		add_child(a)
-		a.position = island.spawns[i] + Vector3.UP * 0.6
+		a.position = spawn + Vector3.UP * 0.6
 		a.last_pos = a.position
-		a.yaw = atan2(island.spawns[i].x, island.spawns[i].z)
+		a.yaw = atan2(spawn.x, spawn.z)
 		a.last_yaw = a.yaw
 		a.cmd.yaw = a.yaw
 		actors.append(a)
@@ -88,7 +93,9 @@ func _physics_process(dt: float) -> void:
 	time += dt
 	_move_tide(dt)
 	for a in actors:
-		if a.alive:
+		if a.inbox:
+			_step_remote(a, dt)
+		elif a.alive:
 			if a.bot:
 				a.bot.think(dt)
 			a.step(dt)
@@ -102,6 +109,34 @@ func _physics_process(dt: float) -> void:
 				_hatch(a)
 	if tick % 6 == 0:
 		_check_crates()
+
+## Another device's fighter moves by its commands, not by our clock: usually one per tick, sometimes none or two.
+func _step_remote(a: Actor, dt: float) -> void:
+	var from := a.global_position
+	var yaw := a.yaw
+	var pitch := a.pitch
+	for c in a.inbox.take():
+		a.cmd = c
+		if a.alive:
+			a.step(dt)
+	a.last_pos = from
+	a.last_yaw = yaw
+	a.last_pitch = pitch
+
+func tell(e: Dictionary) -> void:
+	event.emit(e)
+
+## Out for good, for example because the player has left.
+func forfeit(a: Actor) -> void:
+	if not a.in_match() or not running:
+		return
+	event.emit({"type": "left", "actor": a.id})
+	a.inbox = null
+	a.cmd = Command.new()
+	if a.egg.intact():
+		a.egg.lose("broken") # ends it if it was waiting to hatch
+	if a.alive:
+		_out(a, null)
 
 ## ---- questions ----
 func ray(from: Vector3, to: Vector3, mask: int, skip: CollisionObject3D = null) -> Dictionary:
@@ -191,7 +226,7 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 	var dmg: float = w.dmg * tier * (Rules.BOT_DAMAGE if by.bot else 1.0)
 	if o is Actor:
 		var a := o as Actor
-		var head: bool = hit.position.y > a.global_position.y + (Rules.HEAD - a.low * (Rules.HEIGHT - Rules.DUCK_HEIGHT)) * a.size
+		var head: bool = hit.position.y > hit.get("feet", a.global_position.y) + (Rules.HEAD - a.low * (Rules.HEIGHT - Rules.DUCK_HEIGHT)) * a.size
 		if head:
 			dmg *= Rules.HEAD_FACTOR
 		if by.bot and not a.bot:

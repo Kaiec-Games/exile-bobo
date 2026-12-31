@@ -12,6 +12,7 @@ var hud: Hud
 var menus: Menus
 var input := PlayerInput.new()
 var governor := Governor.new()
+var lan: Lan                # games in the local network; browsers cannot do that
 var camera := ChaseCamera.new()
 var fighters: Array[ActorView] = []
 var footwork: Footwork
@@ -25,6 +26,7 @@ var _turn: ColorRect        # asks for landscape
 var _pad := TouchPad.new()
 var _bots_only := false     # --watch: no player, for looking and measuring
 var _clock := 0.0
+var _settling := 0          # frames after the start of a match that may take long: shaders are compiled
 var _awake := Time.get_unix_time_from_system()
 var _waiting := 0.0         # when the camera goes from the fallen dodo to its egg
 
@@ -57,6 +59,13 @@ func _ready() -> void:
 	add_child(top)
 	menus = Menus.new()
 	top.add_child(menus)
+	if not Device.web:
+		lan = Lan.new()
+		add_child(lan)
+		menus.use(lan)
+		lan.started.connect(_play_together)
+		lan.closed.connect(_cut_off)
+	menus.lobby.connect(func(): menus.open("lobby"))
 	_fps.position = Vector2(12, 8)
 	top.add_child(_fps)
 	_pad.slot_at = func(at: Vector2) -> int: return hud.slot_at(at)
@@ -84,7 +93,8 @@ func _ready() -> void:
 		play()
 
 ## ---- a match from start to end ----
-func _new_island(practice := false) -> void:
+## net: what Lan.started said about a match with others.
+func _new_island(practice := false, net := {}) -> void:
 	if session:
 		for n: Node in [session, world, builds, eggs, fx, hud]:
 			n.queue_free()
@@ -94,9 +104,14 @@ func _new_island(practice := false) -> void:
 		for f in fighters:
 			f.queue_free()
 		fighters.clear()
-	session = Session.new()
-	add_child(session)
-	session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"), practice)
+	if net:
+		session = HostSession.new() if net.you == 0 else GuestSession.new()
+		add_child(session)
+		session.open_match(lan, net)
+	else:
+		session = Session.new()
+		add_child(session)
+		session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"), practice)
 	menus.practising = practice
 	world = WorldView.new()
 	add_child(world)
@@ -138,7 +153,11 @@ func _seed() -> int:
 	return randi() & 0x7fffffff
 
 func play() -> void:
-	if session.sim.tick > 0 or session.sim is Practice:
+	if lan and lan.on():
+		if menus.can_start():
+			lan.begin(_seed(), Menus.setting("lan_bots"), Menus.setting("bots"))
+		return
+	if session.sim.tick > 0 or session.sim is Practice or _together():
 		_new_island()
 	_begin()
 
@@ -147,12 +166,30 @@ func practice() -> void:
 	_new_island(true)
 	_begin()
 
+## A match with others, as host or guest.
+func _play_together(info: Dictionary) -> void:
+	_new_island(false, info)
+	_begin()
+
+## The way to the others is gone.
+func _cut_off(why: String) -> void:
+	if session is GuestSession:
+		_new_island()
+		input.set_active(false)
+	menus.message = why
+	menus.open("lan")
+
+func _together() -> bool:
+	return session is HostSession or session is GuestSession
+
 func _begin() -> void:
 	if Device.web:
 		_setting("window") # browsers allow it only right after a click
 	# opponents may have been changed in the menu after the island was made
-	session.sim.bot_level = Menus.setting("bots")
+	if not _together():
+		session.sim.bot_level = Menus.setting("bots")
 	playing = true
+	_settling = 5
 	watched = session.me
 	hud.visible = true
 	hud.watch(null)
@@ -177,7 +214,10 @@ func resume() -> void:
 	input.set_active(true)
 
 func leave() -> void:
-	_new_island()
+	if lan:
+		lan.leave()
+	if playing or session.sim.tick > 0:
+		_new_island()
 	input.set_active(false)
 	menus.open("home")
 
@@ -218,6 +258,8 @@ func _on_event(e: Dictionary) -> void:
 			if e.actor == session.me.id and not _bots_only:
 				_finish()
 		"over":
+			if session is HostSession:
+				lan.set_busy(false)
 			if e.winner == session.me.id and not _bots_only:
 				_finish()
 			elif _bots_only:
@@ -243,7 +285,7 @@ func _watch_next(by: int) -> void:
 func _physics_process(dt: float) -> void:
 	if session.sim.running:
 		footwork.step(dt, camera.position)
-	if playing and not _bots_only and session.me.alive and session.sim.running:
+	if playing and not _bots_only and session.sim.running and (session.me.alive or session is GuestSession):
 		session.send(input.command(session.me))
 
 func _process(dt: float) -> void:
@@ -271,15 +313,30 @@ func _process(dt: float) -> void:
 		input.slow = _near_opponent()
 	if input.mouse_lost() or _slept():
 		pause()
+	if playing and _together():
+		_connection()
 	_preview(sim)
 	if _fps.visible:
 		_fps.text = "%d fps  %s  %d%%" % [Engine.get_frames_per_second(), Quality.level, roundi(get_viewport().scaling_3d_scale * 100)]
+		if session is GuestSession and lan:
+			_fps.text += "  %d ms" % lan.latency()
+
+func _connection() -> void:
+	var s := ""
+	if session is HostSession:
+		s = tr("Waiting for the others") if (session as HostSession).waiting else ""
+	elif not session.sim.over and (session as GuestSession).silence() > 1.0:
+		s = tr("Waiting for the others") if session.sim.tick == 0 else tr("No connection")
+	hud.network(s)
 
 ## The device was asleep since the last frame: the clock on the wall went on, the game did not.
 func _slept() -> bool:
 	var now := Time.get_unix_time_from_system()
 	var gap := now - _awake
 	_awake = now
+	if _settling > 0:
+		_settling -= 1
+		return false
 	return gap > ASLEEP and pause_unfocused
 
 ## Half speed while an opponent is close to the crosshair: thumbs are less exact than a mouse.

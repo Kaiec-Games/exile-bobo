@@ -12,6 +12,7 @@ const DUCK := 64            # while held
 const SIZE := 12
 
 var tick := 0
+var seen := -1.0            # network: which moment of the match the player saw, in ticks of the host; travels separately
 var move := Vector2.ZERO    # x right, y forward, length up to 1
 var yaw := 0.0
 var pitch := 0.0
