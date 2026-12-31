@@ -32,4 +32,4 @@ The normal Linux build notices when it runs on a Steam Deck: full screen at 1280
 All models, sounds and music are made in this repository: models by Blender scripts in `tools/blender`, sound in code. Fonts: Fredoka (SIL OFL 1.1) and Luckiest Guy (Apache 2.0).
 
 ## License
-Copyright © 2026 Kai Eckert. GNU General Public License, version 3 or later, see [LICENSE](LICENSE).
+Copyright © 2026 Kai Eckert, Kaiec Games. GNU General Public License, version 3 or later, see [LICENSE](LICENSE).
