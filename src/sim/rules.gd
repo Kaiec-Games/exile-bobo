@@ -5,7 +5,7 @@ const TICK := 60
 const ACTORS := 8
 
 const SPEED := 7.2
-const RUN_SPEED := 1.3      # forwards only, and not while shooting, aiming or carrying
+const RUN_SPEED := 1.55     # forwards only, and not while shooting, aiming or carrying
 const DUCK_SPEED := 0.5
 const DUCK_SPREAD := 0.7    # a ducking dodo shoots more exactly
 const DUCK_HEIGHT := 1.2    # instead of HEIGHT

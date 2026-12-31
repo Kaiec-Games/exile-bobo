@@ -9,6 +9,8 @@ var base := 0.0
 var dir := Vector2i.ZERO
 var hp := Rules.PIECE_HP
 var id := 0
+var box := AABB()
+var fall := -1               # tick in which it comes down, because nothing holds it any more
 
 func build(t: Dictionary) -> void:
 	kind = t.kind

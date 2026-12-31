@@ -58,7 +58,7 @@ const DE := {
 	"Egg": "Ei", "Egg: lay, pick up, put down": "Ei: legen, aufheben, absetzen",
 	"You have one egg. Knocked out, you hatch from it as a chick. Without an egg you are extinct.": "Du hast ein Ei. Wirst du besiegt, schlüpfst du daraus als Küken. Ohne Ei bist du ausgestorben.",
 	"Hiding": "Verstecken", "Everyone near hears you lay. Carry the egg elsewhere, but you cannot fight or build with it.": "Wer in der Nähe ist, hört dich legen. Du kannst das Ei wegtragen, aber dabei weder kämpfen noch bauen.",
-	"Building": "Bauen", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber.": "Segel schützt, Steg führt nach oben, Floß ist ein Boden. Jedes kostet 10 Holz.",
+	"Building": "Bauen", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber. What loses its hold on the ground falls down.": "Segel schützt, Steg führt nach oben, Floß ist ein Boden. Jedes kostet 10 Holz. Was keinen Halt am Boden mehr hat, stürzt ein.",
 	"Timber": "Holz", "Strike trees, boats and barrels with the hook.": "Schlage mit dem Haken auf Bäume, Boote und Fässer.",
 	"Buoys": "Bojen", "Blue: armor. Green: health. Brown: timber. Others: weapons.": "Blau: Rüstung. Grün: Leben. Braun: Holz. Andere: Waffen.",
 	# practice island

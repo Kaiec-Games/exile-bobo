@@ -297,7 +297,7 @@ func _read(actor: Actor, yaw: float, pitch: float, dt: float) -> void:
 	_hip_world = yaw + _hip_yaw
 	_turn = lerpf(_turn, clampf(angle_difference(_last_yaw, yaw) / maxf(dt, 0.001), -8.0, 8.0), _ease(10.0, dt))
 	_last_yaw = yaw
-	_phase = fposmod(_phase + minf(speed, 8.0) / 2.7 * TAU * dt, TAU)
+	_phase = fposmod(_phase + minf(speed, 11.5) / 2.7 * TAU * dt, TAU)
 
 	_squash = _spring(_squash, 0.0, 190.0, 15.0, dt)
 	_recoil = _spring(_recoil, 0.0, 260.0, 24.0, dt)
@@ -388,11 +388,12 @@ func _pose(actor: Actor, dt: float) -> void:
 	var twist := carry * (1.0 - _gesture_w * 0.5) - cos(_phase) * 0.09 * run * (0.4 if gun else 1.6)
 	if _weapon == Rules.Weapon.HOOK and _swing < 1.0:
 		twist += _swing_curve(-0.8, 0.7, 0.0)
-	var chest_pitch := _pitch * 0.25 + lean.x * 0.7 - _squash.x * 0.18 + _flinch.x * 0.11 + breath * 0.018 * (1.0 - walk) - 0.05 * run
+	var nod := lerpf(_pitch, clampf(_pitch, 0.0, 0.6) + 0.08, _hold) # with an egg in its wings it looks over it, not into it
+	var chest_pitch := nod * 0.25 + lean.x * 0.7 - _squash.x * 0.18 + _flinch.x * 0.11 + breath * 0.018 * (1.0 - walk) - 0.05 * run
 	_join(B.SPINE, _q(Vector3.BACK, lean.z * 0.6) * _q(Vector3.UP, lerp_angle(_hip_yaw, twist, 0.55)) * _q(Vector3.RIGHT, chest_pitch * 0.4))
 	_join(B.CHEST, _q(Vector3.BACK, lean.z * 0.5 - sin(_phase) * 0.08 * walk) * _q(Vector3.UP, twist) * _q(Vector3.RIGHT, chest_pitch))
 	_p[B.CHEST].y += breath * 0.008
-	var head_pitch := _pitch * 0.75 - _head_lag.x + _flinch.x * 0.18 + lean.x * 0.3
+	var head_pitch := nod * 0.75 - _head_lag.x + _flinch.x * 0.18 + lean.x * 0.3
 	_join(B.HEAD, _q(Vector3.BACK, sin(_phase) * 0.05 * run + _swing_side.x * 0.12) * _q(Vector3.UP, twist * 0.12 + sin(_time * 0.6 + id) * 0.12 * (1.0 - walk) * (1.0 - _aim)) * _q(Vector3.RIGHT, head_pitch))
 	_p[B.HEAD].y += absf(cos(_phase)) * 0.018 * run
 	# ducking pulls the head in between the shoulders
@@ -589,8 +590,8 @@ func _pose_arms(dt: float, run: float, walk: float, breath: float, limp: float, 
 	right = right.lerp(Vector3(0.85, 1.55, 0.05), limp)
 	at = at.lerp(right, limp)
 	# both wings around an egg, or stretched out while laying one
-	left = left.lerp(Vector3(-0.34, 0.98, -0.6), _hold).lerp(Vector3(-0.75, 0.85 + sin(_time * 30.0) * 0.03, -0.3), _squat)
-	right = right.lerp(Vector3(0.34, 0.98, -0.6), _hold).lerp(Vector3(0.75, 0.85 - sin(_time * 30.0) * 0.03, -0.3), _squat)
+	left = left.lerp(Vector3(-0.36, 0.88, -0.72), _hold).lerp(Vector3(-0.75, 0.85 + sin(_time * 30.0) * 0.03, -0.3), _squat)
+	right = right.lerp(Vector3(0.36, 0.88, -0.72), _hold).lerp(Vector3(0.75, 0.85 - sin(_time * 30.0) * 0.03, -0.3), _squat)
 	weapon.visible = _hold < 0.5 and _squat < 0.5
 
 	for i in 2:

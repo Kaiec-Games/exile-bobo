@@ -5,6 +5,8 @@ extends CharacterBody3D
 enum State { UNLAID, FREE, CARRIED, LOST, HATCHED }
 
 const RADIUS := 0.4
+const APART := 0.88          # between the middles of two eggs; they are longer than wide
+const HOLD := Vector3(0, 0.9, -0.76) # in the wings, in front of the belly and below the beak
 
 var sim: MatchSim
 var id := 0                  # the owner's actor id
@@ -62,12 +64,13 @@ func step(dt: float) -> void:
 	elif state == State.FREE:
 		_kick_wait -= dt
 		_push()
+		_make_room(dt)
 		_roll(dt)
 	if intact() and global_position.y < sim.tide:
 		lose("tide")
 
 func _carry(a: Actor) -> void:
-	var to := a.global_position + Vector3(0, 1.0, 0) * a.size + a.forward() * 0.6 * a.size
+	var to := a.global_position + (Vector3.UP * HOLD.y - a.forward() * HOLD.z) * a.size
 	# never through a wall
 	var hit := sim.ray(a.eye(), to, Rules.L_WORLD | Rules.L_PIECE, a)
 	global_position = to.lerp(a.eye(), 0.5) if hit else to
@@ -96,6 +99,38 @@ func _push() -> void:
 			if _kick_wait <= 0 and want > 3.0:
 				_kick_wait = 0.45
 				sim.event.emit({"type": "egg_kick", "egg": id, "actor": a.id, "at": global_position})
+
+## Nothing lies inside an egg: others and dodos who just stand there shift it aside, walls permitting.
+func _make_room(dt: float) -> void:
+	var aside := Vector3.ZERO
+	for g in sim.eggs:
+		if g == self or not g.intact():
+			continue
+		var d := global_position - g.global_position
+		var gap := APART - d.length()
+		if gap > 0:
+			d.y = 0.0
+			var out := d.normalized() if d.length_squared() > 0.0001 else Vector3.RIGHT.rotated(Vector3.UP, id * 2.4)
+			aside += out * gap * (0.5 if g.state == State.FREE else 1.0)
+			var into := velocity.dot(out)
+			if into < 0: # passes its speed on
+				velocity -= out * into * 0.9
+				if g.state == State.FREE:
+					g.velocity += out * into * 0.8
+	for a in sim.actors:
+		if not a.alive or a.held == self:
+			continue
+		var d := global_position - a.global_position
+		if d.y < -RADIUS or d.y > 1.8 * a.size + RADIUS:
+			continue
+		d.y = 0.0
+		var gap := RADIUS + 0.5 * a.size - d.length()
+		if gap > 0:
+			var out := d.normalized() if d.length_squared() > 0.0001 else a.forward()
+			aside += out * gap
+			velocity -= out * minf(velocity.dot(out), 0.0)
+	if aside != Vector3.ZERO:
+		move_and_collide(aside.limit_length(3.0 * dt))
 
 func _roll(dt: float) -> void:
 	var before := Vector2(velocity.x, velocity.z).length()

@@ -94,6 +94,23 @@ func go() -> void:
 	a.cmd = Command.new()
 	await ticks(60)
 
+	# nothing lies inside an egg
+	var spot := a.egg.global_position
+	var second := sim.eggs[1]
+	var third := sim.eggs[2]
+	second.lay(spot)
+	third.lay(spot + Vector3(0.1, 0, 0))
+	await ticks(90)
+	var near := minf(minf(a.egg.position.distance_to(second.position), a.egg.position.distance_to(third.position)), second.position.distance_to(third.position))
+	check("eggs lie side by side, %.2f m apart" % near, near > 0.8 and near < 2.0)
+	second.lay(a.position + Vector3(0.1, 0.5, 0))
+	await ticks(60)
+	var beside := Vector2(second.position.x - a.position.x, second.position.z - a.position.z).length()
+	check("a dodo standing still is no place for an egg, %.2f m" % beside, beside > 0.8 and beside < 2.0)
+	for g in [second, third]:
+		g.lose("broken")
+	log.clear()
+
 	# hatching
 	var at := a.egg.position
 	a.position += Vector3(0, 0, 6)

@@ -14,7 +14,7 @@ Eight heavily armed dodos fight, build and guard their eggs on a sinking island.
 A dodo cannot fly, so the only way up is to build. The last dry spot has room for one.
 
 ## What stays
-Last one left wins, one human against seven computer opponents, sea rising in stages, timber, sail, gangway and raft, breakable buildings and props, buoys with loot.
+Last one left wins, one human against seven computer opponents, sea rising in stages, timber, sail, gangway and raft, breakable buildings that come down once nothing connects them to the ground, breakable props, buoys with loot.
 
 ## The egg
 Every dodo has one egg per match, and so one second life.

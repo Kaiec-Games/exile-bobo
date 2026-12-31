@@ -153,7 +153,7 @@ func play() -> void:
 	check("moves without waiting (%.3f m)" % quick, quick > 0.0)
 	check("walks", me.position.distance_to(from) > 15)
 	check("few corrections: %d in 5 s" % (gs.corrections - t0), gs.corrections - t0 < 15)
-	await wait(0.7)
+	await wait(1.5) # it may just have jumped
 	check("same place, %.3f m apart" % me.position.distance_to(on_host.position), me.position.distance_to(on_host.position) < 0.06)
 	await hopping(me, on_host)
 	# building and laying

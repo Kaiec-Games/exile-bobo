@@ -8,7 +8,7 @@ signal started(info: Dictionary) # {round, seed, titles, people, level, you}
 signal closed(why: String)      # joined and lost, or could not join; the text is English and goes through tr()
 
 const PORT := 47811
-const PROTO := 1                # other versions are listed but cannot be joined
+const PROTO := 2                # other versions are listed but cannot be joined
 const MOST := 8
 
 enum { OFF, HOST, JOINING, GUEST }

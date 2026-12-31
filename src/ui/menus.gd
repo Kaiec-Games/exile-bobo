@@ -744,7 +744,7 @@ func _help() -> Control:
 			["Egg", "You have one egg. Knocked out, you hatch from it as a chick. Without an egg you are extinct."],
 			["Hiding", "Everyone near hears you lay. Carry the egg elsewhere, but you cannot fight or build with it."],
 			["Tide", "The sea rises in stages. It costs health and takes every egg it reaches."],
-			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber."],
+			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber. What loses its hold on the ground falls down."],
 			["Timber", "Strike trees, boats and barrels with the hook."],
 			["Buoys", "Blue: armor. Green: health. Brown: timber. Others: weapons."]]:
 		var block := _box(true, 0)

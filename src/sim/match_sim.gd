@@ -99,6 +99,7 @@ func _physics_process(dt: float) -> void:
 			if a.bot:
 				a.bot.think(dt)
 			a.step(dt)
+	grid.step()
 	for g in eggs:
 		if g.intact():
 			g.step(dt)
@@ -300,6 +301,7 @@ func _harvest(prop: int, by: Actor, at: Vector3) -> void:
 	by.timber = mini(by.timber + 24, Rules.MAX_TIMBER)
 	event.emit({"type": "harvest", "prop": prop, "at": at, "actor": by.id, "amount": 24, "left": p.left})
 	if p.left == 0:
+		grid.lost_ground(p.body.global_position)
 		p.body.queue_free()
 		_props.erase(prop)
 
