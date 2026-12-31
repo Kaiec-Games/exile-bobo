@@ -26,8 +26,6 @@ const LAMP := Color("ffe08a")
 
 const TIERS := [Color("c98f55"), Color("b8c7d9"), Color("ff7f66"), Color("b79bff")]
 const LOOT := {"armor": Color("46b7ff"), "health": Color("6fe06a"), "timber": Color("f0a552")}
-## One bright colour per fighter; index is the actor id.
-const ACTORS := [Color("ff7a45"), Color("33a8e8"), Color("7ed04b"), Color("d86ce0"), Color("ffc93c"), Color("5f73f0"), Color("f0527a"), Color("2cc6a0")]
 
 const SUN_ANGLES := Vector3(-0.82, 0.75, 0.0)
 

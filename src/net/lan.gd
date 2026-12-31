@@ -4,11 +4,11 @@ extends Node
 ## Before a match it keeps the list of people; during one it hands packets to the session.
 
 signal changed                  # people, or whether we are connected
-signal started(info: Dictionary) # {round, seed, titles, people, level, you}
+signal started(info: Dictionary) # {round, seed, titles, looks, people, level, you}
 signal closed(why: String)      # joined and lost, or could not join; the text is English and goes through tr()
 
 const PORT := 47811
-const PROTO := 2                # other versions are listed but cannot be joined
+const PROTO := 3                # other versions are listed but cannot be joined
 const MOST := 8
 
 enum { OFF, HOST, JOINING, GUEST }
@@ -63,7 +63,7 @@ func host() -> bool:
 		if _door.open(_port, _net.get_local_port()):
 			role = HOST
 			_id = randi()
-			people = [{"name": own_name(), "peer": null, "actor": 0}]
+			people = [{"name": own_name(), "look": Profiles.outfit(), "peer": null, "actor": 0}]
 			_tell_lobby()
 			return true
 	_door = null
@@ -100,7 +100,7 @@ func begin(map_seed: int, bots: bool, level: int) -> void:
 	names.shuffle()
 	while titles.size() < (MOST if bots else 2):
 		titles.append(names.pop_back())
-	var info := {"round": round_no, "seed": map_seed, "titles": titles, "people": people.size(), "level": level}
+	var info := {"round": round_no, "seed": map_seed, "titles": titles, "looks": Outfit.cast(people.map(func(p: Dictionary) -> Array: return p.look), titles.size()), "people": people.size(), "level": level}
 	for p in people:
 		if p.peer:
 			info.you = p.actor
@@ -119,7 +119,10 @@ func _joined(peer: ENetPacketPeer, b: PackedByteArray) -> void:
 		return
 	if _person(peer):
 		return
-	var wish := clean(b.slice(2, 80).get_string_from_utf8())
+	var hello: Variant = bytes_to_var(b.slice(2, 300))
+	if not hello is Array or hello.size() != 2 or not hello[0] is String:
+		return
+	var wish := clean(hello[0])
 	if wish == "":
 		wish = "?"
 	var name_ := wish
@@ -127,7 +130,7 @@ func _joined(peer: ENetPacketPeer, b: PackedByteArray) -> void:
 	while people.any(func(p): return p.name == name_):
 		name_ = "%s %d" % [wish.left(14), n]
 		n += 1
-	people.append({"name": name_, "peer": peer, "actor": -1})
+	people.append({"name": name_, "look": Outfit.clean(hello[1]), "peer": peer, "actor": -1})
 	_tell_lobby()
 
 func _person(peer: ENetPacketPeer) -> Dictionary:
@@ -222,7 +225,7 @@ func _physics_process(dt: float) -> void:
 				(e[1] as ENetPacketPeer).set_timeout(32, 10000, 20000)
 				if role == JOINING:
 					var b := PackedByteArray([PROTO & 255, PROTO >> 8])
-					b.append_array(own_name().to_utf8_buffer())
+					b.append_array(var_to_bytes([own_name(), Profiles.outfit()]))
 					to_host(Msg.HELLO, b)
 			ENetConnection.EVENT_DISCONNECT:
 				_lost(e[1], e[2])
@@ -282,6 +285,7 @@ func _receive(peer: ENetPacketPeer, kind: int, b: PackedByteArray) -> void:
 		Msg.START:
 			var v: Variant = bytes_to_var(b)
 			if v is Dictionary and v.get("titles") is PackedStringArray and v.titles.size() in range(2, MOST + 1) and v.get("you") is int and v.you in range(v.titles.size()):
+				v.looks = Outfit.cast(v.looks if v.get("looks") is Array else [], v.titles.size())
 				round_no = v.round
 				started.emit(v)
 		Msg.EVENTS, Msg.STATE:

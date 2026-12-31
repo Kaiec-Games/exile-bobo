@@ -5,6 +5,7 @@ extends Control
 
 signal play
 signal practice
+signal profile_changed
 signal lobby               # after a network match
 signal resume
 signal leave
@@ -31,6 +32,8 @@ var practising := false    # the pause page belongs to the practice island
 var tab := 0
 var license := 0
 var pad_page := false      # buttons page: controller instead of keyboard
+var _then := Callable()    # who page: what starts once somebody was chosen
+var _sure := false         # the profile is deleted when pressed once more
 var _asking := ""          # the action that waits for its new button
 var _root := "home"        # where Back ends up: home, pause or result
 var _result := {}
@@ -78,6 +81,8 @@ func back() -> void:
 			resume.emit()
 		"result", "lobby":
 			leave.emit()
+		"profile":
+			open("who")
 		"licenses", "buttons":
 			open("settings")
 		_:
@@ -122,6 +127,8 @@ func _build() -> void:
 	match page:
 		"home": first = _home()
 		"lan": first = _lan()
+		"who": first = _who()
+		"profile": first = _profile()
 		"lobby": first = _lobby()
 		"pause": first = _pause()
 		"result": first = _show()
@@ -230,10 +237,10 @@ func _home() -> Control:
 	var sub := _label(tr("Be the last one left on a sinking island."), 21, UiTheme.PAPER, false, 6)
 	column.add_child(sub)
 	column.add_child(_gap(14))
-	var first := _button(column, tr("Play"), func(): play.emit(), "PrimaryButton", 38, Vector2(330, 88))
+	var first := _button(column, tr("Play"), _ask_who.bind(func(): play.emit()), "PrimaryButton", 38, Vector2(330, 88))
 	if lan:
-		_button(column, tr("Local network"), _open_lan, "", 26, Vector2(330, 62))
-	_button(column, tr("Practice"), func(): practice.emit(), "", 26, Vector2(330, 62))
+		_button(column, tr("Local network"), _ask_who.bind(_open_lan), "", 26, Vector2(330, 62))
+	_button(column, tr("Practice"), _ask_who.bind(func(): practice.emit()), "", 26, Vector2(330, 62))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(330, 62))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
 	if Device.can_quit():
@@ -247,7 +254,210 @@ func _home() -> Control:
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	version.position -= Vector2(16, 10)
 	_body.add_child(version)
+	# who plays, top right
+	var who := _button(_body, Profiles.title(Profiles.current()), func():
+		_then = Callable()
+		open("who"), "", 24, Vector2(250, 66))
+	who.name = "Profiles"
+	who.icon = _egg_icon(Profiles.current())
+	who.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	who.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	who.offset_left = -278
+	who.offset_right = -28
+	who.offset_top = 24
+	who.offset_bottom = 90
+	who.focus_neighbor_bottom = who.get_path_to(first)
+	who.focus_neighbor_left = who.get_path_to(first)
+	first.focus_neighbor_right = first.get_path_to(who)
+	first.focus_neighbor_top = first.get_path_to(who)
 	return first
+
+## ---- profiles ----
+## With several people on this device it asks before every start who is playing.
+func _ask_who(then: Callable) -> void:
+	if Profiles.list().size() < 2:
+		then.call()
+		return
+	_then = then
+	open("who")
+
+## A small egg in the colours of a profile.
+static func _egg_icon(id: int) -> Texture2D:
+	var o := Profiles.outfit(id)
+	var one: Color = Outfit.COLOURS[o[Outfit.COLOUR]][1]
+	var two: Color = Outfit.COLOURS[o[Outfit.SECOND]][1] if o[Outfit.PATTERN] > 0 else one
+	const N := 40
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var p := Vector2(x + 0.5, y + 0.5) / N * 2.0 - Vector2.ONE
+			var r := Vector2(p.x / (0.76 + 0.12 * p.y), p.y).length()
+			var c := Look.INK.lerp(one.lerp(two, clampf((p.x + p.y * 0.4) * N * 0.4 + 0.5, 0.0, 1.0)), clampf((0.84 - r) * N * 0.5 + 0.5, 0.0, 1.0))
+			img.set_pixel(x, y, Color(c, clampf((1.0 - r) * N * 0.5, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
+
+func _who() -> Control:
+	var column := _card(tr("Who is playing?") if _then.is_valid() else tr("Profiles"), 1120, 14, true)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.custom_minimum_size.y = 330
+	column.add_child(grid)
+	var first: Control
+	for id: int in Profiles.list():
+		var cell := _box(false, 8)
+		grid.add_child(cell)
+		var b := _button(cell, Profiles.title(id), _take.bind(id), "PrimaryButton" if id == Profiles.current() else "", 20, Vector2(370, 64))
+		b.name = "who_%d" % id
+		b.icon = _egg_icon(id)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_button(cell, tr("Change"), _edit.bind(id), "PlainButton", 19, Vector2(120, 0)).name = "edit_%d" % id
+		if id == Profiles.current():
+			first = b
+	var add := _button(column, tr("New profile"), func():
+		Profiles.add()
+		profile_changed.emit()
+		_sure = false
+		open("profile"), "PlainButton", 24, Vector2(300, 60))
+	add.name = "NewProfile"
+	add.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add.visible = Profiles.list().size() < Profiles.MOST
+	column.add_child(_label(tr("Name, look, results and controls belong to the profile."), 19, UiTheme.MUTED))
+	return first
+
+func _switch(id: int) -> void:
+	if id != Profiles.current():
+		Profiles.choose(id)
+		profile_changed.emit()
+
+func _take(id: int) -> void:
+	_switch(id)
+	if _then.is_valid():
+		_then.call()
+	else:
+		open("home")
+
+func _edit(id: int) -> void:
+	_switch(id)
+	_sure = false
+	open("profile")
+
+## Name and look, with the dodo turning beside it.
+func _profile() -> Control:
+	var id := Profiles.current()
+	var column := _card(tr("Profile"), 1120, 10, true)
+	var sides := _box(false, 30)
+	column.add_child(sides)
+	var left := _box(true, 10)
+	sides.add_child(left)
+	var doll := Doll.new()
+	doll.custom_minimum_size = Vector2(380, 400)
+	left.add_child(doll)
+	doll.wear(Profiles.outfit())
+	var below := _box(false, 10)
+	left.add_child(below)
+	var dice := _button(below, tr("Random"), func():
+		_put_outfit(Outfit.random())
+		_build()
+		(_body.find_child("Random", true, false) as Control).grab_focus(Bindings.device != "pad"), "PlainButton", 20, Vector2(0, 50))
+	dice.name = "Random"
+	dice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if Profiles.list().size() > 1:
+		var gone := _button(below, tr("Delete"), _delete.bind(id), "PlainButton", 20, Vector2(0, 50))
+		gone.name = "Delete"
+		gone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rows := _box(true, 8)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sides.add_child(rows)
+	_field(_short_row(rows, "Name"), "name", Profiles.title(id), 16)
+	_swatches(rows, "Colour", Outfit.COLOUR, doll)
+	_stepper(rows, "Pattern", Outfit.PATTERN, doll)
+	_swatches(rows, "Second colour", Outfit.SECOND, doll)
+	_stepper(rows, "Hat", Outfit.HAT, doll)
+	_stepper(rows, "Above", Outfit.ABOVE, doll)
+	_stepper(rows, "Shoes", Outfit.SHOES, doll)
+	_need_second()
+	return column.find_child("Back", true, false)
+
+func _short_row(to: Node, label: String) -> HBoxContainer:
+	var row := _row(to, label)
+	(row.get_child(0) as Label).custom_minimum_size.x = 170
+	return row
+
+func _put_outfit(o: Array) -> void:
+	_save("outfit", o)
+
+func _wear(slot: int, v: int, doll: Doll) -> void:
+	var o := Profiles.outfit()
+	o[slot] = v
+	_put_outfit(o)
+	doll.wear(o)
+	_need_second()
+
+## The second colour only shows with a pattern.
+func _need_second() -> void:
+	var row := _body.find_child("swatches_%d" % Outfit.SECOND, true, false) as Control
+	if row:
+		row.get_parent().modulate.a = 1.0 if Profiles.outfit()[Outfit.PATTERN] > 0 else 0.35
+
+func _swatches(to: Node, label: String, slot: int, doll: Doll) -> void:
+	var row := _short_row(to, label)
+	var grid := GridContainer.new()
+	grid.name = "swatches_%d" % slot
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	row.add_child(grid)
+	var group := ButtonGroup.new()
+	for i in Outfit.COLOURS.size():
+		var b := UiButton.new()
+		b.name = "colour_%d_%d" % [slot, i]
+		b.custom_minimum_size = Vector2(62, 42)
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = Profiles.outfit()[slot] == i
+		b.tooltip_text = tr(Outfit.COLOURS[i][0])
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		b.draw.connect(func():
+			var p := UiPaint.new()
+			var r := Rect2(Vector2.ZERO, b.size)
+			var ring := UiTheme.PICK_TOP if b.button_pressed else (UiTheme.PAPER if b.has_focus(true) or b.is_hovered() else Look.INK)
+			p.panel(r, ring, ring, 12, 0, 0)
+			p.panel(r.grow(-6.0 if b.button_pressed else -4.0), Outfit.COLOURS[i][1], (Outfit.COLOURS[i][1] as Color).darkened(0.12), 8, 0, 0)
+			p.flush(b))
+		b.pressed.connect(func():
+			_click()
+			_wear(slot, i, doll))
+		grid.add_child(b)
+
+## One choice out of many, with an arrow on either side.
+func _stepper(to: Node, label: String, slot: int, doll: Doll) -> void:
+	var row := _short_row(to, label)
+	var names: Array = Outfit.LISTS[slot]
+	var now := _label(tr(names[Profiles.outfit()[slot]]), 23)
+	now.name = "now_%d" % slot
+	for way: int in [-1, 1]:
+		var b := _button(row, "<" if way < 0 else ">", func():
+			var v := posmod(Profiles.outfit()[slot] + way, names.size())
+			now.text = tr(names[v])
+			_wear(slot, v, doll), "PlainButton", 24, Vector2(70, 48))
+		b.name = "step_%d_%d" % [slot, way]
+		if way < 0:
+			now.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			now.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			now.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			row.add_child(now)
+
+func _delete(id: int) -> void:
+	if not _sure:
+		_sure = true
+		(_body.find_child("Delete", true, false) as Button).text = tr("Really?")
+		return
+	Profiles.remove(id)
+	profile_changed.emit()
+	open("who")
 
 ## The name with a slight tilt, a deep shadow and a wave below.
 func _draw_title(on: Control) -> void:
@@ -745,7 +955,8 @@ func _help() -> Control:
 			["Hiding", "Everyone near hears you lay. Carry the egg elsewhere, but you cannot fight or build with it."],
 			["Tide", "The sea rises in stages. It costs health and takes every egg it reaches."],
 			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber. What loses its hold on the ground falls down."],
-			["Timber", "Strike trees, boats and barrels with the hook."],
+			["Timber", "Strike trees, boats and barrels with the hook. You can carry 200."],
+			["Falling", "More than two storeys hurt, six are deadly. Water breaks the fall."],
 			["Buoys", "Blue: armor. Green: health. Brown: timber. Others: weapons."]]:
 		var block := _box(true, 0)
 		block.add_child(_label(tr(r[0]), 23, Color("ffd862"), true, 6))

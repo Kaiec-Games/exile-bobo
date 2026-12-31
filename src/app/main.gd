@@ -79,6 +79,7 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	menus.play.connect(play)
 	menus.practice.connect(practice)
+	menus.profile_changed.connect(_dress)
 	menus.resume.connect(resume)
 	menus.leave.connect(leave)
 	menus.quit.connect(get_tree().quit)
@@ -114,6 +115,7 @@ func _new_island(practice := false, net := {}) -> void:
 		add_child(session)
 		session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"), practice)
 	menus.practising = practice
+	Outfit.worn = net.looks if net else Outfit.cast([] if _bots_only else [Profiles.outfit()], session.sim.actors.size())
 	world = WorldView.new()
 	add_child(world)
 	world.setup(session.sim.island)
@@ -146,6 +148,15 @@ func _new_island(practice := false, net := {}) -> void:
 	watched = session.me
 	playing = false
 	_apply_graphics()
+
+## The look or the profile has changed while the island is only the background.
+func _dress() -> void:
+	if playing or _together():
+		return
+	Outfit.worn = Outfit.cast([] if _bots_only else [Profiles.outfit()], session.sim.actors.size())
+	for f in fighters:
+		f.dress(Outfit.of(f.id))
+	eggs.dress()
 
 func _seed() -> int:
 	for a in OS.get_cmdline_user_args():
@@ -509,6 +520,8 @@ func _apply_graphics() -> void:
 
 func _setting(key: String) -> void:
 	match key:
+		"outfit":
+			_dress()
 		"graphics":
 			Prefs.put("auto_level", Quality.guess()) # start measuring afresh
 			_choose_level()

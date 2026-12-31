@@ -197,6 +197,8 @@ func step(dt: float) -> void:
 	_duck(dt)
 	in_water = global_position.y + 0.9 * size < sim.tide
 	_walk(dt)
+	if not alive:
+		return
 	if in_water:
 		sim.damage(self, (3.0 + sim.stage * 1.5) * dt, null, true)
 		if not alive:
@@ -266,6 +268,7 @@ func _walk(dt: float) -> void:
 			velocity.y = Rules.JUMP
 			sim.tell({"type": "jump", "actor": id})
 	var falling := -velocity.y
+	var above := not grounded
 	move_and_slide()
 	grounded = is_on_floor()
 	if grounded:
@@ -273,6 +276,9 @@ func _walk(dt: float) -> void:
 	_slip(want, dt)
 	if falling > Rules.STOMP_SPEED and not chick:
 		_stomp()
+	var share := Rules.fall_share(falling) if above and grounded and global_position.y + 0.9 * size >= sim.tide else 0.0
+	if share > 0.0:
+		sim.fell(self, share)
 	var lim := Island.HALF - 3.0
 	global_position.x = clampf(global_position.x, -lim, lim)
 	global_position.z = clampf(global_position.z, -lim, lim)
@@ -398,13 +404,17 @@ func take(l: Dictionary) -> Dictionary:
 			if l.id == Rules.Weapon.GLASS and ammo[3] + spare < Rules.GLASS_SHOTS:
 				spare = Rules.GLASS_SHOTS - ammo[3]
 				return l
-			timber = mini(timber + 40, Rules.MAX_TIMBER)
-			return {"type": "timber", "amount": 40}
+			return {"type": "timber", "amount": add_timber(40)}
 		"armor":
 			armor = minf(armor + 50, max_armor())
 			return {"type": "armor", "amount": 50}
 		"health":
 			hp = minf(hp + 45, max_hp())
 			return {"type": "health", "amount": 45}
-	timber = mini(timber + 60, Rules.MAX_TIMBER)
-	return {"type": "timber", "amount": 60}
+	return {"type": "timber", "amount": add_timber(60)}
+
+## Only so much can be carried. Returns what fitted.
+func add_timber(n: int) -> int:
+	var was := timber
+	timber = clampi(timber + n, timber, maxi(timber, Rules.MAX_TIMBER))
+	return timber - was

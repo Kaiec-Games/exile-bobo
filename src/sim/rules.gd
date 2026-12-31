@@ -19,13 +19,16 @@ const EYE := 1.55
 const HEAD := 1.32          # hits above this height count as head hits
 const HEAD_FACTOR := 1.5
 
+const FALL_FREE := 8.0      # metres that do not hurt: two storeys and a jump
+const FALL_DEADLY := 18.0   # six storeys
+
 const CELL := 4.0           # building grid
 const STOREY := 3.0
 const BUILD_COST := 10
 const BUILD_REPEAT := 0.2
 const PIECE_HP := 120.0
 const MAX_PIECES := 420
-const MAX_TIMBER := 500
+const MAX_TIMBER := 200     # enough for 20 parts
 
 const CALM := 38.0          # seconds between two rises, shrinking by CALM_STEP
 const CALM_STEP := 6.0
@@ -56,9 +59,10 @@ const WEAPONS := [
 	{"name": "Hook", "dmg": 18.0, "rate": 2.2, "mag": 0, "pellets": 1, "spread": 0.0, "range": 3.6, "reload": 0.0},
 	{"name": "Rattler", "dmg": 10.0, "rate": 8.0, "mag": 28, "pellets": 1, "spread": 0.018, "range": 110.0, "reload": 1.7},
 	{"name": "Blunderhorn", "dmg": 9.0, "rate": 1.15, "mag": 5, "pellets": 9, "spread": 0.075, "range": 26.0, "reload": 2.3},
-	{"name": "Longglass", "dmg": 55.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.8}]
-## The sniper never knocks out a healthy dodo at once: better finds reload faster instead of hitting harder,
-## it is exact only when aiming and standing still, and its ammunition is limited.
+	{"name": "Longglass", "dmg": 65.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.4}]
+## A head hit with the sniper knocks out a healthy dodo without armor, a hit on the body never does.
+## Better finds reload faster instead of hitting harder, it is exact only when aiming and standing still, and its ammunition is limited.
+const GLASS_HEAD := 1.6     # instead of HEAD_FACTOR
 const GLASS_SHOTS := 8
 const GLASS_LOOSE := 0.06   # spread without aiming
 const GLASS_WALK := 0.022   # added at full speed while aiming
@@ -74,6 +78,10 @@ const L_PIECE := 2
 const L_ACTOR := 4
 const L_EGG := 16
 const L_SOLID := 8          # big enough to stop the camera; trunks are not
+
+## Share of its full health a dodo loses when it lands at this speed.
+static func fall_share(speed: float) -> float:
+	return maxf(0.0, (speed * speed / (2.0 * GRAVITY) - FALL_FREE) / (FALL_DEADLY - FALL_FREE))
 
 ## Third-person aiming without a camera: shots start on the line the camera looks along.
 ## The view puts its camera on exactly this line, so the crosshair is right on every machine.

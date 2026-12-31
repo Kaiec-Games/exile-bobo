@@ -3,7 +3,7 @@ extends SceneTree
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
 ## With --deck as on a Steam Deck. Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
-const PAGES := ["home", "lan", "lobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
+const PAGES := ["home", "who", "profile", "lan", "lobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
 
 var fails := 0
@@ -97,7 +97,10 @@ func menus() -> void:
 	sim.actors[1].place = 1
 	Prefs.put("matches", 12)
 	Prefs.put("wins", 3)
-	for lang in ["en", "de"]:
+	while Profiles.list().size() < Profiles.MOST:
+		Profiles.add()
+		Prefs.put("name", "WWWWWWWWWWWWWWWW")
+	for lang in ["en", "de"] if not OS.has_environment("ONLY") else [OS.get_environment("ONLY")]:
 		for window in [Vector2i(1280, 800)] if Device.deck else SIZES:
 			Prefs.put("language", lang)
 			var v := view(window)

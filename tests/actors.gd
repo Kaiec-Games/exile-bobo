@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the fighters. MODE=lineup|back|poses|weapons|timing, LEVEL, OUT=/abs/x.png
+## Pictures of the fighters. MODE=lineup|back|outfits|poses|weapons|timing, LEVEL, OUT=/abs/x.png
 ##   tests/run.sh --resolution 1280x720 -s tests/actors.gd
 
 var views: Array[ActorView] = []
@@ -89,6 +89,13 @@ func go() -> void:
 			look(Vector3(0, 5, -13), Vector3(0, 0.8, 1.3))
 		else:
 			look(Vector3(0, 1.9, -11.5), Vector3(0, 1.0, 0), 36)
+	elif mode == "outfits": # every colour, pattern, hat; the lower row runs
+		for i in 14:
+			var k := fighter(i % 8, Vector3((i % 7) * 1.5 - 4.5, 0, (i / 7) * -2.6), 0.4 if i % 3 else PI - 0.5)
+			views[k].dress([i, (i + 5) % 14, i % 7, i % Outfit.HATS.size(), i % 3, int(i % 4 != 0)])
+			actors[k].weapon = [1, 2, 3, 0][i % 4]
+			run(k, 0.7, Vector3.ZERO if i < 7 else Vector3(0, 0, -7.2))
+		look(Vector3(0, 3.6, -13.5), Vector3(0, 0.95, -1.0), 31.0)
 	elif mode == "close":
 		for i in 3:
 			var k := fighter(i, Vector3(i * 1.7 - 1.7, 0, 0), [-0.4, PI - 0.5, PI / 2][i])

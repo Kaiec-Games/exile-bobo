@@ -110,6 +110,9 @@ func on_event(e: Dictionary) -> void:
 				_numbers.add(e.actor, e.damage, e.head, e.at)
 			if e.actor == me.id:
 				_damage.hurt(e.damage, e.by)
+		"fell":
+			if e.actor == me.id:
+				_damage.hurt(e.damage, -1)
 		"left":
 			_down[e.actor] = true
 			_notes.feed(tr("%s has left") % _name(e.actor), false)
@@ -136,7 +139,7 @@ func on_event(e: Dictionary) -> void:
 				_on_pickup(e.loot)
 		"harvest":
 			if e.actor == me.id:
-				_notes.pickup(tr("+%d timber") % e.amount, Look.LOOT.timber.lightened(0.2))
+				_timber(e.amount)
 		"no_timber":
 			if e.actor == me.id:
 				_weapons.short_of_timber()
@@ -158,6 +161,8 @@ func _on_down(e: Dictionary) -> void:
 	if e.by == me.id and e.actor != me.id:
 		_crosshair.knocked_out()
 		_notes.feed(tr("You knocked out %s") % who, true)
+	elif e.by < 0 and e.get("fell", false):
+		_notes.feed(tr("You fell too deep") if e.actor == me.id else tr("%s fell too deep") % who, e.actor == me.id)
 	elif e.by < 0:
 		_notes.feed(tr("The tide took you") if e.actor == me.id else tr("The tide took %s") % who, e.actor == me.id)
 	elif e.actor == me.id:
@@ -175,7 +180,10 @@ func _on_pickup(l: Dictionary) -> void:
 		"health":
 			_notes.pickup(tr("+%d health") % l.amount, Look.LOOT.health.lightened(0.2))
 		_:
-			_notes.pickup(tr("+%d timber") % l.amount, Look.LOOT.timber.lightened(0.2))
+			_timber(l.amount)
+
+func _timber(n: int) -> void:
+	_notes.pickup(tr("+%d timber") % n if n > 0 else tr("You cannot carry more timber"), Look.LOOT.timber.lightened(0.2))
 
 func _name(id: int) -> String:
 	return sim.actors[id].title

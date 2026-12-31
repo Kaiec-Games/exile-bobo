@@ -67,6 +67,12 @@ static func table(dev: String) -> Dictionary:
 		_now[dev] = t
 	return _now[dev]
 
+## Another profile has other buttons.
+static func reload() -> void:
+	_now.clear()
+	version += 1
+	menu_buttons()
+
 static func code(dev: String, action: String) -> int:
 	return table(dev).get(action, 0)
 

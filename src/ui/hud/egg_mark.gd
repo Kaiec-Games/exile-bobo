@@ -68,7 +68,7 @@ func _draw() -> void:
 		var blink := _alarm and fmod(_clock, 0.6) < 0.3
 		p.disc(_mark, 25, Color(Look.INK, 0.8), Color(Look.INK, 0.8), 28)
 		p.arc(_mark, 24, 4.0, 0, TAU, Look.CORAL if _alarm else UiTheme.PAPER)
-		UiIcons.egg(p, _mark, 13, Look.ACTORS[me.id % Look.ACTORS.size()] if not blink else Look.CORAL)
+		UiIcons.egg(p, _mark, 13, Outfit.colour(me.id) if not blink else Look.CORAL)
 		texts.append([_mark + Vector2(0, 38), "%d m" % _far, Look.CORAL.lightened(0.3) if _alarm else UiTheme.PAPER, false])
 	if _hint != "":
 		var key := not fingers and me.alive and me.laying <= 0

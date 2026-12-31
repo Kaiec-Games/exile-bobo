@@ -27,6 +27,8 @@ func shot(n: String) -> void:
 	RenderingServer.force_draw()
 	if out: root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, who, n])
 
+const LOOKS := [[4, 1, 6, 6, 1, 1], [13, 2, 4, 9, 2, 0]]
+
 func press(name_: String) -> void:
 	var b := m.menus.find_child(name_, true, false) as Button
 	check("button " + name_, b != null and not b.disabled)
@@ -37,6 +39,7 @@ func go() -> void:
 	who = "host" if OS.get_cmdline_user_args().has("host") else "guest"
 	Prefs.put("language", "de" if who == "host" else "en")
 	Prefs.put("name", "")
+	Prefs.put("outfit", LOOKS[int(who == "guest")])
 	m = load("res://main.tscn").instantiate()
 	m.pause_unfocused = false
 	root.add_child(m)
@@ -61,6 +64,7 @@ func go() -> void:
 	var sim: MatchSim = m.session.sim
 	var me: Actor = m.session.me
 	check("two fighters, controls on", sim.actors.size() == 2 and m.input.active and m.hud.visible and not m.menus.visible)
+	check("both looks are known here", Outfit.worn == LOOKS)
 	await wait(1.0)
 	if who == "host": # brings both together on the highest ground
 		var top := sim.higher_ground(sim.higher_ground(Vector3.ZERO))

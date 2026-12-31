@@ -47,7 +47,10 @@ func tell(e: Dictionary) -> void:
 	if not quiet and e.type in OWN:
 		event.emit(e)
 
-func damage(_a: Actor, _d: float, _by: Actor, _water := false) -> void:
+func damage(_a: Actor, _d: float, _by: Actor, _pure := false) -> void:
+	pass
+
+func fell(_a: Actor, _share: float) -> void:
 	pass
 
 func lay_egg(_a: Actor) -> void:

@@ -7,7 +7,11 @@ const FIGHTER := preload("res://assets/actors/fighter.glb")
 const SHADER := preload("res://src/view/shaders/fighter.gdshader")
 const BLOB := preload("res://src/view/shaders/blob.gdshader")
 const HATS := [preload("res://assets/actors/hat_0.glb"), preload("res://assets/actors/hat_1.glb"), preload("res://assets/actors/hat_2.glb"), preload("res://assets/actors/hat_3.glb"),
-	preload("res://assets/actors/hat_4.glb"), preload("res://assets/actors/hat_5.glb"), preload("res://assets/actors/hat_6.glb"), preload("res://assets/actors/hat_7.glb")]
+	preload("res://assets/actors/hat_4.glb"), preload("res://assets/actors/hat_5.glb"), preload("res://assets/actors/hat_6.glb"), preload("res://assets/actors/hat_7.glb"),
+	preload("res://assets/actors/hat_8.glb"), preload("res://assets/actors/hat_9.glb")]
+const ABOVES := [preload("res://assets/actors/halo.glb"), preload("res://assets/actors/stars.glb")]
+const SHOE := preload("res://assets/actors/shoe.glb")
+const HAT_TOPS := [0.0, 0.0, 0.05, 0.0, 0.0, 0.05, 0.1, 0.2, 0.03, 0.27, 0.1] # room between head and what floats above
 const WEAPONS := [preload("res://assets/actors/hook.glb"), preload("res://assets/actors/rattler.glb"), preload("res://assets/actors/horn.glb"), preload("res://assets/actors/glass.glb")]
 ## Barrel tip and left-hand grip in weapon space, as modelled by tools/blender/weapons.py.
 const MUZZLE := [Vector3(0, 0.2, -1.0), Vector3(0, 0.12, -0.8), Vector3(0, 0.13, -0.82), Vector3(0, 0.16, -1.12)]
@@ -29,8 +33,10 @@ const FAR := 60.0
 const FAR_EVERY := 4
 
 static var _blobs: MultiMeshInstance3D
+static var _body: ArrayMesh  # shared by all
 
 var id := 0
+var shadowless := false     # alone in a menu, without the shared contact shadows
 var updates := 0            # skeleton updates so far, for tests and profiling
 var _model: Node3D
 var _skeleton: Skeleton3D
@@ -91,6 +97,9 @@ var _down := false
 var _probe := SphereShape3D.new()
 var _hidden := false
 var _hat: MeshInstance3D
+var _above: MeshInstance3D
+var _shoes: Array[MeshInstance3D] = []
+var _lift_above := 0.0
 var _beak := 0.0             # how far it is open
 var _blink := 1.0            # seconds until the next one
 
@@ -102,20 +111,24 @@ func setup(actor_id: int) -> void:
 	_model.add_child(scene)
 	_skeleton = scene.find_children("*", "Skeleton3D", true, false)[0]
 	_mesh = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	var colour: Color = Look.ACTORS[id % Look.ACTORS.size()]
+	if _body == null:
+		_body = _with_rest(_mesh.mesh)
+	_mesh.mesh = _body
 	_body_mat = ShaderMaterial.new()
 	_body_mat.shader = SHADER
-	_body_mat.set_shader_parameter("suit", colour)
-	_body_mat.set_shader_parameter("accent", colour.lerp(Look.CLOTH, 0.82))
 	_mesh.material_override = _body_mat
 	# the bent and fallen poses reach outside the rest box
 	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.6, -1.4), Vector3(2.8, 3.2, 2.8))
-	_hat = MeshInstance3D.new()
-	var hat: Node = HATS[id % HATS.size()].instantiate()
-	_hat.mesh = (hat.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-	hat.free()
-	_hat.material_override = Look.solid()
-	_model.add_child(_hat)
+	for i in 4:
+		var m := MeshInstance3D.new()
+		m.material_override = Look.solid()
+		_model.add_child(m)
+		if i == 0:
+			_hat = m
+		elif i == 1:
+			_above = m
+		else:
+			_shoes.append(m)
 	_weapon_mat = ShaderMaterial.new()
 	_weapon_mat.shader = SHADER
 	_weapon_mat.set_shader_parameter("lamp", Look.FOAM)
@@ -138,17 +151,67 @@ func setup(actor_id: int) -> void:
 		_p.append(rest.origin)
 	for n in BONES:
 		_parent.append(BONES.find(_skeleton.get_bone_name(_skeleton.get_bone_parent(_skeleton.find_bone(n)))) if n != "hips" else -1)
-	_make_blobs()
+	if not shadowless:
+		_make_blobs()
+	dress(Outfit.of(id))
 	apply_quality()
+
+## Puts on an Outfit; may be called again at any time.
+func dress(o: Array) -> void:
+	var colour: Color = Outfit.COLOURS[o[Outfit.COLOUR]][1]
+	var second: Color = Outfit.COLOURS[o[Outfit.SECOND]][1]
+	var belly: bool = o[Outfit.PATTERN] == 1
+	_body_mat.set_shader_parameter("suit", colour)
+	_body_mat.set_shader_parameter("second", second)
+	_body_mat.set_shader_parameter("accent", second if belly else colour.lerp(Look.CLOTH, 0.82))
+	_body_mat.set_shader_parameter("pattern", o[Outfit.PATTERN])
+	_hat.mesh = _part(HATS[o[Outfit.HAT] - 1]) if o[Outfit.HAT] > 0 else null
+	_above.mesh = _part(ABOVES[o[Outfit.ABOVE] - 1]) if o[Outfit.ABOVE] > 0 else null
+	_lift_above = HAT_TOPS[o[Outfit.HAT]]
+	for s in _shoes:
+		s.mesh = _part(SHOE) if o[Outfit.SHOES] > 0 else null
+	for b: int in [B.FOOT_L, B.FOOT_R]: # the shoes are not made for toes
+		_skeleton.set_bone_pose_scale(_index[b], Vector3.ONE * (0.01 if o[Outfit.SHOES] > 0 else 1.0))
+
+static func _part(scene: PackedScene) -> Mesh:
+	var n: Node = scene.instantiate()
+	var m := (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	n.free()
+	return m
+
+## The same mesh that also knows where each point is at rest, so that patterns stay on the feathers while the bird moves.
+static func _with_rest(from: Mesh) -> ArrayMesh:
+	var a := from.surface_get_arrays(0)
+	var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var flat := PackedVector2Array()
+	var deep := PackedVector2Array()
+	for p in points:
+		flat.append(Vector2(p.x, p.y))
+		deep.append(Vector2(p.z, 0))
+	a[Mesh.ARRAY_TEX_UV] = flat
+	a[Mesh.ARRAY_TEX_UV2] = deep
+	a[Mesh.ARRAY_TANGENT] = null
+	var lods := {}
+	for l: Dictionary in RenderingServer.mesh_get_surface(from.get_rid(), 0).get("lods", []):
+		var b: PackedByteArray = l.index_data
+		var wide := points.size() > 65535
+		var index := PackedInt32Array()
+		for i in b.size() / (4 if wide else 2):
+			index.append(b.decode_u32(i * 4) if wide else b.decode_u16(i * 2))
+		lods[l.edge_length] = index
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
+	return m
 
 func apply_quality() -> void:
 	var shadows: bool = Quality.now.shadows > 0
 	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh.cast_shadow = cast
-	_hat.cast_shadow = cast
+	for m: MeshInstance3D in [_hat, _above] + _shoes:
+		m.cast_shadow = cast
 	for w in _weapons:
 		w.cast_shadow = cast
-	if is_instance_valid(_blobs):
+	if is_instance_valid(_blobs) and not shadowless:
 		_blobs.visible = not shadows
 
 func muzzle() -> Vector3:
@@ -175,6 +238,10 @@ func on_event(e: Dictionary) -> void:
 			_flash = 1.0
 			_beak = 1.0
 			_flinch.y += clampf(e.damage / 12.0, 1.0, 4.0) * 2.2
+		"fell":
+			_flash = 1.0
+			_beak = 1.0
+			_squash.y += 6.0
 		"built":
 			_gesture = 0.4
 		"pickup":
@@ -607,6 +674,13 @@ func _pose_arms(dt: float, run: float, walk: float, breath: float, limp: float, 
 func _apply() -> void:
 	# a chick wears a hat that is far too big for it
 	_hat.transform = Transform3D(Basis(_g[B.HEAD]).scaled_local(Vector3.ONE * (1.65 if _size < 1.0 else 1.0)), _p[B.HEAD] - _g[B.HEAD] * Vector3(0, 0.1 if _size < 1.0 else 0.0, 0))
+	if _above.mesh:
+		var over := Vector3(0, 0.84 + _lift_above + sin(_time * 2.2 + id) * 0.02, 0) * (1.4 if _size < 1.0 else 1.0)
+		_above.transform = Transform3D(Basis(_g[B.HEAD] * _q(Vector3.UP, _time * 1.6)), _p[B.HEAD] + _g[B.HEAD] * over)
+	if _shoes[0].mesh:
+		for i in 2:
+			var foot: int = [B.FOOT_L, B.FOOT_R][i]
+			_shoes[i].transform = Transform3D(Basis(_g[foot]), _p[foot])
 	for b in BONES.size():
 		var up := _parent[b]
 		var global := _g[b] * _rest_rot[b]
@@ -642,7 +716,7 @@ func _make_blobs() -> void:
 	add_child(_blobs)
 
 func _place_blob(actor: Actor, at: Vector3) -> void:
-	if not is_instance_valid(_blobs) or not _blobs.visible:
+	if shadowless or not is_instance_valid(_blobs) or not _blobs.visible:
 		return
 	var floor_at := at
 	var normal := Vector3.UP

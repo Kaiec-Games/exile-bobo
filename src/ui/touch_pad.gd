@@ -16,10 +16,11 @@ signal other(way: int)
 const Part := preload("res://src/ui/hud/hud_part.gd")
 const REACH := 78.0
 const BUILDS := {"wall": Rules.Kind.WALL, "ramp": Rules.Kind.RAMP, "deck": Rules.Kind.DECK}
-## name -> [distance from the bottom right corner, radius]; pause counts from the top right
+## name -> [distance from the bottom right corner, radius]; pause counts from the top right, egg from the
+## bottom left: far from everything that is pressed in a fight
 const BUTTONS := {
 	"fire": [Vector2(129, 235), 64.0], "jump": [Vector2(79, 90), 48.0], "aim": [Vector2(265, 218), 42.0], "reload": [Vector2(236, 322), 34.0],
-	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(342, 300), 38.0],
+	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(74, 372), 40.0],
 	"duck": [Vector2(362, 192), 36.0], "run": [Vector2(448, 246), 36.0], "pause": [Vector2(232, 44), 26.0]}
 
 const WATCH := {"prev": -1, "next": 1} # beside the name of the one who is watched
@@ -81,6 +82,8 @@ func centre(b: String) -> Vector2:
 	if WATCH.has(b):
 		return Vector2(size.x * 0.5 + WATCH[b] * 250.0, size.y - 84)
 	var d: Vector2 = BUTTONS[b][0]
+	if b == "egg":
+		return Vector2(_inset.x + d.x, size.y - d.y)
 	return Vector2(size.x - _inset.y - d.x, d.y if b == "pause" else size.y - d.y)
 
 func _input(ev: InputEvent) -> void:

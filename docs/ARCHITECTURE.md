@@ -19,13 +19,16 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 | Class | File | Methods |
 |---|---|---|
 | `WorldView` (Node3D) | `src/view/world/world_view.gd` | `setup(island)`, `apply_quality()`, `set_tide(y)`, `prop_hit(id)`, `remove_prop(id)`; owns sun, environment, sky, water, ground, plants, props |
-| `ActorView` (Node3D) | `src/view/actors/actor_view.gd` | `setup(id)`, `apply_quality()`, `update_from(actor, alpha, dt)`, `on_event(e)` (events of this actor), `muzzle() -> Vector3` |
+| `ActorView` (Node3D) | `src/view/actors/actor_view.gd` | `setup(id)`, `dress(outfit)`, `apply_quality()`, `update_from(actor, alpha, dt)`, `on_event(e)` (events of this actor), `muzzle() -> Vector3` |
 | `BuildView` (Node3D) | `src/view/build_view.gd` | `on_event(e)` for built, piece_hurt, broken, crate, crate_gone, pickup; `show_ghost(kind, xf, affordable)`, `hide_ghost()`, `piece_position(id)`, `apply_quality()` |
 | `EggView` (Node3D) | `src/view/egg_view.gd` | `setup(sim)`, `apply_quality()`, `update_from(sim, alpha, dt)`, `place_of(id)` |
 | `Fx` (Node3D) | `src/view/fx/fx.gd` | `setup(muzzle: Callable)` (actor id -> Vector3), `apply_quality()`, `on_event(e, me)` (me: own actor id), `set_tide(y)`, `dust(pos)`, `splash(pos)` |
 | `Sounds` (Node3D) | `src/view/fx/sounds.gd` | `setup(position_of, actor_of)` (actor id -> Vector3, Actor), `say(id, voice, priority, me)`, `on_event(e, me)`, `ui(name)`, `set_tide(y)`, `music(on)` |
 | `Hud` (Control) | `src/ui/hud.gd` | `setup(sim, me: Actor)`, `on_event(e)`, `watch(actor)`; draws one match |
 | `Menus` (Control) | `src/ui/menus.gd` | `open(page)`, `close()`, `back()`, `show_result(sim, me)`; `use(lan)`; signals `play`, `lobby`, `resume`, `leave`, `quit`, `settings_changed(key)` |
+
+## Profiles and looks
+`Prefs` keeps the keys in `Prefs.PERSONAL` per profile, all others per device; `Profiles` lists, adds and removes them. An `Outfit` is six numbers into lists that only ever grow at the end, because they are saved and sent to other devices. `Outfit.worn` holds those of the match on screen by actor id; the host works it out for everybody (`Lan.begin`). Always run foreign ones through `Outfit.clean`. Patterns are painted in `fighter.gdshader` from the place of each point at rest, which `ActorView` adds to the mesh.
 
 ## Performance budget (whole frame, level "low")
 150 draw calls, 200,000 triangles, no real shadows, no screen-reading shaders, no allocation of nodes during play (pools, MultiMesh). "high" may use 450 draw calls and 900,000 triangles.

@@ -227,6 +227,10 @@ func on_event(e: Dictionary, me: int) -> void:
 				_play("hurt", 8, -2.0, 0.08)
 			elif e.by != me:
 				_at(n, e.at, 3, -4.0, 0.05)
+		"fell":
+			if e.actor == me:
+				_play("hurt", 8, -2.0, 0.08)
+			_at("hit_body", e.at, 4, -2.0, 0.05)
 		"impact":
 			_at("imp_" + e.what, e.at, 2, -4.0, 0.045)
 		"harvest":

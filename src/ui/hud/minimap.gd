@@ -46,7 +46,7 @@ func update(sim: MatchSim, pos: Vector3, yaw: float, egg: Egg = null) -> void:
 	_at = _on_map(pos)
 	_yaw = yaw
 	_egg = _on_map(egg.global_position) if egg and egg.intact() else Vector2.INF
-	_egg_col = Look.ACTORS[egg.id % Look.ACTORS.size()] if egg else Color.WHITE
+	_egg_col = Outfit.sign_colour(egg.id) if egg else Color.WHITE
 	_top.refresh([Vector2i(_at * 2.0), int(yaw * 40), _egg.round() if _egg != Vector2.INF else _egg])
 
 ## The map texture spans -HALF..HALF; the rect is scaled so that VIEW metres reach the rim.

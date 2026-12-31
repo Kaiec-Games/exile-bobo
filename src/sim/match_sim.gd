@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## Events (Dictionary, "type" first):
 ##   fire {actor, weapon, ends}            weapon {actor, weapon}       reload {actor, time}      jump {actor}
-##   hit {actor, by, damage, head, at}     hurt_water is silent         impact {at, normal, what: "ground"|"prop"|"piece", by}
+##   hit {actor, by, damage, head, at}     hurt_water is silent, fell {actor, damage, at}         impact {at, normal, what: "ground"|"prop"|"piece", by}
 ##   built {piece, kind, xf, actor}        piece_hurt {piece, hp 0..1}  broken {piece}            no_timber {actor}
 ##   harvest {prop, at, actor, amount, left}                            crate {crate, at, loot}   crate_gone {crate}
 ##   pickup {actor, crate, loot}           out {actor, by or -1, place} tide {stage}              over {winner}
@@ -38,6 +38,7 @@ var quiet := false          # nothing to see or hear while old commands are gone
 var rewind: Rewind          # host of a network match
 var _tide_from := 0.0
 var _next_crate := 1
+var _fallen := -1           # who is being hurt by a fall right now
 var _props := {}            # id -> {body, left}
 
 const BOT_NAMES := ["Brindle", "Osk", "Merrow", "Tansy", "Quill", "Bosun", "Fenn", "Pim", "Sorrel"]
@@ -229,7 +230,7 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 		var a := o as Actor
 		var head: bool = hit.position.y > hit.get("feet", a.global_position.y) + (Rules.HEAD - a.low * (Rules.HEIGHT - Rules.DUCK_HEIGHT)) * a.size
 		if head:
-			dmg *= Rules.HEAD_FACTOR
+			dmg *= Rules.GLASS_HEAD if by.weapon == Rules.Weapon.GLASS else Rules.HEAD_FACTOR
 		if by.bot and not a.bot:
 			dmg *= Rules.BOT_DAMAGE_TO_HUMANS[bot_level]
 		event.emit({"type": "hit", "actor": a.id, "by": by.id, "damage": dmg, "head": head, "at": hit.position})
@@ -248,10 +249,20 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 			_harvest(o.get_meta("prop"), by, hit.position)
 	event.emit({"type": "impact", "at": hit.position, "normal": hit.normal, "what": what, "by": by.id})
 
-func damage(a: Actor, d: float, by: Actor, water := false) -> void:
-	if not a.alive or not running or (a.safe > 0 and not water):
+## Down from too high. Armor does not help.
+func fell(a: Actor, share: float) -> void:
+	if not a.alive or not running or a.safe > 0:
 		return
-	if not water:
+	event.emit({"type": "fell", "actor": a.id, "damage": share * a.max_hp(), "at": a.global_position})
+	_fallen = a.id
+	damage(a, share * a.max_hp(), null, true)
+	_fallen = -1
+
+## pure: sea or fall, which no armor holds off.
+func damage(a: Actor, d: float, by: Actor, pure := false) -> void:
+	if not a.alive or not running or (a.safe > 0 and not pure):
+		return
+	if not pure:
 		var s := minf(a.armor, d)
 		a.armor -= s
 		d -= s
@@ -273,7 +284,7 @@ func _out(a: Actor, by: Actor) -> void:
 		by.kills += 1
 	if a.egg.intact():
 		a.hatching = Rules.HATCH_TIME
-		event.emit({"type": "down", "actor": a.id, "by": by.id if by else -1})
+		event.emit({"type": "down", "actor": a.id, "by": by.id if by else -1, "fell": _fallen == a.id})
 	if a.global_position.y > tide:
 		add_crate(a.global_position)
 	if a.hatching <= 0:
@@ -282,7 +293,7 @@ func _out(a: Actor, by: Actor) -> void:
 func _extinct(a: Actor, by: Actor) -> void:
 	a.hatching = 0.0
 	a.place = alive_count() + 1
-	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place})
+	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place, "fell": _fallen == a.id})
 	if alive_count() == 1 and not over:
 		running = false
 		over = true
@@ -298,8 +309,7 @@ func _harvest(prop: int, by: Actor, at: Vector3) -> void:
 	if p.is_empty() or p.left <= 0:
 		return
 	p.left -= 1
-	by.timber = mini(by.timber + 24, Rules.MAX_TIMBER)
-	event.emit({"type": "harvest", "prop": prop, "at": at, "actor": by.id, "amount": 24, "left": p.left})
+	event.emit({"type": "harvest", "prop": prop, "at": at, "actor": by.id, "amount": by.add_timber(24), "left": p.left})
 	if p.left == 0:
 		grid.lost_ground(p.body.global_position)
 		p.body.queue_free()

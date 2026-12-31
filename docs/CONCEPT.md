@@ -53,8 +53,8 @@ Fast, direct arcade shooting. The weapons look serious, the birds do not. All de
 | Ship's cannon | rare, one shot | goes through a tower; the recoil throws the shooter, the only way a dodo flies |
 
 ### Keeping the sniper in check
-It should be the best choice at long range and a poor one everywhere else. Today it is too strong: 72 damage against 100 health, so a head hit knocks out an unarmoured dodo at full health, at the top level (factor 1.4) even a body hit does. All of this is **(proposal)**:
-- **Never one shot at full health.** About 55 damage, 82 to the head. Better levels reload faster instead of hitting harder. Chicks and shrunken dodos do go down in one hit.
+It should be the best choice at long range and a poor one everywhere else.
+- **A head hit knocks out, a body hit never does.** 65 damage, 104 to the head: enough for a dodo at full health, not for one with armor. Two hits on the body do it as well. Better levels reload faster instead of hitting harder. Chicks and shrunken dodos do go down in one hit.
 - **It gives you away.** A glint while aiming and a thick, lasting trail from the shooter.
 - **Useless in a hurry.** Accurate only when aiming and standing still; without aiming the shot goes wide.
 - **Scarce ammunition.** About 8 shots per find, no endless reloading. Only this weapon, the bombs, the shrink gun and the cannon run out.
@@ -69,6 +69,13 @@ It comes from what happens: eggs rolling away, bombs going off at the wrong mome
 Walking, running (forwards only; not while shooting, aiming or carrying), ducking (half speed, lower, more exact), jumping. Under something low a dodo stays down.
 
 On a controller running lasts until the stick is let go, ducking until the button is pressed again. The preset "Builder" has a building mode: triggers and left shoulder then place wall, ramp and floor.
+
+Falling hurts after about two storeys and a jump (8 m) and is deadly from six (18 m), whatever the armor. Water breaks the fall.
+
+A dodo carries at most 200 timber, enough for 20 parts.
+
+## Look of the player
+Several profiles on one device: name, look, results and controls belong to the profile, everything else to the device. With more than one the game asks before every start who is playing. A look is colour, second colour, pattern, hat, something above the head, and shoes. All of it is there from the start, nothing has to be earned or bought. Computer opponents never wear the colour of a player.
 
 ## Voices
 Every dodo has its own pitch, chicks speak much higher. They squawk when hit, scold when their egg is taken or lost, chuckle over a stolen one, cluck after laying and call "doo-doh" when all is quiet. Only dodos within about 28 m can be heard talking, and whoever ducks keeps quiet.

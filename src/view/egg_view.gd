@@ -13,15 +13,20 @@ var _warm := 0               # frames in which the first egg is drawn unseen, so
 func setup(sim: MatchSim) -> void:
 	for g in sim.eggs:
 		var m := MeshInstance3D.new()
-		m.mesh = _mesh(Look.ACTORS[g.id % Look.ACTORS.size()], g.id)
 		m.material_override = Look.solid()
 		m.visible = false
 		add_child(m)
 		_eggs.append(m)
 		_turn.append(Quaternion(Vector3.BACK, 1.2 + g.id))
 		_at.append(Vector3.ZERO)
+	dress()
 	apply_quality()
 	_warm = 6
+
+## In the colours of their owners.
+func dress() -> void:
+	for i in _eggs.size():
+		_eggs[i].mesh = _mesh(Outfit.colour(i), i)
 
 func apply_quality() -> void:
 	for m in _eggs:
@@ -66,6 +71,7 @@ static func _mesh(colour: Color, seed_no: int) -> ArrayMesh:
 	var spots := []
 	for i in 13:
 		spots.append([Vector3(r.randfn(), r.randfn(), r.randfn()).normalized(), r.randf_range(0.2, 0.42)])
+	var plain := Look.CLOTH if colour.get_luminance() < 0.88 else Color("8794b8") # white spots need a dark shell
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const SEG := 36
@@ -75,7 +81,7 @@ static func _mesh(colour: Color, seed_no: int) -> ArrayMesh:
 			var a := PI * j / ROWS
 			var b := TAU * i / SEG
 			var n := Vector3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
-			var shell := Look.CLOTH
+			var shell := plain
 			for s in spots:
 				if n.angle_to(s[0]) < s[1]:
 					shell = colour

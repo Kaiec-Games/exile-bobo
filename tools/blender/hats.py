@@ -1,5 +1,6 @@
 # One piece of headgear per fighter, so that eight birds can be told apart. Modelled in place on the fighter's
-# head and moved so that the head joint is the origin. Object order is the actor id.
+# head and moved so that the head joint is the origin. Object order is the number of the hat in
+# src/app/outfit.gd, less one. Below: what floats above the head, and shoes, which have the foot joint as origin.
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
 from rig import *
@@ -51,9 +52,53 @@ def straw():
     return [hat([(0.27, 0.0), (0.50, -0.035), (0.51, -0.01), (0.28, 0.045), (0.255, 0.19), (0.19, 0.235), (0.02, 0.24)], seg=20, color="#f7dda0", color2=WOOD_LIGHT),
         hat([(0.283, 0.035), (0.29, 0.06), (0.275, 0.11), (0.25, 0.115)], seg=20, color=TEAL)]
 
-for i, make in enumerate((steel, captain, bandana, pilot, pot, horns, crest, straw)):
+def top():
+    return [hat([(0.27, -0.02), (0.43, 0.0), (0.44, 0.025), (0.28, 0.05), (0.262, 0.2), (0.29, 0.46), (0.27, 0.485), (0.02, 0.49)], seg=20, color="#3a4468", color2="#1c2440"),
+        hat([(0.285, 0.045), (0.292, 0.06), (0.276, 0.13), (0.26, 0.135)], seg=20, color=CORAL)]
+def crown():
+    p = [hat([(0.262, -0.02), (0.285, 0.0), (0.285, 0.1), (0.262, 0.12)], seg=20, color=BRASS, color2=BRASS_LOW)]
+    turn = Euler(TILT).to_matrix()
+    for i in range(7):
+        a = math.tau * i / 7
+        foot, tip = (turn @ Vector((math.sin(a) * r, math.cos(a) * r, z)) + Vector(T) for r, z in ((0.262, 0.08), (0.30, 0.27)))
+        p += [aimed(foot, tip, [(0.075, 0), (0.045, 0.5), (0.012, 1.0)], seg=6, color=BRASS), ball(0.032, tuple(tip), color=CORAL if i % 2 else SKY, detail=1)]
+    return p
+
+for i, make in enumerate((steel, captain, bandana, pilot, pot, horns, crest, straw, top, crown)):
     reset()
     o = join("hat", make(), auto_smooth=50)
     occlude(o, rays=24, reach=0.25, strength=0.7, ground=False)
     for v in o.data.vertices: v.co -= JOINT
     export([o], "assets/actors/hat_%d.glb" % i)
+
+# ---- above the head, origin in its middle ----
+def star(at, r, turn):
+    out = []
+    for i in range(10):
+        a, q = math.pi * i / 5, r if i % 2 == 0 else r * 0.48
+        out.append(Vector((math.sin(a) * q, 0, math.cos(a) * q)))
+    m = Matrix.Rotation(turn, 3, "Z")
+    v = [tuple(m @ p + Vector(at)) for p in out] + [tuple(m @ Vector((0, y, 0)) + Vector(at)) for y in (-r * 0.36, r * 0.36)]
+    f = []
+    for i in range(10): f += [((i + 1) % 10, i, 10), (i, (i + 1) % 10, 11)]
+    return mesh(v, f, color="#fff08a", color2="#ffd24a", smooth=False)
+
+def save(name, parts, shade=0.3, smooth=50):
+    o = join(name, parts, auto_smooth=smooth)
+    occlude(o, rays=24, reach=0.2, strength=shade, ground=False)
+    export([o], "assets/actors/%s.glb" % name)
+
+reset()
+save("halo", [tube([(math.sin(a) * 0.3, math.cos(a) * 0.3, 0) for a in (math.tau * i / 28 for i in range(28))], 0.042, 8, color="#ffe27a", color2="#ffc23c", closed=True)])
+reset()
+save("stars", [star((math.sin(a) * 0.42, math.cos(a) * 0.42, 0.05 if i % 2 else -0.04), 0.125, -a) for i, a in ((i, math.tau * i / 5) for i in range(5))], smooth=10)
+
+# ---- a shoe ----
+reset()
+RED, RED_LOW = CORAL, "#c23c48"
+save("shoe", [lathe([(0.96, 0), (1.0, 0.02), (1.0, 0.05), (0.95, 0.07)], (0, 0.13, -0.098), seg=22, sx=0.168, sy=0.35, color=CLOTH, color2=GREY),
+    ball(0.19, (0, 0.27, -0.02), scale=(0.86, 1.02, 0.78), color=RED, color2=RED_LOW),
+    ball(0.17, (0, -0.02, 0.0), scale=(0.84, 1.1, 0.9), color=RED, color2=RED_LOW),
+    lathe([(0.105, 0), (0.125, 0.03), (0.105, 0.07)], (0, -0.03, 0.10), seg=14, color=CLOTH, color2=GREY),
+    ball(0.12, (0, 0.375, -0.035), scale=(1.0, 0.85, 0.6), color=CLOTH, color2=GREY)]
+    + [tube([(-0.09, y, z), (0, y + 0.012, z + 0.03), (0.09, y, z)], 0.017, 5, color=CLOTH) for y, z in ((0.10, 0.115), (0.17, 0.12))], shade=0.6)

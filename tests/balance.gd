@@ -40,7 +40,7 @@ func _count(e: Dictionary, m: MatchSim, n: Dictionary, last: Dictionary) -> void
 			if e.by >= 0 and last.has(e.actor):
 				_add(n, "knocked out by " + Rules.WEAPONS[last[e.actor]].name)
 			elif e.by < 0:
-				_add(n, "drowned")
+				_add(n, "fell" if e.get("fell", false) else "drowned")
 			last.erase(e.actor)
 		"over":
 			if m.actors[e.winner].chick:

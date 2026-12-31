@@ -198,7 +198,7 @@ func menu() -> void:
 	check("reload and jump have changed places", Bindings.code("pad", "reload") == JOY_BUTTON_A * 8 + Bindings.BUTTON and Bindings.code("pad", "jump") == JOY_BUTTON_X * 8 + Bindings.BUTTON and m.menus._asking == "")
 	var f := ConfigFile.new()
 	f.load(Prefs.PATH)
-	check("and are saved", (f.get_value("app", "bindings_pad") as Dictionary).reload == JOY_BUTTON_A * 8 + Bindings.BUTTON)
+	check("and are saved", (f.get_value("profile_1", "bindings_pad") as Dictionary).reload == JOY_BUTTON_A * 8 + Bindings.BUTTON)
 	Bindings._now.clear()
 	check("and still there after a restart", Bindings.code("pad", "reload") == JOY_BUTTON_A * 8 + Bindings.BUTTON and Bindings.preset("pad") == "")
 	check("page still open and focus kept", m.menus.page == "buttons" and root.gui_get_focus_owner() == bind("reload"))

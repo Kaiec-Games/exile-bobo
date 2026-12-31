@@ -284,7 +284,7 @@ func _impact(at: Vector3, normal: Vector3, what: String) -> void:
 				_bit(p, _around(out, 0.8) * _rng.randf_range(1.5, 3.5), Vector3(0.18, 0.025, 0.15), Look.CLOTH if i % 2 == 0 else Look.CORAL, _rng.randf_range(0.6, 0.9), -2.0, 2.5, 8.0)
 
 func _hit(actor: int, at: Vector3, damage: float, head: bool, mine: bool) -> void:
-	var c: Color = Look.ACTORS[actor % Look.ACTORS.size()]
+	var c: Color = Outfit.colour(actor)
 	var armor: float = _armor.get(actor, 0.0)
 	_armor[actor] = maxf(armor - damage, 0.0)
 	var spark := Look.LOOT.armor as Color if armor > 0 else c.lightened(0.15)
@@ -371,7 +371,7 @@ func _pickup(at: Vector3, loot: Dictionary) -> void:
 		_fly(base, d * _rng.randf_range(3.0, 5.5), 0.06, 0.3, _rng.randf_range(0.35, 0.55), c, 5.0, 2.0)
 
 func _out(at: Vector3, actor: int) -> void:
-	var c: Color = Look.ACTORS[actor % Look.ACTORS.size()]
+	var c: Color = Outfit.colour(actor)
 	_streak.add(at - Vector3(0, 0.9, 0), Vector3.UP, clock, 1.3, 0.0, Vector3(0.8, 7.0, 0), Color("ffc642"), Color(1, 0, 0, 0))
 	_streak.add(at - Vector3(0, 0.9, 0), Vector3.UP, clock, 0.9, 0.0, Vector3(0.35, 9.0, 0), Color("ffe066"), Color(1, 0, 0, 0))
 	_glint(at + Vector3(0, 0.3, 0), 1.0, 0.22, Look.LAMP)
@@ -388,7 +388,7 @@ func _out(at: Vector3, actor: int) -> void:
 		_puff(at + d * 0.25, d * _rng.randf_range(1.2, 2.8), _rng.randf_range(0.22, 0.4), _rng.randf_range(0.45, 0.8), c.lerp(Look.CLOTH, 0.55), -0.8, 3.0)
 
 func _shell(at: Vector3, owner_id: int, amount: float) -> void:
-	var c: Color = Look.ACTORS[owner_id % Look.ACTORS.size()]
+	var c: Color = Outfit.colour(owner_id)
 	for i in _n(amount):
 		var s := _rng.randf_range(0.1, 0.2)
 		_bit(at, _around(Vector3.UP, 1.4) * _rng.randf_range(2.0, 5.0), Vector3(s, 0.03, s * 0.8), c if i % 3 == 0 else Look.CLOTH, _rng.randf_range(0.6, 1.0), -0.4)
