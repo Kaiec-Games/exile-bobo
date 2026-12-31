@@ -56,6 +56,23 @@ func go() -> void:
 	await wait(0.7)
 	await shot("touch_1_run")
 	check("walks %.1f m and turns %.2f" % [from.distance_to(me.position), m.input.yaw - yaw], from.distance_to(me.position) > 1.0 and m.input.yaw != yaw)
+	# the same 240 units: slowly for aiming, then as one swipe
+	var turns := []
+	for speed in [120.0, 480.0, 2000.0]:
+		await wait(0.4)
+		var before: float = m.input.yaw
+		var left := 240.0
+		var t := Time.get_ticks_usec()
+		while left > 0:
+			await process_frame
+			var now := Time.get_ticks_usec()
+			var way := minf(speed * (now - t) / 1e6, left)
+			t = now
+			left -= way
+			m._pad.looked.emit(Vector2(way, 0))
+		turns.append(absf(angle_difference(before, m.input.yaw)))
+	print("      240 units turn %.0f, %.0f and %.0f degrees" % turns.map(func(a): return rad_to_deg(a)))
+	check("a fast swipe turns further", turns[1] > turns[0] * 1.02 and turns[2] > turns[0] * 1.6 and turns[0] < 1.45)
 	finger(1, Vector2(960, 300), false)
 	finger(2, pad.centre("jump"), true)
 	await wait(0.15)

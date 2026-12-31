@@ -284,6 +284,7 @@ func hud() -> void:
 
 	me.alive = false
 	h.on_event({"type": "out", "actor": me.id, "by": other.id, "place": 4})
+	h.choosing = true
 	h.watch(other)
 	await seconds(0.5)
 	await shot(v, "hud_5_out")

@@ -97,7 +97,7 @@ const DE := {
 	"You destroyed the egg of %s": "Du hast das Ei von %s zerstört", "You are extinct": "Du bist ausgestorben", "%s is extinct": "%s ist ausgestorben",
 	# match
 	"Tide rising": "Flut steigt", "Tide rises in": "Flut in", "The tide is rising!": "Die Flut steigt!",
-	"Get out of the water": "Raus aus dem Wasser", "Watching %s": "Du siehst %s zu",
+	"Get out of the water": "Raus aus dem Wasser", "Watching %s": "Du siehst %s zu", "Next: {fire}   Back: {aim}": "Nächster: {fire}   Zurück: {aim}",
 	"You knocked out %s": "Du hast %s besiegt", "%s knocked you out": "%s hat dich besiegt", "%s knocked out %s": "%s hat %s besiegt",
 	"The tide took %s": "Die Flut hat %s erwischt", "The tide took you": "Die Flut hat dich erwischt",
 	"+%d timber": "+%d Holz", "+%d armor": "+%d Rüstung", "+%d health": "+%d Leben", "%s (%s)": "%s (%s)",

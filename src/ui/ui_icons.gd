@@ -120,6 +120,9 @@ static func action(p: UiPaint, name: String, at: Vector2, r: float) -> void:
 		"run":
 			for x in [-0.32, 0.06]:
 				p.line(_p(at, r, [x, -0.38, x + 0.36, 0, x, 0.38]), r * 0.16, w)
+		"prev", "next":
+			var d := -1.0 if name == "prev" else 1.0
+			p.line(_p(at, r, [-0.16 * d, -0.4, 0.22 * d, 0, -0.16 * d, 0.4]), r * 0.18, w)
 		"reload":
 			p.arc(at, r * 0.42, r * 0.13, 0.5, TAU - 0.5, w)
 			p.poly(_p(at, r, [0.68, -0.3, 0.14, -0.26, 0.5, 0.14]), w)

@@ -20,6 +20,8 @@ var sim: MatchSim
 var me: Actor
 var building := 0             # Rules.Kind the player is placing; 0 = the one in me.cmd
 var watched: Actor
+var choosing := false         # the player may choose whom to watch
+var _said := []               # what the line about watching was made of
 var _down := {}               # knocked out, waiting to hatch
 
 var _damage := Damage.new()
@@ -48,6 +50,7 @@ func setup(match_sim: MatchSim, own: Actor) -> void:
 	sim = match_sim
 	me = own
 	watched = null
+	_said = []
 	_down.clear()
 	building = 0
 	_damage.reset()
@@ -90,8 +93,6 @@ func slot_at(at: Vector2) -> int:
 ## Who the camera follows after the own fighter is out.
 func watch(actor: Actor) -> void:
 	watched = actor
-	if me and not me.alive and actor:
-		_notes.watching(actor.title)
 
 func network(s: String) -> void:
 	_notes.network(s)
@@ -190,6 +191,13 @@ func _process(dt: float) -> void:
 	if alive != _vitals.visible:
 		_own_parts(alive)
 	var shown: Actor = watched if not alive and is_instance_valid(watched) else me
+	if not alive and is_instance_valid(watched) and watched != me:
+		var others := sim.actors.filter(func(a: Actor) -> bool: return a != me and a.in_match()).size()
+		var hint := others > 1 and choosing and not Device.touch
+		var now := [watched.id, hint, Bindings.device, Bindings.version]
+		if now != _said:
+			_said = now
+			_notes.watching(watched.title, Bindings.fill(tr("Next: {fire}   Back: {aim}")) if hint else "")
 	if alive:
 		_crosshair.update(me, dt)
 		_vitals.most = me.max_hp()

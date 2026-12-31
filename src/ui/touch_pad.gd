@@ -11,6 +11,7 @@ signal jump
 signal fire
 signal egg
 signal pause
+signal other(way: int)
 
 const Part := preload("res://src/ui/hud/hud_part.gd")
 const REACH := 78.0
@@ -21,6 +22,14 @@ const BUTTONS := {
 	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(342, 300), 38.0],
 	"duck": [Vector2(362, 192), 36.0], "run": [Vector2(448, 246), 36.0], "pause": [Vector2(232, 44), 26.0]}
 
+const WATCH := {"prev": -1, "next": 1} # beside the name of the one who is watched
+
+var watching := false:             # only choosing whom to watch
+	set(on):
+		watching = on
+		_base.visible = not on
+		_knob.visible = not on
+		_buttons.queue_redraw()
 var stick := Vector2.ZERO          # x right, y forward
 var aiming := false                # these three stay on until tapped again
 var ducking := false
@@ -69,6 +78,8 @@ func held(role: String) -> bool:
 	return _roles.values().has(role)
 
 func centre(b: String) -> Vector2:
+	if WATCH.has(b):
+		return Vector2(size.x * 0.5 + WATCH[b] * 250.0, size.y - 84)
 	var d: Vector2 = BUTTONS[b][0]
 	return Vector2(size.x - _inset.y - d.x, d.y if b == "pause" else size.y - d.y)
 
@@ -85,6 +96,14 @@ func _input(ev: InputEvent) -> void:
 
 func _press(finger: int, at: Vector2) -> void:
 	_release(finger)
+	if watching:
+		for w in WATCH:
+			if at.distance_to(centre(w)) < 58.0:
+				other.emit(WATCH[w])
+				return
+		if at.distance_to(centre("pause")) < 40.0:
+			pause.emit()
+		return
 	var b := _button_at(at)
 	var slot: int = slot_at.call(at) if slot_at.is_valid() else -1
 	if b != "":
@@ -168,7 +187,9 @@ func _draw_knob() -> void:
 
 func _draw_buttons() -> void:
 	var p := UiPaint.new()
-	for b in BUTTONS:
+	for b in (["prev", "next", "pause"] if watching else []):
+		button(p, b, centre(b), 26.0 if b == "pause" else 42.0)
+	for b in (BUTTONS if not watching else {}):
 		button(p, b, centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming) or (b == "duck" and ducking) or (b == "run" and running))
 	p.flush(_buttons)
 

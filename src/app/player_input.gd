@@ -4,12 +4,16 @@ extends Node
 
 signal pause
 signal skip
+signal other(way: int)       # only watching: the next one or the one before
 
 const KINDS := {"wall": Rules.Kind.WALL, "ramp": Rules.Kind.RAMP, "deck": Rules.Kind.DECK}
 const DEAD := 0.16           # of a stick
 const TURN := Vector2(3.4, 2.3) # radians per second with a stick pushed all the way
 
+const SWIPE := 0.06          # seconds of finger movement that count as one swipe
+
 var active := false
+var watching := false        # out of the match: nothing is steered any more
 var yaw := 0.0
 var pitch := 0.0
 var zoom := 1.0              # field of view relative to normal; slows the mouse while aiming
@@ -27,22 +31,32 @@ var build_mode := false      # shared buttons build instead of shooting
 var _piece := Rules.Kind.WALL # what was built last
 var _ducked := false         # controller, or by choice: stays down until pressed again
 var _runs := false           # controller: until the stick is let go
+var _way := 0.0             # how far the finger went within the last moment
+var _swiped := 0            # when it last moved
 var _pulled := {}            # triggers that are down
 
 func use_pad(p: TouchPad) -> void:
 	pad = p
-	p.looked.connect(func(by: Vector2): _look(by * 0.0052 * Menus.setting("touch") * slow))
+	p.looked.connect(_swipe)
 	p.build.connect(_build)
 	p.weapon.connect(func(i: int): _weapon = i)
 	p.reload.connect(func(): _reload = true)
 	p.jump.connect(func(): _jump = true)
 	p.fire.connect(func(): _fire = true)
 	p.egg.connect(func(): _egg = true)
+	p.other.connect(func(way: int): other.emit(way))
 
 func reset(facing: float) -> void:
 	yaw = facing
 	pitch = 0.0
+	watching = false
+	pad.watching = false
 	_clear()
+
+func watch() -> void:
+	set_active(false)
+	watching = true
+	pad.watching = true
 
 func _clear() -> void:
 	building = Rules.Kind.NONE
@@ -76,6 +90,14 @@ func _look(by: Vector2) -> void:
 	yaw = wrapf(yaw - by.x * zoom, -PI, PI)
 	pitch = clampf(pitch - by.y * zoom * (-1.0 if Menus.setting("invert_y") else 1.0), -1.3, 1.3)
 
+## The further a finger goes in a moment, the more every bit of it turns: small movements aim, a wide swipe turns round.
+func _swipe(by: Vector2) -> void:
+	var now := Time.get_ticks_usec()
+	_way = _way * exp(-(now - _swiped) / 1e6 / SWIPE) + by.length()
+	_swiped = now
+	var fast := smoothstep(200.0, 1700.0, _way / SWIPE)
+	_look(by * 0.0056 * Menus.setting("touch") * lerpf(slow, 2.8, fast))
+
 func _build(kind: int, on: bool) -> void:
 	if on:
 		building = kind as Rules.Kind
@@ -104,11 +126,25 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		_pulled[c] = r[1]
 	var dev := "pad" if Bindings.of_pad(c) else "keys"
+	if watching:
+		if r[1]:
+			_choose_other(c, dev, ev)
+		return
 	for a in Bindings.table(dev):
 		if Bindings.code(dev, a) == c and (not r[1] or _means(dev, a, c)):
 			_act(a, r[1], dev)
 			if a == "build": # the next action in the list must not see the new mode
 				return
+
+func _choose_other(c: int, dev: String, ev: InputEvent) -> void:
+	if ev.is_echo():
+		return
+	if c == Bindings.code(dev, "pause"):
+		pause.emit()
+	elif ev.is_action("ui_left") or c in [Bindings.code(dev, "aim"), Bindings.code(dev, "prev"), Bindings.code(dev, "left")]:
+		other.emit(-1)
+	elif ev.is_action("ui_right") or c in [Bindings.code(dev, "fire"), Bindings.code(dev, "next"), Bindings.code(dev, "right"), Bindings.code(dev, "jump")]:
+		other.emit(1)
 
 ## In building mode a shared button builds, otherwise it does the other thing.
 func _means(dev: String, a: String, c: int) -> bool:
@@ -189,7 +225,7 @@ func command(me: Actor) -> Command:
 	var c := Command.new()
 	c.yaw = yaw
 	c.pitch = pitch
-	if not active:
+	if not active or watching:
 		return c
 	c.move = Vector2(float(_held("right")) - float(_held("left")), float(_held("forward")) - float(_held("back")))
 	var stick := _stick(true)

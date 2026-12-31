@@ -39,6 +39,7 @@ func _ready() -> void:
 	input.use_pad(_pad)
 	input.pause.connect(pause)
 	input.skip.connect(_skip)
+	input.other.connect(_watch_other)
 	Input.joy_connection_changed.connect(func(id: int, on: bool):
 		Bindings.version += 1
 		Bindings.menu_buttons()
@@ -221,12 +222,13 @@ func leave() -> void:
 	input.set_active(false)
 	menus.open("home")
 
-func _finish() -> void:
-	input.set_active(false)
-	var won := session.me.place == 1
+func _count(won: bool) -> void:
 	Prefs.put("matches", Prefs.value("matches", 0) + 1)
 	if won:
 		Prefs.put("wins", Prefs.value("wins", 0) + 1)
+
+func _finish() -> void:
+	input.set_active(false)
 	var s := session
 	await get_tree().create_timer(1.6).timeout
 	if s == session and playing:
@@ -256,30 +258,59 @@ func _on_event(e: Dictionary) -> void:
 			if e.actor == watched.id:
 				_watch_next(e.by)
 			if e.actor == session.me.id and not _bots_only:
-				_finish()
+				_count(false)
+				if _together():
+					_look_on()
+				else:
+					_finish()
 		"over":
 			if session is HostSession:
 				lan.set_busy(false)
-			if e.winner == session.me.id and not _bots_only:
-				_finish()
-			elif _bots_only:
+			if _bots_only:
 				_again()
+			elif e.winner == session.me.id:
+				_count(true)
+				_finish()
+			elif _together():
+				_finish()
 
 func _again() -> void:
 	await get_tree().create_timer(3.0).timeout
 	play()
 
+## Out, but the match of the others goes on: from now on the controls choose whom to watch.
+func _look_on() -> void:
+	input.watch()
+	var s := session
+	await get_tree().create_timer(1.6).timeout
+	if s == session and playing and not s.sim.over and not menus.visible:
+		input.set_active(true)
+
 func _watch_next(by: int) -> void:
 	# stay a moment with the one who fell
+	var fallen := watched
 	await get_tree().create_timer(1.4).timeout
-	if by >= 0 and session.sim.actors[by].alive:
-		watched = session.sim.actors[by]
+	if watched != fallen: # somebody else was chosen meanwhile, or it is another match
+		return
+	if by >= 0 and session.sim.actors[by].in_match():
+		_watch(session.sim.actors[by])
 	else:
-		for a in session.sim.actors:
-			if a.alive:
-				watched = a
-				break
-	hud.watch(watched)
+		_watch_other(1)
+
+func _watch(a: Actor) -> void:
+	watched = a
+	_waiting = 0.0
+	hud.watch(a)
+
+## The next one who is still in the match, in either direction.
+func _watch_other(way: int) -> void:
+	var all := session.sim.actors
+	for i in range(1, all.size() + 1):
+		var a := all[posmod(watched.id + way * i, all.size())]
+		if a.in_match() and a != session.me:
+			if a != watched:
+				_watch(a)
+			return
 
 ## ---- every tick, every frame ----
 func _physics_process(dt: float) -> void:
@@ -309,6 +340,7 @@ func _process(dt: float) -> void:
 	else:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt, instead)
 	hud.building = input.preview()
+	hud.choosing = input.watching
 	if input.active and (Device.touch or Bindings.device == "pad"):
 		input.slow = _near_opponent()
 	if input.mouse_lost() or _slept():

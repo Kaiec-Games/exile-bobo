@@ -56,6 +56,7 @@ var _pickups: Array[Plate] = []
 var _banner := Plate.new()
 var _water := Plate.new()
 var _watch := Plate.new()
+var _keys := Plate.new()          # which buttons choose somebody else to watch
 var _net := Plate.new()
 
 func _init() -> void:
@@ -87,7 +88,9 @@ func _init() -> void:
 	_watch.size_px = 24
 	_net.height = 46
 	_net.size_px = 25
-	for p in [_banner, _water, _watch, _net]:
+	_keys.height = 30
+	_keys.size_px = 17
+	for p in [_banner, _water, _watch, _keys, _net]:
 		add_child(p)
 	resized.connect(layout)
 
@@ -104,7 +107,8 @@ func layout() -> void:
 	_banner.position = Vector2(size.x * 0.5, size.y * 0.19)
 	_water.position = Vector2(size.x * 0.5, size.y * 0.19 + 66)
 	_net.position = Vector2(size.x * 0.5, size.y * 0.42)
-	_watch.position = Vector2(size.x * 0.5, size.y - 70)
+	_watch.position = Vector2(size.x * 0.5, size.y - 84)
+	_keys.position = Vector2(size.x * 0.5, size.y - 36)
 
 func feed(s: String, mine: bool) -> void:
 	# older lines move down; the newest is on top
@@ -141,7 +145,10 @@ func network(s: String) -> void:
 		_net.say(s)
 		_net.visible = s != ""
 
-func watching(who: String) -> void:
+func watching(who: String, keys: String) -> void:
+	if keys != (_keys.text if _keys.visible else ""):
+		_keys.say(keys)
+		_keys.visible = keys != ""
 	var s := tr("Watching %s") % who
 	if not _watch.visible or _watch.text != s:
 		_watch.say(s)
