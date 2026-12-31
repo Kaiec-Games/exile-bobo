@@ -56,6 +56,20 @@ func go() -> void:
 	await wait(0.7)
 	await shot("touch_1_run")
 	check("walks %.1f m and turns %.2f" % [from.distance_to(me.position), m.input.yaw - yaw], from.distance_to(me.position) > 1.0 and m.input.yaw != yaw)
+	# browsers report the way between two fingers as movement: both only tremble here
+	var still: float = m.input.yaw
+	for i in 6:
+		drag(0, Vector2(200 + i % 2, 470), Vector2(-700, 170))
+		drag(1, Vector2(954, 300 + i % 2), Vector2(700, -170))
+		await process_frame
+	check("a thumb on the stick does not move the camera: %.3f" % absf(angle_difference(still, m.input.yaw)), absf(angle_difference(still, m.input.yaw)) < 0.05 and absf(m.input.pitch) < 0.2)
+	still = m.input.yaw
+	m._pad._roles[5] = "egg"
+	drag(5, Vector2(80, 340), Vector2.ZERO)
+	drag(5, Vector2(180, 340), Vector2(100, 0))
+	await process_frame
+	check("nor does one that slips off the egg button", m.input.yaw == still)
+	m._pad._roles.erase(5)
 	# the same 240 units: slowly for aiming, then as one swipe
 	var turns := []
 	for speed in [120.0, 480.0, 2000.0]:

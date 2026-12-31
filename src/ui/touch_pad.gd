@@ -37,6 +37,7 @@ var ducking := false
 var running := false
 var slot_at := Callable()          # position -> weapon slot or -1, from the HUD
 var _roles := {}                   # finger -> button name, "stick" or "look"
+var _last := {}                    # finger -> where it was
 var _origin := Vector2.ZERO
 var _inset := Vector2.ZERO
 var _buttons := Part.new()
@@ -91,11 +92,16 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventScreenTouch:
 		if ev.pressed and not ev.canceled:
+			_last[ev.index] = ev.position
 			_press(ev.index, ev.position)
 		else:
+			_last.erase(ev.index)
 			_release(ev.index)
 	elif ev is InputEventScreenDrag:
-		_drag(ev.index, ev.position, ev.relative)
+		# not ev.relative: in browsers it mixes up two fingers, and the camera jumps from one to the other
+		var by: Vector2 = ev.position - _last.get(ev.index, ev.position)
+		_last[ev.index] = ev.position
+		_drag(ev.index, ev.position, by)
 
 func _press(finger: int, at: Vector2) -> void:
 	_release(finger)
@@ -147,7 +153,7 @@ func _release(finger: int) -> void:
 
 func _drag(finger: int, at: Vector2, by: Vector2) -> void:
 	match _roles.get(finger, ""):
-		"": pass
+		"", "egg": pass # the egg button is under the thumb that walks
 		"stick":
 			var v := (at - _origin) / REACH
 			if v.length() > 1.0: # the stick follows a thumb that wanders off
