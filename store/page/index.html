@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1830">
+<title>Exile Dodo</title>
+<link rel="icon" href="/icon.png">
+<style>
+@font-face { font-family: Fredoka; src: url(/fredoka.ttf); font-weight: 300 700; }
+@font-face { font-family: Luckiest; src: url(/luckiest_guy.ttf); }
+:root { --ink: #0d1830; --card: #17264a; --line: #2b3d6b; --paper: #fff6e0; --soft: #b4c3e6; --brass: #ffc95c; --coral: #ff6b57; --teal: #35c9c4; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html[lang=de] [lang=en], html[lang=en] [lang=de] { display: none; }
+body { font: 400 17px/1.5 Fredoka, system-ui, sans-serif; color: var(--paper); background: var(--ink); }
+a { color: inherit; }
+.hero { height: clamp(190px, 33vw, 430px); background: url(/hero.jpg) 78% 40% / cover; -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent); }
+main { max-width: 1120px; margin: -34px auto 0; padding: 0 20px 56px; position: relative; display: grid; gap: 36px; }
+.head { display: grid; grid-template-columns: 96px 1fr; gap: 4px 18px; align-items: center; }
+.head img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 20px #0008; }
+h1 { font: 400 clamp(34px, 8vw, 54px)/1 Luckiest, Fredoka, sans-serif; color: var(--brass); padding-top: .12em; }
+.by { color: var(--teal); font-weight: 500; }
+h2 { font-size: 23px; font-weight: 600; margin-bottom: 12px; }
+.facts { display: flex; list-style: none; padding: 0; margin: 22px 0; }
+.facts li { flex: 1; text-align: center; font-size: 14px; line-height: 1.3; color: var(--soft); padding: 2px 6px; }
+.facts li + li { border-left: 1px solid var(--line); }
+.facts b { display: block; font-size: 18px; font-weight: 600; color: var(--paper); white-space: nowrap; }
+.get { display: block; text-align: center; text-decoration: none; padding: 15px 24px; border-radius: 16px; font-size: 21px; font-weight: 600; color: #2a0f0a; background: linear-gradient(#ffa06b, var(--coral)); }
+.get:active { filter: brightness(.88); }
+.small { display: block; text-align: center; padding: 14px 8px 0; color: var(--soft); font-size: 15px; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 8px; }
+.shots { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -20px; padding: 0 20px 10px; scroll-padding: 20px; }
+.shots img { height: clamp(130px, 36vw, 235px); aspect-ratio: 20 / 9; border-radius: 14px; scroll-snap-align: start; background: var(--card); }
+.text p + p { margin-top: 12px; }
+.text, ol { max-width: 64ch; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.tags span { border: 1px solid var(--line); border-radius: 99px; padding: 4px 13px; font-size: 15px; color: var(--soft); }
+ol { padding-left: 1.3em; display: grid; gap: 8px; }
+ol ::marker { color: var(--brass); font-weight: 600; }
+.pass { background: var(--card); border-radius: 22px; padding: 22px; text-align: center; }
+.pass svg { display: block; width: 100%; max-width: 270px; margin: 0 auto 14px; border-radius: 14px; }
+.pass p { color: var(--soft); font-size: 16px; }
+.url { display: block; margin-top: 10px; font-weight: 600; font-size: 17px; color: var(--brass); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+section { min-width: 0; }
+@media (min-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr) 320px; gap: 40px 48px; margin-top: -50px; }
+  main > * { grid-column: 1; }
+  .pass { grid-column: 2; grid-row: 1 / span 3; align-self: start; position: sticky; top: 24px; }
+  .head { grid-template-columns: 132px 1fr; } .head img { width: 132px; height: 132px; border-radius: 28px; }
+  .buy { display: flex; align-items: center; gap: 22px; } .get { padding-inline: 44px; } .small { padding: 0; text-align: left; }
+  .facts { max-width: 560px; }
+}
+</style>
+</head>
+<body>
+<div class="hero"></div>
+<main>
+<section>
+  <div class="head"><img src="/icon.png" alt=""><div><h1>Exile Dodo</h1><div class="by">Kaiec Games</div></div></div>
+  <ul class="facts">
+    <li><b>{{VERSION}}</b><span lang="de">Version</span><span lang="en">version</span></li>
+    <li><b>{{SIZE}} MB</b><span lang="de">Download</span><span lang="en">download</span></li>
+    <li><b><span lang="de">1 bis 8</span><span lang="en">1 to 8</span></b><span lang="de">im selben WLAN</span><span lang="en">in one Wi-Fi</span></li>
+  </ul>
+  <div class="buy">
+    <a class="get" href="/Exile-Dodo.apk"><span lang="de">Herunterladen</span><span lang="en">Download</span></a>
+    <!--small--><a class="small" href="/Exile-Dodo-arm64.apk"><span lang="de">Kleinere Fassung, {{SMALL}} MB, nur für 64-Bit-Handys</span><span lang="en">Smaller file, {{SMALL}} MB, 64-bit phones only</span></a><!--/small-->
+  </div>
+</section>
+<section class="shots" tabindex="0" aria-label="Screenshots">
+  <img src="/shot1.jpg" alt=""><img src="/shot2.jpg" alt=""><img src="/shot3.jpg" alt=""><img src="/shot4.jpg" alt=""><img src="/shot5.jpg" alt=""><img src="/shot6.jpg" alt="">
+</section>
+<section class="text">
+  <h2 lang="de">Über dieses Spiel</h2><h2 lang="en">About this game</h2>
+  <div lang="de">
+    <p>Acht bewaffnete Dodos auf einer Insel, die langsam im Meer versinkt. Sammle Waffen und Holz, baue dich nach oben und bleib als Letzter übrig.</p>
+    <p>Jeder Dodo hat ein Ei. Wirst du besiegt, schlüpfst du daraus als Küken und spielst weiter. Ohne Ei bist du ausgestorben. Versteck deins also gut, oder trag die Eier der anderen davon. Wer ein Ei trägt, ist langsamer und kann weder schießen noch bauen.</p>
+    <p>Allein gegen den Computer oder mit bis zu acht Geräten im selben WLAN: Handys, Computer und Steam Deck gemischt.</p>
+  </div>
+  <div lang="en">
+    <p>Eight armed dodos on an island that slowly sinks into the sea. Collect weapons and timber, build your way up and be the last one left.</p>
+    <p>Every dodo has one egg. Knocked out, you hatch from it as a chick and play on. Without an egg you are extinct. So hide yours well, or carry off the eggs of others. Carrying an egg makes you slower, and you can neither shoot nor build.</p>
+    <p>Alone against the computer or with up to eight devices in the same Wi-Fi: phones, computers and Steam Deck in any mix.</p>
+  </div>
+  <div class="tags" lang="de"><span>Keine Werbung</span><span>Kein Konto</span><span>Kein Tracking</span><span>Ohne Internet</span><span>Touch und Controller</span></div>
+  <div class="tags" lang="en"><span>No ads</span><span>No account</span><span>No tracking</span><span>No internet needed</span><span>Touch and controller</span></div>
+</section>
+<section>
+  <h2 lang="de">So installierst du es</h2><h2 lang="en">How to install it</h2>
+  <ol lang="de"><li>Tippe auf „Herunterladen“. Warnt der Browser vor der Datei, wähle „Trotzdem herunterladen“.</li><li>Öffne die fertige Datei und erlaube dem Browser, Apps zu installieren.</li><li>Zum gemeinsamen Spielen öffnen alle im Spiel „Lokales Netz“. Alle brauchen Version {{VERSION}}.</li></ol>
+  <ol lang="en"><li>Tap “Download”. If the browser warns about the file, choose “Download anyway”.</li><li>Open the finished file and allow the browser to install apps.</li><li>To play together, everyone opens “Local network” in the game. All need version {{VERSION}}.</li></ol>
+</section>
+<aside class="pass">
+  <h2 lang="de">Weitergeben</h2><h2 lang="en">Pass it on</h2>
+  {{QR}}
+  <p lang="de">Mit der Kamera scannen. Das Handy muss im selben WLAN sein.</p><p lang="en">Scan with the camera. The phone has to be in the same Wi-Fi.</p>
+  <span class="url">{{URL}}</span>
+</aside>
+</main>
+</body>
+</html>

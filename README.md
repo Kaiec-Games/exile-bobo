@@ -27,6 +27,8 @@ The normal Linux build notices when it runs on a Steam Deck: full screen at 1280
 
 `./build.sh` puts finished builds into `dist/`. `./deck.sh` builds the Linux version and copies it over SSH to a Steam Deck, into `~/Games/Exile-Dodo`; it expects an SSH host named `deck`.
 
+`./share.sh` shows a download page for the Android version in the local network, with a QR code to scan. It runs until Ctrl+C.
+
 All models, sounds and music are made in this repository: models by Blender scripts in `tools/blender`, sound in code. Fonts: Fredoka (SIL OFL 1.1) and Luckiest Guy (Apache 2.0).
 
 ## License
