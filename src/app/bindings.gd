@@ -9,12 +9,12 @@ enum { KEY, MOUSE, BUTTON, TRIGGER }
 const ACTIONS := [
 	["forward", "Forward"], ["back", "Backward"], ["left", "Left"], ["right", "Right"], ["jump", "Jump"], ["run", "Run"], ["duck", "Duck"],
 	["fire", "Shoot or strike"], ["aim", "Aim"], ["reload", "Reload"], ["egg", "Egg"], ["hook", "Hook"], ["rattler", "Rattler"], ["horn", "Blunderhorn"],
-	["glass", "Longglass"], ["prev", "Previous weapon"], ["next", "Next weapon"], ["wall", "Wall"], ["ramp", "Ramp"], ["deck", "Floor"],
+	["glass", "Longglass"], ["bomb", "Bombs"], ["prev", "Previous weapon"], ["next", "Next weapon"], ["wall", "Wall"], ["ramp", "Ramp"], ["deck", "Floor"],
 	["build", "Building mode"], ["pause", "Pause"], ["skip", "Skip a practice step"]]
 const BUILDING := ["wall", "ramp", "deck"]
 const ALONE := ["build", "pause"]                       # must work in both modes, so they share with nothing
 const STICK_ONLY := ["forward", "back", "left", "right"] # on a controller this is a stick
-const WEAPONS := ["hook", "rattler", "horn", "glass"]
+const WEAPONS := ["hook", "rattler", "horn", "glass", "bomb"]
 
 const M := MOUSE
 const B := BUTTON
@@ -25,22 +25,22 @@ const PRESETS := {
 	"keys": {
 		"standard": {"forward": KEY_W * 8, "back": KEY_S * 8, "left": KEY_A * 8, "right": KEY_D * 8, "jump": KEY_SPACE * 8, "run": KEY_SHIFT * 8, "duck": KEY_C * 8,
 			"fire": MOUSE_BUTTON_LEFT * 8 + M, "aim": MOUSE_BUTTON_RIGHT * 8 + M, "reload": KEY_R * 8, "egg": KEY_G * 8,
-			"hook": KEY_1 * 8, "rattler": KEY_2 * 8, "horn": KEY_3 * 8, "glass": KEY_4 * 8, "prev": MOUSE_BUTTON_WHEEL_UP * 8 + M, "next": MOUSE_BUTTON_WHEEL_DOWN * 8 + M,
+			"hook": KEY_1 * 8, "rattler": KEY_2 * 8, "horn": KEY_3 * 8, "glass": KEY_4 * 8, "bomb": KEY_5 * 8, "prev": MOUSE_BUTTON_WHEEL_UP * 8 + M, "next": MOUSE_BUTTON_WHEEL_DOWN * 8 + M,
 			"wall": KEY_Q * 8, "ramp": KEY_E * 8, "deck": KEY_F * 8, "build": 0, "pause": KEY_P * 8, "skip": KEY_N * 8},
 		"builder": {"forward": KEY_W * 8, "back": KEY_S * 8, "left": KEY_A * 8, "right": KEY_D * 8, "jump": KEY_SPACE * 8, "run": KEY_SHIFT * 8, "duck": KEY_CTRL * 8,
 			"fire": MOUSE_BUTTON_LEFT * 8 + M, "aim": MOUSE_BUTTON_RIGHT * 8 + M, "reload": KEY_R * 8, "egg": KEY_E * 8,
-			"hook": KEY_F * 8, "rattler": KEY_1 * 8, "horn": KEY_2 * 8, "glass": KEY_3 * 8, "prev": MOUSE_BUTTON_WHEEL_UP * 8 + M, "next": MOUSE_BUTTON_WHEEL_DOWN * 8 + M,
+			"hook": KEY_F * 8, "rattler": KEY_1 * 8, "horn": KEY_2 * 8, "glass": KEY_3 * 8, "bomb": KEY_4 * 8, "prev": MOUSE_BUTTON_WHEEL_UP * 8 + M, "next": MOUSE_BUTTON_WHEEL_DOWN * 8 + M,
 			"wall": KEY_Z * 8, "ramp": KEY_C * 8, "deck": KEY_X * 8, "build": KEY_Q * 8, "pause": KEY_P * 8, "skip": KEY_N * 8}},
 	"pad": {
 		# the triggers and shoulder buttons build while the building mode is on
 		"builder": {"jump": JOY_BUTTON_A * 8 + B, "run": JOY_BUTTON_LEFT_STICK * 8 + B, "duck": JOY_BUTTON_RIGHT_STICK * 8 + B,
 			"fire": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "aim": JOY_AXIS_TRIGGER_LEFT * 8 + T, "reload": JOY_BUTTON_X * 8 + B, "egg": JOY_BUTTON_DPAD_DOWN * 8 + B,
-			"hook": JOY_BUTTON_Y * 8 + B, "rattler": 0, "horn": 0, "glass": 0, "prev": JOY_BUTTON_LEFT_SHOULDER * 8 + B, "next": JOY_BUTTON_RIGHT_SHOULDER * 8 + B,
+			"hook": JOY_BUTTON_Y * 8 + B, "rattler": 0, "horn": 0, "glass": 0, "bomb": 0, "prev": JOY_BUTTON_LEFT_SHOULDER * 8 + B, "next": JOY_BUTTON_RIGHT_SHOULDER * 8 + B,
 			"wall": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "ramp": JOY_AXIS_TRIGGER_LEFT * 8 + T, "deck": JOY_BUTTON_LEFT_SHOULDER * 8 + B,
 			"build": JOY_BUTTON_B * 8 + B, "pause": JOY_BUTTON_START * 8 + B, "skip": JOY_BUTTON_BACK * 8 + B},
 		"direct": {"jump": JOY_BUTTON_A * 8 + B, "run": JOY_BUTTON_LEFT_STICK * 8 + B, "duck": JOY_BUTTON_B * 8 + B,
 			"fire": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "aim": JOY_AXIS_TRIGGER_LEFT * 8 + T, "reload": JOY_BUTTON_X * 8 + B, "egg": JOY_BUTTON_DPAD_DOWN * 8 + B,
-			"hook": JOY_BUTTON_Y * 8 + B, "rattler": 0, "horn": 0, "glass": 0, "prev": JOY_BUTTON_LEFT_SHOULDER * 8 + B, "next": JOY_BUTTON_RIGHT_SHOULDER * 8 + B,
+			"hook": JOY_BUTTON_Y * 8 + B, "rattler": 0, "horn": 0, "glass": 0, "bomb": 0, "prev": JOY_BUTTON_LEFT_SHOULDER * 8 + B, "next": JOY_BUTTON_RIGHT_SHOULDER * 8 + B,
 			"wall": JOY_BUTTON_DPAD_LEFT * 8 + B, "ramp": JOY_BUTTON_DPAD_UP * 8 + B, "deck": JOY_BUTTON_DPAD_RIGHT * 8 + B,
 			"build": 0, "pause": JOY_BUTTON_START * 8 + B, "skip": JOY_BUTTON_BACK * 8 + B}}}
 const PRESET_NAMES := {"keys": [["standard", "Standard"], ["builder", "Builder"]], "pad": [["builder", "Builder"], ["direct", "Direct"]]}

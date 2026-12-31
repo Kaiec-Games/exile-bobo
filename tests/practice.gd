@@ -117,6 +117,7 @@ func go() -> void:
 	await shot("p_07_horn")
 	await shoot(2, 1); done("horn")
 	await shoot(3, 5, true); await shot("p_08_glass"); done("glass")
+	await shoot(4, 1); await shot("p_09_bomb"); done("bomb")
 	cmd = Command.new()
 	await walk_to(sim.at(Vector2(9, -3)), 1.0, 6.0)
 	for k in [Rules.Kind.WALL, Rules.Kind.DECK, Rules.Kind.RAMP]:

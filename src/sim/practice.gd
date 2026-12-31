@@ -17,7 +17,7 @@ const NEAR := 2.6
 ## id, how often, mark on the ground
 const STEPS := [
 	["walk", 1, Vector2(0, 34)], ["run", 1, Vector2(0, 18)], ["jump", 1, Vector2(0, 7)], ["duck", 1, Vector2(0, -2)],
-	["hook", 3, Vector2(-10, -4)], ["rattler", 8, null], ["horn", 2, null], ["glass", 2, null], ["build", 3, null],
+	["hook", 3, Vector2(-10, -4)], ["rattler", 8, null], ["horn", 2, null], ["glass", 2, null], ["bomb", 2, null], ["build", 3, null],
 	["lay", 1, null], ["kick", 3, null], ["carry", 1, Vector2(24, 4)], ["steal", 1, Vector2(12, -9)], ["stomp", 1, Vector2(13, 3)],
 	["hatch", 1, null], ["free", 0, null]]
 
@@ -91,11 +91,12 @@ func at(p: Vector2) -> Vector3:
 func _supply() -> void:
 	if me.chick:
 		return
-	for i in 4:
+	for i in Rules.WEAPONS.size():
 		if me.tiers[i] == 0:
 			me.tiers[i] = 1
 			me.ammo[i] = Rules.WEAPONS[i].mag
 	me.spare = Rules.GLASS_SHOTS
+	me.ammo[Rules.Weapon.BOMB] = Rules.WEAPONS[Rules.Weapon.BOMB].mag
 	me.timber = maxi(me.timber, 100)
 
 func _stand(a: Actor) -> void:
@@ -212,6 +213,10 @@ func _on_event(e: Dictionary) -> void:
 			var w: int = {"rattler": 1, "horn": 2, "glass": 3}[id()]
 			# one shot of the horn is many pellets
 			if me.weapon == w and _last_hit != tick and (w != 3 or me.aiming):
+				_last_hit = tick
+				_add()
+		["bomb", "hit"]:
+			if e.get("weapon", -1) == Rules.Weapon.BOMB and _last_hit != tick:
 				_last_hit = tick
 				_add()
 		["build", "built"]:

@@ -6,7 +6,7 @@ extends Node3D
 const PIECES := {Rules.Kind.WALL: preload("res://assets/pieces/wall.glb"), Rules.Kind.RAMP: preload("res://assets/pieces/ramp.glb"), Rules.Kind.DECK: preload("res://assets/pieces/deck.glb")}
 const BUOY := preload("res://assets/props/crate.glb")
 const SIGNS := {"armor": preload("res://assets/props/shield.glb"), "health": preload("res://assets/props/cross.glb"), "timber": preload("res://assets/props/log.glb"),
-	"weapon1": preload("res://assets/actors/rattler.glb"), "weapon2": preload("res://assets/actors/horn.glb"), "weapon3": preload("res://assets/actors/glass.glb")}
+	"weapon1": preload("res://assets/actors/rattler.glb"), "weapon2": preload("res://assets/actors/horn.glb"), "weapon3": preload("res://assets/actors/glass.glb"), "weapon4": preload("res://assets/actors/bomb.glb")}
 const PIECE_SHADER := preload("res://src/view/shaders/piece.gdshader")
 const GHOST_SHADER := preload("res://src/view/shaders/ghost.gdshader")
 const SIGN_SHADER := preload("res://src/view/shaders/sign.gdshader")

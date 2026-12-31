@@ -138,6 +138,10 @@ func on_event(e: Dictionary, me: int) -> void:
 			if _crates.has(e.crate):
 				_pickup(_crates[e.crate], e.loot)
 				_crates.erase(e.crate)
+		"blast":
+			_blast(e.at)
+		"bomb_lost":
+			splash(e.at, 0.6)
 		"laid":
 			_ringfx(e.at - Vector3(0, 0.3, 0), Vector3.UP, 1.1, 0.16, 0.35, Look.CLOTH)
 			dust(e.at - Vector3(0, 0.35, 0), 0.8)
@@ -253,6 +257,25 @@ func _fire(actor: int, weapon: int, ends: PackedVector3Array) -> void:
 		if from.y > water_y and p.y < water_y:
 			var cross_at := from.lerp(p, (from.y - water_y) / (from.y - p.y))
 			splash(cross_at, 0.35)
+
+func _blast(at: Vector3) -> void:
+	var p := at + Vector3(0, 0.25, 0)
+	_core(p, 0.9, 0.1, Color("ffd873"))
+	for i in 9:
+		_spike(p, _around(Vector3.UP, 1.4), 0.3, _rng.randf_range(1.6, 2.6), 0.12, Color("ff9a35"))
+	_ringfx(at + Vector3(0, 0.1, 0), Vector3.UP, 4.2, 0.45, 0.4, Look.LAMP)
+	_ringfx(at + Vector3(0, 0.15, 0), Vector3.UP, 2.8, 0.3, 0.5, Look.SAND, 0.06)
+	for i in _n(16.0): # fire turns into smoke
+		var d := _around(Vector3.UP, 1.5)
+		_puff(p + d * 0.4, d * _rng.randf_range(2.0, 6.5), _rng.randf_range(0.35, 0.7), _rng.randf_range(0.25, 0.45), [Color("ffb43a"), Color("ff7a35"), Color("ffd873")][i % 3], -1.0, 4.5)
+	for i in _n(16.0):
+		var d := _around(Vector3.UP, 1.3)
+		_puff(p + d * 0.5, d * _rng.randf_range(1.2, 3.6), _rng.randf_range(0.4, 0.8), _rng.randf_range(0.8, 1.4), Color("5d5a78").lerp(Look.SAND, _rng.randf() * 0.5), -1.4, 2.6, _rng.randf_range(0.05, 0.14))
+	for i in _n(22.0):
+		_fly(p, _around(Vector3.UP, 1.2) * _rng.randf_range(6.0, 13.0), 0.08, _rng.randf_range(0.3, 0.6), _rng.randf_range(0.35, 0.7), [Look.LAMP, Color("ffb43a")][i % 2], 14.0, 1.4)
+	for i in _n(14.0):
+		var s := _rng.randf_range(0.12, 0.28)
+		_bit(p, _around(Vector3.UP, 1.0) * _rng.randf_range(4.0, 9.0), Vector3(s, s * 0.7, s), [Look.DIRT, Look.INK.lightened(0.15), Look.BRASS][i % 3], _rng.randf_range(0.7, 1.2), -0.2)
 
 func _impact(at: Vector3, normal: Vector3, what: String) -> void:
 	if at.y < water_y - 0.05:

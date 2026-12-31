@@ -106,8 +106,8 @@ func tables() -> void:
 func play() -> void:
 	var me: Actor = m.session.me
 	me.timber = 200
-	me.tiers = [1, 1, 1, 0]
-	me.ammo = [0, 28, 5, 0]
+	me.tiers = [1, 1, 1, 0, 0]
+	me.ammo = [0, 28, 5, 0, 0]
 	var from := me.position
 	var yaw: float = m.input.yaw
 	axis(JOY_AXIS_RIGHT_X, 1.0)

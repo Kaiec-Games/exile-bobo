@@ -20,6 +20,7 @@ godot --headless --path . --import                                   # after add
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
 tests/run.sh --headless --fixed-fps 60 -s tests/build.gd             # rules of building: support, collapse, limit
+tests/run.sh --headless --fixed-fps 60 -s tests/bomb.gd              # throwing, trigger, touching, what a blast breaks
 tests/run.sh --headless --fixed-fps 60 -s tests/hurt.gd              # falling, sniper, timber limit
 TW_HOME=$(mktemp -d) tests/run.sh --headless -s tests/profiles.gd    # profiles and outfits
 TW_HOME=$(mktemp -d) tests/run.sh -s tests/wardrobe.gd -- --level=low --seed=7      # choosing a profile and a look

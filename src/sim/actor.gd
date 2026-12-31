@@ -39,10 +39,11 @@ var kills := 0
 var place := 0               # final rank, 0 while still in
 # state only its owner needs
 var timber := 100
-var tiers := [1, 1, 0, 0]
-var ammo := [0, 28, 0, 0]
+var tiers := [1, 1, 0, 0, 0]
+var ammo := [0, 28, 0, 0, 0]
 var spare := 0              # sniper shots besides those loaded
 var _egg_held := false
+var _aim_held := false
 var _shape := CollisionShape3D.new()
 var _cool := 0.0
 var _build_wait := 0.0
@@ -102,8 +103,8 @@ func hatch_from(at: Vector3) -> void:
 	_resize(Rules.CHICK_SIZE)
 	hp = max_hp()
 	armor = 0.0
-	tiers = [1, 0, 0, 0]
-	ammo = [0, 0, 0, 0]
+	tiers = [1, 0, 0, 0, 0]
+	ammo = [0, 0, 0, 0, 0]
 	spare = 0
 	weapon = Rules.Weapon.HOOK
 	aiming = false
@@ -193,7 +194,13 @@ func step(dt: float) -> void:
 	_use_egg(dt)
 	if cmd.weapon >= 0 and not busy():
 		_select(cmd.weapon)
-	aiming = cmd.has(Command.AIM) and weapon != Rules.Weapon.HOOK and not busy()
+	aiming = cmd.has(Command.AIM) and weapon not in [Rules.Weapon.HOOK, Rules.Weapon.BOMB] and not busy()
+	if cmd.has(Command.AIM) and not _aim_held and weapon == Rules.Weapon.BOMB and not busy():
+		sim.tell({"type": "trigger", "actor": id})
+		sim.trigger(self)
+		if not alive: # stood too close
+			return
+	_aim_held = cmd.has(Command.AIM)
 	_duck(dt)
 	in_water = global_position.y + 0.9 * size < sim.tide
 	_walk(dt)
@@ -317,7 +324,7 @@ func _select(i: int) -> void:
 	sim.tell({"type": "weapon", "actor": id, "weapon": i})
 
 func _reload() -> void:
-	if weapon > 0 and reloading <= 0 and ammo[weapon] < Rules.WEAPONS[weapon].mag:
+	if weapon > 0 and weapon != Rules.Weapon.BOMB and reloading <= 0 and ammo[weapon] < Rules.WEAPONS[weapon].mag:
 		if weapon == Rules.Weapon.GLASS and spare <= 0:
 			return
 		reloading = reload_time()
@@ -348,6 +355,10 @@ func _attack() -> void:
 			from = eye()
 	if weapon > 0:
 		ammo[weapon] -= 1
+	if weapon == Rules.Weapon.BOMB:
+		sim.tell({"type": "fire", "actor": id, "weapon": weapon, "ends": PackedVector3Array()})
+		sim.throw_bomb(self, dir)
+		return
 	var spread: float = w.spread * (0.45 if aiming else 1.0) * lerpf(1.0, Rules.DUCK_SPREAD, low) * (1.0 + Vector2(velocity.x, velocity.z).length() * 0.06)
 	if weapon == Rules.Weapon.GLASS:
 		spread = w.spread + Rules.GLASS_WALK * Vector2(velocity.x, velocity.z).length() / Rules.SPEED if aiming else Rules.GLASS_LOOSE
@@ -357,7 +368,7 @@ func _attack() -> void:
 		var d := (dir + Vector3(sim.rng.randfn(0, spread), sim.rng.randfn(0, spread), sim.rng.randfn(0, spread))).normalized()
 		var to: Vector3 = from + d * w.range
 		var late := sim.rewind != null and cmd.seen >= 0
-		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_EGG | (0 if late else Rules.L_ACTOR), self)
+		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_EGG | Rules.L_BOMB | (0 if late else Rules.L_ACTOR), self)
 		if late:
 			var body := sim.rewind.ray(self, sim.actors, from, hit.position if hit else to)
 			hit = body if body else hit
@@ -395,6 +406,12 @@ func _build(dt: float) -> void:
 func take(l: Dictionary) -> Dictionary:
 	match l.type:
 		"weapon":
+			if l.id == Rules.Weapon.BOMB:
+				if ammo[l.id] >= Rules.BOMB_MOST:
+					return {"type": "timber", "amount": add_timber(40)}
+				tiers[l.id] = 1
+				ammo[l.id] = mini(ammo[l.id] + Rules.WEAPONS[l.id].mag, Rules.BOMB_MOST)
+				return l
 			if l.tier > tiers[l.id]:
 				tiers[l.id] = l.tier
 				ammo[l.id] = Rules.WEAPONS[l.id].mag

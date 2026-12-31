@@ -11,6 +11,7 @@ extends Node3D
 ## The key "egg" is the owner's actor id; "out" means finally out, "down" that the egg still has to hatch.
 ##   laying {actor}  laid {egg, actor, at}  egg_taken {egg, actor}  egg_down {egg, actor}  egg_kick {egg, actor, at}
 ##   egg_hurt {egg, hp 0..1, at, by}  egg_lost {egg, how: "tide"|"fall"|"broken", by or -1, at}
+##   trigger {actor}  blast {at, by}  bomb_lost {at}
 ##   left {actor}  a player on another device is gone
 ##   down {actor, by or -1}  hatch {actor, at}  stomp {actor, by}
 
@@ -21,6 +22,7 @@ var rng := RandomNumberGenerator.new()
 var grid: BuildGrid
 var actors: Array[Actor] = []
 var eggs: Array[Egg] = []    # index is the owner's id
+var bombs: Array[Bomb] = []
 var crates := {}            # id -> {pos: Vector3, loot: Dictionary}
 var bot_level := 1          # 0 easy, 1 normal, 2 hard
 var running := false        # false before the start, while paused and after the end
@@ -38,6 +40,8 @@ var quiet := false          # nothing to see or hear while old commands are gone
 var rewind: Rewind          # host of a network match
 var _tide_from := 0.0
 var _next_crate := 1
+var _next_bomb := 1
+var _own_bomb := -1         # who is being hurt by a bomb of their own right now
 var _fallen := -1           # who is being hurt by a fall right now
 var _props := {}            # id -> {body, left}
 
@@ -104,6 +108,9 @@ func _physics_process(dt: float) -> void:
 	for g in eggs:
 		if g.intact():
 			g.step(dt)
+	for b in bombs.duplicate():
+		if b in bombs: # another one may have set it off
+			b.step(dt)
 	for a in actors:
 		if a.hatching > 0 and running:
 			a.hatching -= dt
@@ -237,7 +244,10 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 		damage(a, dmg, by)
 		return
 	if o is Egg:
-		(o as Egg).hurt(dmg, hit.position - by.global_position, by)
+		(o as Egg).hurt(dmg, hit.position - by.global_position, by, by.weapon == Rules.Weapon.GLASS)
+		return
+	if o is Bomb:
+		blast(o as Bomb)
 		return
 	var what := "ground"
 	if o is Piece:
@@ -248,6 +258,88 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 		if by.weapon == 0:
 			_harvest(o.get_meta("prop"), by, hit.position)
 	event.emit({"type": "impact", "at": hit.position, "normal": hit.normal, "what": what, "by": by.id})
+
+## ---- bombs ----
+func throw_bomb(a: Actor, dir: Vector3) -> void:
+	var b := Bomb.new()
+	b.sim = self
+	b.id = _next_bomb
+	_next_bomb += 1
+	b.by = a.id
+	add_child(b)
+	bombs.append(b)
+	var from := a.eye()
+	b.global_position = from
+	b.last_pos = from
+	b.move_and_collide(dir * 0.6 * a.size) # out of the wings, but never through a wall
+	b.velocity = dir * Rules.BOMB_SPEED + Vector3(0, Rules.BOMB_LIFT, 0) + a.velocity * 0.5
+
+## Sets off everything this dodo has thrown.
+func trigger(a: Actor) -> void:
+	for b in bombs.duplicate():
+		if b.by == a.id and b in bombs:
+			blast(b)
+
+func _drop(b: Bomb) -> void:
+	bombs.erase(b)
+	b.collision_layer = 0
+	b.queue_free()
+
+func sink(b: Bomb) -> void:
+	event.emit({"type": "bomb_lost", "at": b.global_position})
+	_drop(b)
+
+func blast(b: Bomb) -> void:
+	var at := b.global_position
+	var by := actors[b.by]
+	_drop(b)
+	event.emit({"type": "blast", "at": at, "by": by.id})
+	var from := at + Vector3(0, 0.35, 0)
+	for a in actors:
+		if a.alive:
+			_blast_actor(a, from, by)
+	for g in eggs:
+		var share := _blast_share(from.distance_to(g.global_position))
+		if g.state == Egg.State.FREE and share > 0:
+			g.hurt(Rules.WEAPONS[Rules.Weapon.BOMB].dmg * share * _cover(from, g.global_position), g.global_position - at, by)
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = Rules.BLAST_PIECES
+	q.shape = s
+	q.transform.origin = at
+	q.collision_mask = Rules.L_PIECE
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 64):
+		grid.hurt(hit.collider as Piece, 999.0)
+	for other in bombs.duplicate():
+		if other in bombs and other.global_position.distance_to(at) < Rules.BLAST_PIECES:
+			blast(other)
+
+static func _blast_share(d: float) -> float:
+	return lerpf(1.0, Rules.BLAST_EDGE, clampf((d - 1.0) / (Rules.BLAST - 1.0), 0, 1)) if d < Rules.BLAST else 0.0
+
+## Ground and scenery hold a blast off, built parts only some of it.
+func _cover(from: Vector3, to: Vector3) -> float:
+	if ray(from, to, Rules.L_WORLD):
+		return 0.0
+	return Rules.BLAST_COVER if ray(from, to, Rules.L_PIECE) else 1.0
+
+func _blast_actor(a: Actor, from: Vector3, by: Actor) -> void:
+	var middle := a.global_position + Vector3(0, a.height() * 0.5, 0)
+	var share := _blast_share(maxf(from.distance_to(middle) - 0.4, 0.0))
+	if share <= 0 or a.safe > 0:
+		return
+	share *= maxf(_cover(from, middle), _cover(from, a.eye()))
+	if share <= 0:
+		return
+	var own := a == by
+	var dmg: float = Rules.WEAPONS[Rules.Weapon.BOMB].dmg * share * (Rules.BLAST_OWN if own else 1.0)
+	if by.bot and not own:
+		dmg *= Rules.BOT_DAMAGE * (1.0 if a.bot else Rules.BOT_DAMAGE_TO_HUMANS[bot_level])
+	a.velocity += (middle - from).normalized() * Rules.SHOVE * share + Vector3(0, 5.0 * share, 0)
+	event.emit({"type": "hit", "actor": a.id, "by": -1 if own else by.id, "damage": dmg, "head": false, "at": middle, "weapon": Rules.Weapon.BOMB})
+	_own_bomb = a.id if own else -1
+	damage(a, dmg, null if own else by)
+	_own_bomb = -1
 
 ## Down from too high. Armor does not help.
 func fell(a: Actor, share: float) -> void:
@@ -284,7 +376,7 @@ func _out(a: Actor, by: Actor) -> void:
 		by.kills += 1
 	if a.egg.intact():
 		a.hatching = Rules.HATCH_TIME
-		event.emit({"type": "down", "actor": a.id, "by": by.id if by else -1, "fell": _fallen == a.id})
+		event.emit({"type": "down", "actor": a.id, "by": by.id if by else -1, "fell": _fallen == a.id, "own": _own_bomb == a.id})
 	if a.global_position.y > tide:
 		add_crate(a.global_position)
 	if a.hatching <= 0:
@@ -293,7 +385,7 @@ func _out(a: Actor, by: Actor) -> void:
 func _extinct(a: Actor, by: Actor) -> void:
 	a.hatching = 0.0
 	a.place = alive_count() + 1
-	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place, "fell": _fallen == a.id})
+	event.emit({"type": "out", "actor": a.id, "by": by.id if by else -1, "place": a.place, "fell": _fallen == a.id, "own": _own_bomb == a.id})
 	if alive_count() == 1 and not over:
 		running = false
 		over = true
@@ -319,7 +411,9 @@ func add_crate(p: Vector3) -> void:
 	var r := rng.randf()
 	var loot := {"type": "timber"}
 	if r < 0.46:
-		loot = {"type": "weapon", "id": [1, 2, 2, 3][rng.randi() % 4], "tier": 1 + int(rng.randf() < 0.45) + int(rng.randf() < 0.15)}
+		loot = {"type": "weapon", "id": [1, 2, 2, 3, 4][rng.randi() % 5], "tier": 1 + int(rng.randf() < 0.45) + int(rng.randf() < 0.15)}
+		if loot.id == Rules.Weapon.BOMB:
+			loot.tier = 1
 	elif r < 0.66:
 		loot = {"type": "armor"}
 	elif r < 0.8:

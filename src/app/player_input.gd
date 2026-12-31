@@ -27,6 +27,7 @@ var _jump := false          # remembered until the next tick, so a short tap is 
 var _reload := false
 var _fire := false
 var _egg := false
+var _trigger := false       # sets off bombs; a tap counts, unlike for aiming
 var build_mode := false      # shared buttons build instead of shooting
 var _piece := Rules.Kind.WALL # what was built last
 var _ducked := false         # controller, or by choice: stays down until pressed again
@@ -44,6 +45,7 @@ func use_pad(p: TouchPad) -> void:
 	p.jump.connect(func(): _jump = true)
 	p.fire.connect(func(): _fire = true)
 	p.egg.connect(func(): _egg = true)
+	p.trigger.connect(func(): _trigger = true)
 	p.other.connect(func(way: int): other.emit(way))
 
 func reset(facing: float) -> void:
@@ -66,6 +68,7 @@ func _clear() -> void:
 	_reload = false
 	_fire = false
 	_egg = false
+	_trigger = false
 	build_mode = false
 	_ducked = false
 	_runs = false
@@ -91,12 +94,13 @@ func _look(by: Vector2) -> void:
 	pitch = clampf(pitch - by.y * zoom * (-1.0 if Menus.setting("invert_y") else 1.0), -1.3, 1.3)
 
 ## The further a finger goes in a moment, the more every bit of it turns: small movements aim, a wide swipe turns round.
+## Thumbs are quick while walking, too, so a usual swipe must not turn much further than expected.
 func _swipe(by: Vector2) -> void:
 	var now := Time.get_ticks_usec()
 	_way = _way * exp(-(now - _swiped) / 1e6 / SWIPE) + by.length()
 	_swiped = now
-	var fast := smoothstep(200.0, 1700.0, _way / SWIPE)
-	_look(by * 0.0056 * Menus.setting("touch") * lerpf(slow, 2.8, fast))
+	var fast := smoothstep(500.0, 2600.0, _way / SWIPE)
+	_look(by * 0.0056 * Menus.setting("touch") * lerpf(slow, 1.9, fast))
 
 func _build(kind: int, on: bool) -> void:
 	if on:
@@ -173,6 +177,7 @@ func _act(a: String, on: bool, dev: String) -> void:
 		return
 	match a:
 		"fire": _fire = true
+		"aim": _trigger = true
 		"jump":
 			_jump = true
 			_ducked = false
@@ -180,7 +185,7 @@ func _act(a: String, on: bool, dev: String) -> void:
 		"egg": _egg = true
 		"prev": _choose(-2)
 		"next": _choose(-3)
-		"hook", "rattler", "horn", "glass": _choose(Bindings.WEAPONS.find(a))
+		"hook", "rattler", "horn", "glass", "bomb": _choose(Bindings.WEAPONS.find(a))
 		"build":
 			build_mode = not build_mode
 			building = Rules.Kind.NONE
@@ -236,7 +241,8 @@ func command(me: Actor) -> Command:
 		c.buttons |= Command.JUMP
 	if _fire or pad.held("fire") or (_held("fire") and not build_mode):
 		c.buttons |= Command.FIRE
-	if pad.aiming or (_held("aim") and not build_mode):
+	pad.bombs = me.weapon == Rules.Weapon.BOMB
+	if pad.aiming or (_held("aim") and not build_mode) or (_trigger and pad.bombs):
 		c.buttons |= Command.AIM
 	if pad.running or _runs or _held("run"):
 		c.buttons |= Command.RUN
@@ -255,11 +261,13 @@ func command(me: Actor) -> Command:
 	_reload = false
 	_fire = false
 	_egg = false
+	_trigger = false
 	return c
 
 func _next_weapon(me: Actor, way: int) -> int:
-	for i in range(1, 4):
-		var w := posmod(me.weapon + way * i, 4)
+	var all := Rules.WEAPONS.size()
+	for i in range(1, all):
+		var w := posmod(me.weapon + way * i, all)
 		if me.tiers[w] > 0:
 			return w
 	return -1

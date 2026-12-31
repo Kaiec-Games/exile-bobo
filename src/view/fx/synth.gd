@@ -21,7 +21,7 @@ const TUNE_B := [[71, 0, 0, 0, 74, 0, 71, 0], [73, 0, 0, 0, 76, 0, 73, 0], [69, 
 const EFFECTS := ["rattler", "horn", "glass", "swing", "weapon", "reload", "reload_end", "dry", "hit_body", "hit_head",
 	"hit_armor", "kill", "hurt", "imp_ground", "imp_prop", "imp_piece", "chop", "build", "break", "pick_weapon",
 	"pick_armor", "pick_health", "pick_timber", "jump", "splash", "step_ground", "step_sand", "step_wood", "step_rock",
-	"step_water", "strain", "plop", "egg_grab", "egg_kick", "egg_crack", "egg_break", "hatch", "squash", "alarm", "extinct", "tide_horn", "out", "win", "lose", "ui_hover", "ui_click", "ui_back"]
+	"step_water", "strain", "plop", "egg_grab", "egg_kick", "egg_crack", "egg_break", "hatch", "squash", "trigger", "blast", "alarm", "extinct", "tide_horn", "out", "win", "lose", "ui_hover", "ui_click", "ui_back"]
 const VOICES := ["v_hop", "v_hurt_a", "v_hurt_b", "v_hurt_c", "v_out", "v_laid", "v_kick", "v_grin", "v_angry", "v_win", "v_talk_a", "v_talk_b", "v_talk_c", "v_cheep"]
 const AMBIENT := ["surf", "wind", "gull_a", "gull_b"]
 
@@ -161,6 +161,19 @@ static func effect(name: String) -> AudioStreamWAV:
 			noise(b, 0.07, 0.9, 0.28, 2200, 250, 80, 2.2, 0.03, 6)
 			drive = 1.8
 			peak = 0.88
+		"trigger":
+			b = buf(0.16)
+			knock(b, 0.0, 760, 0.7, 70)
+			ring(b, 0.045, 0.1, 1760, 0.4, [[1.0, 1.0], [2.0, 0.3]])
+			peak = 0.5
+		"blast":
+			b = buf(1.5)
+			noise(b, 0, 0.05, 1.2, 9000, 3000, 200, 1.0)
+			tone(b, 0, 0.55, 120, 28, 1.3, 1.3, 0.4)
+			noise(b, 0, 0.5, 1.0, 1500, 160, 0, 1.8, 0.002, 71)
+			noise(b, 0.1, 1.35, 0.4, 600, 90, 0, 1.8, 0.06, 72)
+			drive = 2.8
+			peak = 0.95
 		"swing":
 			b = buf(0.24)
 			noise(b, 0, 0.23, 0.9, 500, 3200, 350, 1.6, 0.09, 7)

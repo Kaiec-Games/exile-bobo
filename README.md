@@ -14,7 +14,7 @@ Open the folder in Godot 4.7 and press F5, or run `godot --path .`
 | Left / right mouse button | fire / aim |
 | Q, E, F | build sail (wall), gangway (ramp), raft (floor) |
 | G | egg: lay, pick up, put down |
-| 1-4 or mouse wheel, R | weapon, reload |
+| 1-5 or mouse wheel, R | weapon, reload |
 | Esc, F11 | pause, full screen |
 
 Controllers work too. Every key and button can be changed under Settings > Controls, where there are also presets for keyboard and controller and button names for Switch, Xbox and PlayStation.

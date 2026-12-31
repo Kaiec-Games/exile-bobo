@@ -121,6 +121,9 @@ func think(dt: float) -> void:
 func _fight(dt: float, c: Command, to: Vector3, danger: bool) -> Vector3:
 	var aim := target.global_position + Vector3(0, 1.0, 0) + _err * maxf(0.45, 2.0 - _seen * (0.25 + _skill * 0.6))
 	var d := aim - me.eye()
+	if me.weapon == Rules.Weapon.BOMB: # it falls on the way
+		var t := Vector2(d.x, d.z).length() / Rules.BOMB_SPEED
+		d.y += Rules.GRAVITY * 0.5 * t * t - Rules.BOMB_LIFT * t
 	_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), minf(1.0, (5.0 + _skill * 7.0) * dt))
 	_pitch = lerpf(_pitch, atan2(d.y, Vector2(d.x, d.z).length()), minf(1.0, 10.0 * dt))
 	if _seen > 1.0 - _skill * 0.5 and fmod(_seen, 1.9) < 1.15 and (-Rules.look_basis(_yaw, _pitch).z).angle_to(d) < 0.12:
@@ -172,6 +175,7 @@ func _decide(c: Command) -> void:
 		c.weapon = _choose(dist)
 	elif me.weapon > 0 and me.ammo[me.weapon] < Rules.WEAPONS[me.weapon].mag * 0.5:
 		c.buttons |= Command.RELOAD
+	_watch_bombs(c, p)
 	_look_for_eggs()
 	if _egg_errand(c, p):
 		return
@@ -191,11 +195,32 @@ func _decide(c: Command) -> void:
 
 ## Best weapon it has for this distance; without any it is the hook.
 func _choose(dist: float) -> int:
+	if me.ammo[Rules.Weapon.BOMB] > 0 and dist > 7.0 and dist < 17.0 and sim.rng.randf() < (0.9 if me.weapon == Rules.Weapon.BOMB else 0.12):
+		return Rules.Weapon.BOMB
 	var order := [2, 1, 3] if dist < 13 else ([3, 1, 2] if dist > 34 else [1, 2, 3])
 	for i in order:
 		if me.tiers[i] > 0 and (me.ammo[i] > 0 or i != 3 or me.spare > 0):
 			return i
 	return 0
+
+## Presses the trigger when somebody is close to one of its bombs and it stands far enough away itself.
+func _watch_bombs(c: Command, p: Vector3) -> void:
+	if me.tiers[Rules.Weapon.BOMB] == 0 or me.busy():
+		return
+	var worth := false
+	for b in sim.bombs:
+		if b.by != me.id:
+			continue
+		if b.global_position.distance_to(p) < Rules.BLAST + 0.5:
+			return
+		for a in sim.actors:
+			worth = worth or (a != me and a.alive and a.global_position.distance_to(b.global_position) < 2.6)
+	if not worth or sim.rng.randf() > 0.3 + _skill * 0.5:
+		return
+	if me.weapon == Rules.Weapon.BOMB:
+		c.buttons |= Command.AIM
+	else:
+		c.weapon = Rules.Weapon.BOMB
 
 func _look_for_eggs() -> void:
 	for g in sim.eggs:

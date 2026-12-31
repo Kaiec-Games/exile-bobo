@@ -78,7 +78,7 @@ func arrange(fingers: bool, inset := Vector2.ZERO) -> void:
 		_tide.move(Vector2.ZERO, Vector2(8 + inset.x, 6), 0.75)
 		_vitals.move(Vector2.ZERO, Vector2((8 if sim is Practice else 208) + inset.x, 4), 0.75)
 		_minimap.move(Vector2(1, 0), Vector2(-167 - inset.y, 16), 0.75)
-		_weapons.move(Vector2(0.5, 1), Vector2(-196, -96), 0.8)
+		_weapons.move(Vector2(0.5, 1), Vector2(-252, -96), 0.8)
 	else:
 		for part in [_tide, _vitals, _minimap, _weapons]:
 			part.move()
@@ -163,6 +163,8 @@ func _on_down(e: Dictionary) -> void:
 		_notes.feed(tr("You knocked out %s") % who, true)
 	elif e.by < 0 and e.get("fell", false):
 		_notes.feed(tr("You fell too deep") if e.actor == me.id else tr("%s fell too deep") % who, e.actor == me.id)
+	elif e.by < 0 and e.get("own", false):
+		_notes.feed(tr("Your own bomb knocked you out") if e.actor == me.id else tr("%s was knocked out by an own bomb") % who, e.actor == me.id)
 	elif e.by < 0:
 		_notes.feed(tr("The tide took you") if e.actor == me.id else tr("The tide took %s") % who, e.actor == me.id)
 	elif e.actor == me.id:
@@ -174,7 +176,7 @@ func _on_pickup(l: Dictionary) -> void:
 	match l.type:
 		"weapon":
 			var w: String = tr(Rules.WEAPONS[l.id].name)
-			_notes.pickup(tr("%s (%s)") % [w, tr(Rules.TIER_NAMES[l.tier])], Look.TIERS[l.tier - 1].lightened(0.25))
+			_notes.pickup("+%d %s" % [Rules.WEAPONS[l.id].mag, w] if l.id == Rules.Weapon.BOMB else tr("%s (%s)") % [w, tr(Rules.TIER_NAMES[l.tier])], Look.TIERS[l.tier - 1].lightened(0.25))
 		"armor":
 			_notes.pickup(tr("+%d armor") % l.amount, Look.LOOT.armor.lightened(0.25))
 		"health":

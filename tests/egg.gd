@@ -118,7 +118,7 @@ func go() -> void:
 	sim.damage(a, 999.0, sim.actors[1])
 	check("down, not out", saw("down") == 1 and saw("out") == 0 and not a.alive and sim.alive_count() == 8)
 	await ticks(roundi(Rules.HATCH_TIME * 60) + 3)
-	check("hatches as a chick at the egg", a.alive and a.chick and a.position.distance_to(at) < 1.5 and a.hp == Rules.CHICK_HP and a.tiers == [1, 0, 0, 0])
+	check("hatches as a chick at the egg", a.alive and a.chick and a.position.distance_to(at) < 1.5 and a.hp == Rules.CHICK_HP and a.tiers == [1, 0, 0, 0, 0])
 	sim.damage(a, 999.0, sim.actors[1])
 	check("a fresh chick is safe", a.alive)
 	await ticks(100)

@@ -86,7 +86,7 @@ func go() -> void:
 			m._pad.looked.emit(Vector2(way, 0))
 		turns.append(absf(angle_difference(before, m.input.yaw)))
 	print("      240 units turn %.0f, %.0f and %.0f degrees" % turns.map(func(a): return rad_to_deg(a)))
-	check("a fast swipe turns further", turns[1] > turns[0] * 1.02 and turns[2] > turns[0] * 1.6 and turns[0] < 1.45)
+	check("a fast swipe turns further", turns[1] > turns[0] * 1.02 and turns[2] > turns[0] * 1.25 and turns[2] < 2.3 and turns[0] < 1.45)
 	finger(1, Vector2(960, 300), false)
 	finger(2, pad.centre("jump"), true)
 	await wait(0.15)
@@ -112,8 +112,8 @@ func go() -> void:
 		finger(3, pad.centre(b), false)
 		await wait(0.2)
 		check("%s built" % b, m.session.sim.grid.pieces.size() > had)
-	me.tiers = [1, 2, 1, 1]
-	me.ammo = [0, 20, 5, 5]
+	me.tiers = [1, 2, 1, 1, 0]
+	me.ammo = [0, 20, 5, 5, 0]
 	await wait(0.1)
 	var bar: Control = m.hud._weapons
 	finger(4, bar.get_global_transform() * Vector2(154, 60), true)
@@ -131,6 +131,25 @@ func go() -> void:
 	var left: int = me.ammo[1]
 	await wait(0.3)
 	check("stops firing", me.ammo[1] == left)
+	finger(5, pad.centre("aim"), true)
+	finger(5, pad.centre("aim"), false)
+	me.tiers[4] = 1
+	me.ammo[4] = 3
+	await wait(0.1)
+	finger(4, bar.get_global_transform() * Vector2(154 + 3 * 104, 60), true)
+	finger(4, bar.get_global_transform() * Vector2(154 + 3 * 104, 60), false)
+	await wait(0.5)
+	check("bombs tapped", me.weapon == Rules.Weapon.BOMB and pad.bombs)
+	finger(6, pad.centre("fire"), true)
+	finger(6, pad.centre("fire"), false)
+	await wait(0.7)
+	await shot("touch_3b_bomb")
+	var lying: int = m.session.sim.bombs.size()
+	finger(5, pad.centre("aim"), true)
+	finger(5, pad.centre("aim"), false)
+	await wait(0.1)
+	await shot("touch_3c_blast")
+	check("thrown and set off by finger, aiming stays off", me.ammo[4] == 2 and lying == 1 and m.session.sim.bombs.is_empty() and not me.aiming)
 	finger(7, pad.centre("pause"), true)
 	finger(7, pad.centre("pause"), false)
 	await wait(0.3)

@@ -14,7 +14,7 @@ func _init() -> void:
 	place(Vector2(0.5, 0.5), Vector2(-90, -90), Vector2(180, 180))
 
 func fired(weapon: int) -> void:
-	_kick = minf(_kick + [6.0, 4.0, 10.0, 14.0][weapon], 16.0)
+	_kick = minf(_kick + [6.0, 4.0, 10.0, 14.0, 8.0][weapon], 16.0)
 
 func hit(head: bool) -> void:
 	# a running mark is not restarted brighter: steady fire keeps it steady
@@ -57,6 +57,11 @@ func _draw() -> void:
 				for j in 7:
 					arc.append(c + Vector2.from_angle(i * PI / 2 - 0.5 + j / 6.0) * (25 + o))
 				lines.append(arc)
+		Rules.Weapon.BOMB: # it falls: marks below the middle
+			for side in [-1.0, 1.0]:
+				lines.append([c + Vector2(side * 16, -8), c + Vector2(side * 20, 0), c + Vector2(side * 16, 8)])
+			for i in 2:
+				lines.append([c + Vector2(-6 + i * 2, 14 + i * 9), c + Vector2(6 - i * 2, 14 + i * 9)])
 		_:
 			for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 				lines.append([c + d * (5 + o), c + d * (26 + o)])

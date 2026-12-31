@@ -166,13 +166,13 @@ func _roll(dt: float) -> void:
 	global_position.z = clampf(global_position.z, -lim, lim)
 
 ## A shot or a blow. The sniper only makes it roll.
-func hurt(damage: float, dir: Vector3, by: Actor) -> void:
+func hurt(damage: float, dir: Vector3, by: Actor, only_roll := false) -> void:
 	if state != State.FREE:
 		return
 	last_touch = by.id
 	dir.y = 0.0
 	velocity = (velocity + dir.normalized() * clampf(damage * 0.12, 0.6, 5.0)).limit_length(Rules.EGG_KICK)
-	if by.weapon != Rules.Weapon.GLASS:
+	if not only_roll:
 		hp -= damage
 	if hp <= 0:
 		lose("broken")

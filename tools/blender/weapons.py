@@ -1,4 +1,4 @@
-# The four tools of the trade. Grip at the origin, barrel along +Y (Godot -Z). Green keys show the tier colour.
+# The five tools of the trade. Grip at the origin, barrel along +Y (Godot -Z). Green keys show the tier colour.
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
 from rig import *
@@ -94,3 +94,17 @@ p = [grip(), soft((0.1, 0.34, 0.09), (0, 0.13, 0.065), color=WOOD, color2=WOOD_D
     tube([(0, 0.42, 0.09), (0.0, 0.47, -0.02), (0, 0.56, -0.02), (0, 0.6, 0.09)], 0.02, 5, color=CORAL)]
 p += stock(0.08)
 save("glass", p)
+
+# bomb: a small sea mine with studs, carried in both wings; the green band becomes the colour of its thrower
+reset()
+C = Vector((0, 0.2, 0.04))
+p = [ball(0.2, tuple(C), color=STEEL, color2=INK, detail=3),
+    lathe([(0.198, -0.032), (0.213, -0.022), (0.213, 0.022), (0.198, 0.032)], tuple(C), seg=22, color=SUIT, color2=SUIT_LOW),
+    lathe([(0.085, 0.175), (0.09, 0.2), (0.06, 0.215), (0.055, 0.23)], tuple(C), seg=12, color=BRASS, color2=BRASS_LOW),
+    ball(0.05, (0, C.y, C.z + 0.245), color=GLASS, color2=GLASS_LOW, detail=2)]
+for up in (0.62, -0.62):
+    for i in range(5):
+        a = math.tau * (i + (0.5 if up < 0 else 0)) / 5
+        d = Vector((math.sin(a) * math.cos(up), math.cos(a) * math.cos(up), math.sin(up)))
+        p.append(aimed(tuple(C + d * 0.18), tuple(C + d * 0.255), [(0.042, 0), (0.036, 0.55), (0.024, 0.9), (0.01, 1.0)], seg=8, color=BRASS, color2=BRASS_LOW))
+save("bomb", p)

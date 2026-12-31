@@ -1,5 +1,5 @@
 extends "res://src/ui/hud/hud_part.gd"
-## The four weapon slots with ammunition and reload progress, and the three building keys.
+## The weapon slots with ammunition and reload progress, and the three building keys.
 
 const SLOT := Vector2(92, 82)
 const BUILD := [[Rules.Kind.WALL, "wall", "Sail"], [Rules.Kind.RAMP, "ramp", "Gangway"], [Rules.Kind.DECK, "deck", "Raft"]]
@@ -14,14 +14,14 @@ var fingers := false:        # weapon slots only, without key names
 
 func _init() -> void:
 	super()
-	place(Vector2(1, 1), Vector2(-784, -130), Vector2(760, 110))
+	place(Vector2(1, 1), Vector2(-880, -130), Vector2(856, 110))
 
 func slot_at(at: Vector2) -> int:
 	var p := (get_global_transform().affine_inverse() * at) - Vector2(-2, 6)
 	if not is_visible_in_tree() or p.y < 0 or p.y > SLOT.y + 24:
 		return -1
 	var i := floori(p.x / (SLOT.x + 12))
-	return i if i >= 0 and i < 4 else -1
+	return i if i >= 0 and i < Rules.WEAPONS.size() else -1
 
 func short_of_timber() -> void:
 	_poor = 1.0
@@ -44,7 +44,7 @@ func _draw() -> void:
 	modulate.a = 0.4 if me.busy() else 1.0
 	var p := UiPaint.new()
 	var texts := []
-	for i in 4:
+	for i in Rules.WEAPONS.size():
 		var has: bool = me.tiers[i] > 0
 		var on: bool = me.weapon == i
 		var r := Rect2(Vector2(4 + i * (SLOT.x + 12), 24.0 - (12.0 if on else 0.0)), SLOT)
@@ -63,7 +63,7 @@ func _draw() -> void:
 			texts.append([r.position + Vector2(4 + wide * 0.5, 6), key, UiTheme.PAPER if has else UiTheme.MUTED, false])
 		if has and i > 0:
 			var empty: bool = me.ammo[i] == 0
-			texts.append([r.position + Vector2(46, 64), "%d/%d" % [me.ammo[i], me.spare if i == Rules.Weapon.GLASS else Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
+			texts.append([r.position + Vector2(46, 64), str(me.ammo[i]) if i == Rules.Weapon.BOMB else "%d/%d" % [me.ammo[i], me.spare if i == Rules.Weapon.GLASS else Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
 		if on and me.reloading > 0:
 			p.poly(UiPaint.outline(Rect2(r.position + Vector2(4, 3), Vector2(r.size.x - 8, (r.size.y - 11) * (1.0 - _reload_share()))), 10, 2), Color(0.04, 0.07, 0.16, 0.66))
 			var bar := Rect2(r.position + Vector2(6, SLOT.y - 9), Vector2(SLOT.x - 12, 7))
@@ -73,7 +73,7 @@ func _draw() -> void:
 	for i in (0 if fingers else BUILD.size()):
 		var kind: int = BUILD[i][0]
 		var on := building == kind
-		var r := Rect2(Vector2(440 + i * 108, 24.0 - (12.0 if on else 0.0)), Vector2(96, 82))
+		var r := Rect2(Vector2(536 + i * 108, 24.0 - (12.0 if on else 0.0)), Vector2(96, 82))
 		if on:
 			p.poly(UiPaint.outline(r.grow(7), 20, 9), UiTheme.PICK_TOP)
 		if _poor > 0:

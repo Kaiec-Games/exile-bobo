@@ -64,7 +64,19 @@ def crown():
         p += [aimed(foot, tip, [(0.075, 0), (0.045, 0.5), (0.012, 1.0)], seg=6, color=BRASS), ball(0.032, tuple(tip), color=CORAL if i % 2 else SKY, detail=1)]
     return p
 
-for i, make in enumerate((steel, captain, bandana, pilot, pot, horns, crest, straw, top, crown)):
+def witch():
+    cloth, low = "#5a3d92", "#2c1f55"
+    turn = Euler(TILT).to_matrix()
+    at = lambda x, y, z: tuple(turn @ Vector((x, y, z)) + Vector(T))
+    # the tip has a kink and hangs to the back
+    cone = tube([at(0, 0, 0.04), at(0, 0, 0.16), at(0, 0.01, 0.30), at(0.01, 0.0, 0.42), at(0.03, -0.06, 0.52), at(0.05, -0.16, 0.57), at(0.06, -0.25, 0.54)],
+        0, 14, color=cloth, color2=low, radii=[0.275, 0.235, 0.18, 0.135, 0.10, 0.06, 0.012])
+    return [hat([(0.27, 0.0), (0.50, -0.03), (0.53, -0.015), (0.52, 0.008), (0.29, 0.05)], seg=24, color=cloth, color2=low), cone,
+        hat([(0.272, 0.04), (0.288, 0.055), (0.268, 0.125), (0.25, 0.13)], seg=20, color=CORAL, color2="#b03a48"),
+        soft((0.13, 0.035, 0.1), at(0, 0.272, 0.088), (TILT[0] + 0.25, 0, 0), color=BRASS, color2=BRASS_LOW, bevel=0.012),
+        soft((0.07, 0.035, 0.045), at(0, 0.282, 0.088), (TILT[0] + 0.25, 0, 0), color=INK, bevel=0.006)]
+
+for i, make in enumerate((steel, captain, bandana, pilot, pot, horns, crest, straw, top, crown, witch)):
     reset()
     o = join("hat", make(), auto_smooth=50)
     occlude(o, rays=24, reach=0.25, strength=0.7, ground=False)

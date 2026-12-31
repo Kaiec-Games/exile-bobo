@@ -1,5 +1,5 @@
 class_name Wire
-## The state of a match as bytes, about 40 for each fighter and 15 for each egg.
+## The state of a match as bytes, about 40 for each fighter and 15 for each egg or bomb.
 
 const ALIVE := 1
 const CHICK := 2
@@ -36,17 +36,23 @@ static func world(sim: MatchSim) -> PackedByteArray:
 		s.put_8(g.last_touch)
 		s.put_u8(ceili(clampf(g.hp, 0, 200)))
 		_vector(s, g.global_position)
+	var bombs := sim.bombs.slice(0, 255)
+	s.put_u8(bombs.size())
+	for b in bombs:
+		s.put_u16(b.id & 0xffff)
+		s.put_u8(b.by)
+		_vector(s, b.global_position)
 	return s.data_array
 
 static func read_world(s: StreamPeerBuffer, count: int) -> Dictionary:
 	var flags := s.get_u8()
 	var w := {"running": flags & 1 != 0, "over": flags & 2 != 0, "rising": flags & 4 != 0, "stage": s.get_u8(),
-		"time": s.get_float(), "tide": s.get_float(), "phase_left": s.get_float(), "phase_length": s.get_float(), "actors": [], "eggs": []}
+		"time": s.get_float(), "tide": s.get_float(), "phase_left": s.get_float(), "phase_length": s.get_float(), "actors": [], "eggs": [], "bombs": {}}
 	for i in count:
 		var a := {"pos": _get_vector(s), "vel": Vector3(s.get_16(), s.get_16(), s.get_16()) / 256.0, "yaw": wrapf(s.get_u16() / 65535.0 * TAU, -PI, PI),
 			"pitch": s.get_16() / 32767.0 * 1.35, "low": s.get_u8() / 255.0, "flags": s.get_u8()}
 		var w_ := s.get_u8()
-		a.weapon = clampi(w_ & 15, 0, 3)
+		a.weapon = clampi(w_ & 15, 0, Rules.WEAPONS.size() - 1)
 		a.tier = w_ >> 4
 		a.hp = float(s.get_u8())
 		a.armor = float(s.get_u8())
@@ -57,6 +63,10 @@ static func read_world(s: StreamPeerBuffer, count: int) -> Dictionary:
 	for i in count:
 		var b := s.get_u8()
 		w.eggs.append({"state": b & 15, "carrier": clampi((b >> 4) - 1, -1, count - 1), "touch": s.get_8(), "hp": float(s.get_u8()), "pos": _get_vector(s)})
+	for i in s.get_u8():
+		var id := s.get_u16()
+		var by := clampi(s.get_u8(), 0, count - 1)
+		w.bombs[id] = [by, _get_vector(s)]
 	return w
 
 static func _vector(s: StreamPeerBuffer, v: Vector3) -> void:

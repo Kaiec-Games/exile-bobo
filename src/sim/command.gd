@@ -4,7 +4,7 @@ extends RefCounted
 
 const JUMP := 1
 const FIRE := 2
-const AIM := 4
+const AIM := 4               # with bombs in hand: the trigger
 const RELOAD := 8
 const EGG := 16             # lay, pick up or put down; acts once per press
 const RUN := 32             # while held
@@ -44,6 +44,6 @@ static func decode(b: PackedByteArray) -> Command:
 	c.yaw = wrapf(b.decode_u16(6) / 65535.0 * TAU, -PI, PI)
 	c.pitch = clampf(b.decode_s16(8) / 32767.0, -1, 1) * 1.35
 	c.buttons = b.decode_u8(10) & 127
-	c.weapon = clampi((b.decode_u8(11) & 15) - 1, -1, 3)
+	c.weapon = clampi((b.decode_u8(11) & 15) - 1, -1, Rules.WEAPONS.size() - 1)
 	c.build = clampi(b.decode_u8(11) >> 4, 0, 3) as Rules.Kind
 	return c

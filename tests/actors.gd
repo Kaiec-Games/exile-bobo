@@ -83,7 +83,7 @@ func go() -> void:
 			actors[k].yaw += 0.35 if i % 2 else -0.35
 			actors[k].last_yaw = actors[k].yaw
 			actors[k].weapon = [1, 2, 3, 0][i % 4]
-			actors[k].tiers = [1, 1 + i % 3, 1 + i % 3, 1 + i % 3]
+			actors[k].tiers = [1, 1 + i % 3, 1 + i % 3, 1 + i % 3, 1]
 			run(k, 0.7)
 		if mode == "perf":
 			look(Vector3(0, 5, -13), Vector3(0, 0.8, 1.3))

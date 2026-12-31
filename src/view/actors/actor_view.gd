@@ -8,17 +8,18 @@ const SHADER := preload("res://src/view/shaders/fighter.gdshader")
 const BLOB := preload("res://src/view/shaders/blob.gdshader")
 const HATS := [preload("res://assets/actors/hat_0.glb"), preload("res://assets/actors/hat_1.glb"), preload("res://assets/actors/hat_2.glb"), preload("res://assets/actors/hat_3.glb"),
 	preload("res://assets/actors/hat_4.glb"), preload("res://assets/actors/hat_5.glb"), preload("res://assets/actors/hat_6.glb"), preload("res://assets/actors/hat_7.glb"),
-	preload("res://assets/actors/hat_8.glb"), preload("res://assets/actors/hat_9.glb")]
+	preload("res://assets/actors/hat_8.glb"), preload("res://assets/actors/hat_9.glb"), preload("res://assets/actors/hat_10.glb")]
 const ABOVES := [preload("res://assets/actors/halo.glb"), preload("res://assets/actors/stars.glb")]
 const SHOE := preload("res://assets/actors/shoe.glb")
-const HAT_TOPS := [0.0, 0.0, 0.05, 0.0, 0.0, 0.05, 0.1, 0.2, 0.03, 0.27, 0.1] # room between head and what floats above
-const WEAPONS := [preload("res://assets/actors/hook.glb"), preload("res://assets/actors/rattler.glb"), preload("res://assets/actors/horn.glb"), preload("res://assets/actors/glass.glb")]
+const HAT_TOPS := [0.0, 0.0, 0.05, 0.0, 0.0, 0.05, 0.1, 0.2, 0.03, 0.27, 0.1, 0.5] # room between head and what floats above
+const WEAPONS := [preload("res://assets/actors/hook.glb"), preload("res://assets/actors/rattler.glb"), preload("res://assets/actors/horn.glb"), preload("res://assets/actors/glass.glb"),
+	preload("res://assets/actors/bomb.glb")]
 ## Barrel tip and left-hand grip in weapon space, as modelled by tools/blender/weapons.py.
-const MUZZLE := [Vector3(0, 0.2, -1.0), Vector3(0, 0.12, -0.8), Vector3(0, 0.13, -0.82), Vector3(0, 0.16, -1.12)]
-const FORE := [Vector3.ZERO, Vector3(-0.04, 0.05, -0.34), Vector3(-0.05, 0.05, -0.34), Vector3(-0.02, 0.07, -0.34)]
+const MUZZLE := [Vector3(0, 0.2, -1.0), Vector3(0, 0.12, -0.8), Vector3(0, 0.13, -0.82), Vector3(0, 0.16, -1.12), Vector3(0, 0.1, -0.42)]
+const FORE := [Vector3.ZERO, Vector3(-0.04, 0.05, -0.34), Vector3(-0.05, 0.05, -0.34), Vector3(-0.02, 0.07, -0.34), Vector3(-0.2, 0.0, -0.24)]
 const WEAPON_SIZE := 1.15     # the birds are small for their guns
-const GIRTH := [0.2, 0.14, 0.24, 0.14] # thickest part, for keeping it out of walls
-const KICK := [0.0, 0.45, 1.0, 1.2]
+const GIRTH := [0.2, 0.14, 0.24, 0.14, 0.24] # thickest part, for keeping it out of walls
+const KICK := [0.0, 0.45, 1.0, 1.2, -1.2]
 const BONES := ["hips", "spine", "chest", "head", "tail1", "tail2", "upper_arm_L", "lower_arm_L", "hand_L", "upper_arm_R", "lower_arm_R", "hand_R",
 	"upper_leg_L", "lower_leg_L", "foot_L", "upper_leg_R", "lower_leg_R", "foot_R", "lids", "jaw"]
 enum B { HIPS, SPINE, CHEST, HEAD, TAIL1, TAIL2, ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R, LEG_L, SHIN_L, FOOT_L, LEG_R, SHIN_R, FOOT_R, LIDS, JAW }

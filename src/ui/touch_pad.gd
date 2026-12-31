@@ -10,6 +10,7 @@ signal reload
 signal jump
 signal fire
 signal egg
+signal trigger
 signal pause
 signal other(way: int)
 
@@ -34,6 +35,12 @@ var watching := false:             # only choosing whom to watch
 var stick := Vector2.ZERO          # x right, y forward
 var aiming := false                # these three stay on until tapped again
 var ducking := false
+var bombs := false:                # in hand: the button for aiming is the trigger then
+	set(on):
+		if on != bombs:
+			bombs = on
+			aiming = false
+			_buttons.queue_redraw()
 var running := false
 var slot_at := Callable()          # position -> weapon slot or -1, from the HUD
 var _roles := {}                   # finger -> button name, "stick" or "look"
@@ -122,7 +129,9 @@ func _press(finger: int, at: Vector2) -> void:
 				_roles.erase(finger)
 				pause.emit()
 				return
-			"aim": aiming = not aiming
+			"aim":
+				if bombs: trigger.emit()
+				else: aiming = not aiming
 			"duck": ducking = not ducking
 			"run": running = not running
 			"reload": reload.emit()
@@ -199,7 +208,7 @@ func _draw_buttons() -> void:
 	for b in (["prev", "next", "pause"] if watching else []):
 		button(p, b, centre(b), 26.0 if b == "pause" else 42.0)
 	for b in (BUTTONS if not watching else {}):
-		button(p, b, centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming) or (b == "duck" and ducking) or (b == "run" and running))
+		button(p, "trigger" if b == "aim" and bombs else b, centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming) or (b == "duck" and ducking) or (b == "run" and running))
 	p.flush(_buttons)
 
 static func button(p: UiPaint, b: String, at: Vector2, r: float, on := false) -> void:

@@ -925,7 +925,7 @@ func _help() -> Control:
 		var swapped: bool = setting("sticks") == "swapped"
 		list = [[[tr("right stick" if swapped else "left stick")] if pad else ["forward", "left", "back", "right"].map(Bindings.label), "Move"],
 			[[tr("left stick" if swapped else "right stick") if pad else tr("Mouse")], "Look around"]]
-		for q in [["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["fire", "Shoot or strike"], ["aim", "Aim"], ["", "Choose weapon"], ["reload", "Reload"], ["build", "Building mode"],
+		for q in [["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["fire", "Shoot or strike"], ["aim", "Aim, set off bombs"], ["", "Choose weapon"], ["reload", "Reload"], ["build", "Building mode"],
 				["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
 			if q[0] == "":
 				list.append([(["hook", "prev", "next"] if pad else Bindings.WEAPONS).map(Bindings.label), q[1]])
@@ -934,7 +934,7 @@ func _help() -> Control:
 	for k in list:
 		var row := _box(false, 8)
 		var caps := _box(false, 6)
-		caps.custom_minimum_size.x = 190
+		caps.custom_minimum_size.x = 212
 		for c in k[0]:
 			var cap := PanelContainer.new()
 			var style := ChunkyBox.make(UiTheme.PAPER, Color("c6d0ea"), 7, 3, 4, 9, 0)
@@ -947,7 +947,7 @@ func _help() -> Control:
 		row.add_child(caps)
 		row.add_child(_label(tr(k[1]), 19))
 		keys.add_child(row)
-	var rules := _box(true, 8)
+	var rules := _box(true, 6)
 	rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sides.add_child(rules)
 	for r in [["Goal", "You play against 7 computer opponents. The last one left wins."],
@@ -956,6 +956,7 @@ func _help() -> Control:
 			["Tide", "The sea rises in stages. It costs health and takes every egg it reaches."],
 			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber. What loses its hold on the ground falls down."],
 			["Timber", "Strike trees, boats and barrels with the hook. You can carry 200."],
+			["Bombs", "The button for aiming sets them off, or another dodo touching one."],
 			["Falling", "More than two storeys hurt, six are deadly. Water breaks the fall."],
 			["Buoys", "Blue: armor. Green: health. Brown: timber. Others: weapons."]]:
 		var block := _box(true, 0)
@@ -971,7 +972,7 @@ func _help() -> Control:
 func _fingers(to: Node) -> void:
 	for t in ["Left thumb: move", "Right thumb: look around", "Tap a weapon to choose it"]:
 		to.add_child(_label(tr(t), 19))
-	for k in [["fire", "Shoot or strike"], ["aim", "Aim"], ["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
+	for k in [["fire", "Shoot or strike"], ["aim", "Aim, set off bombs"], ["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
 		var row := _box(false, 14)
 		var icon := Control.new()
 		icon.custom_minimum_size = Vector2(44, 42)

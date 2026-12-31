@@ -36,7 +36,7 @@ Every dodo has one egg. Knocked out, you hatch from it as a chick and play on. W
 | Left / right mouse button | fire / aim |
 | Q, E, F | build sail (wall), gangway (ramp), raft (floor) |
 | G | egg: lay, pick up, put down |
-| 1-4 or mouse wheel, R | weapon, reload |
+| 1-5 or mouse wheel, R | weapon, reload |
 | Esc, F11 | pause, full screen |
 
 ### Good to know

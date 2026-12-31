@@ -8,7 +8,7 @@ extends MatchSim
 
 const CLOSE := 4.0             # ticks in the past, at best
 const FAR := 16.0
-const OWN := ["jump", "laying", "weapon", "reload", "fire"] # events the own fighter causes here
+const OWN := ["jump", "laying", "weapon", "reload", "fire", "trigger"] # events the own fighter causes here
 
 var me: Actor
 var corrections := 0
@@ -56,10 +56,16 @@ func fell(_a: Actor, _share: float) -> void:
 func lay_egg(_a: Actor) -> void:
 	pass
 
+func throw_bomb(_a: Actor, _dir: Vector3) -> void:
+	pass
+
+func trigger(_a: Actor) -> void:
+	pass
+
 ## Sparks at once; what the shot did to somebody the host will tell.
 func strike(by: Actor, hit: Dictionary, _w: Dictionary) -> void:
 	var o: Object = hit.collider
-	if not (o is Actor or o is Egg):
+	if not (o is Actor or o is Egg or o is Bomb):
 		event.emit({"type": "impact", "at": hit.position, "normal": hit.normal, "what": "piece" if o is Piece else ("prop" if o.has_meta("prop") else "ground"), "by": by.id})
 
 ## ---- one tick ----
@@ -190,6 +196,29 @@ func _show_others(_dt: float) -> void:
 			g.last_pos = g.global_position if was and g.global_position.distance_squared_to(to) < 9.0 else to
 			g.global_position = to
 			g.velocity = (to - g.last_pos) * Rules.TICK
+
+	_show_bombs(a.bombs, b.bombs, t)
+
+func _show_bombs(now: Dictionary, next: Dictionary, t: float) -> void:
+	for m in bombs.duplicate():
+		if not now.has(m.id):
+			_drop(m)
+	for id: int in now:
+		var to: Vector3 = now[id][1].lerp(next[id][1], t) if next.has(id) else now[id][1]
+		var m: Bomb = null
+		for o in bombs:
+			if o.id == id:
+				m = o
+		if m == null:
+			m = Bomb.new()
+			m.sim = self
+			m.id = id
+			m.by = now[id][0]
+			add_child(m)
+			m.global_position = to
+			bombs.append(m)
+		m.last_pos = m.global_position
+		m.global_position = to
 
 ## Whatever concerns the own fighter or the things around shows at once, the rest when the picture gets there.
 func _show_events() -> void:

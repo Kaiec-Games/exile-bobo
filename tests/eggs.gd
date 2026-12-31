@@ -85,7 +85,7 @@ func go() -> void:
 	m.input.yaw = atan2(-(other.position.x - me.position.x), -(other.position.z - me.position.z))
 	await wait(0.8)
 	await shot("egg_9_chick")
-	me.tiers = [1, 1, 1, 1]; me.ammo = [0, 28, 5, 4]; me.spare = 4
+	me.tiers = [1, 1, 1, 1, 0]; me.ammo = [0, 28, 5, 4, 0]; me.spare = 4
 	m.input._weapon = 2
 	await wait(0.5)
 	await shot("egg_10_chick_gun")

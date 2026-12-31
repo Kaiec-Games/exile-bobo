@@ -220,8 +220,8 @@ func hud() -> void:
 	await frames(30)
 	follow(cam, me)
 	var other := sim.actors[1]
-	me.tiers = [1, 2, 1, 3]
-	me.ammo = [0, 19, 5, 0]
+	me.tiers = [1, 2, 1, 3, 0]
+	me.ammo = [0, 19, 5, 0, 0]
 	me.hp = 100.0
 	me.armor = 50.0
 	me.timber = 230

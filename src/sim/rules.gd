@@ -53,19 +53,30 @@ const CHICK_SPEED := 1.18
 const STOMP_SPEED := 4.0    # falling at least this fast flattens small ones
 
 enum Kind { NONE, WALL, RAMP, DECK }
-enum Weapon { HOOK, RATTLER, HORN, GLASS }
+enum Weapon { HOOK, RATTLER, HORN, GLASS, BOMB }
 
 const WEAPONS := [
 	{"name": "Hook", "dmg": 18.0, "rate": 2.2, "mag": 0, "pellets": 1, "spread": 0.0, "range": 3.6, "reload": 0.0},
 	{"name": "Rattler", "dmg": 10.0, "rate": 8.0, "mag": 28, "pellets": 1, "spread": 0.018, "range": 110.0, "reload": 1.7},
 	{"name": "Blunderhorn", "dmg": 9.0, "rate": 1.15, "mag": 5, "pellets": 9, "spread": 0.075, "range": 26.0, "reload": 2.3},
-	{"name": "Longglass", "dmg": 65.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.4}]
+	{"name": "Longglass", "dmg": 65.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.4},
+	{"name": "Bombs", "dmg": 90.0, "rate": 1.6, "mag": 3, "pellets": 0, "spread": 0.0, "range": 0.0, "reload": 0.0}]
 ## A head hit with the sniper knocks out a healthy dodo without armor, a hit on the body never does.
 ## Better finds reload faster instead of hitting harder, it is exact only when aiming and standing still, and its ammunition is limited.
 const GLASS_HEAD := 1.6     # instead of HEAD_FACTOR
 const GLASS_SHOTS := 8
 const GLASS_LOOSE := 0.06   # spread without aiming
 const GLASS_WALK := 0.022   # added at full speed while aiming
+## Bombs: mag is what one find brings.
+const BOMB_MOST := 6
+const BOMB_SPEED := 16.0    # thrown where the dodo looks, and a little upwards
+const BOMB_LIFT := 3.5
+const BLAST := 4.5          # metres; full damage within the first
+const BLAST_EDGE := 0.17    # share of the damage at the rim
+const BLAST_COVER := 0.35   # share that gets through a built part
+const BLAST_OWN := 0.5      # share the thrower takes
+const BLAST_PIECES := 3.0   # everything built this close breaks
+const SHOVE := 11.0
 const TIER_FACTOR := [0.0, 1.0, 1.2, 1.4]
 const TIER_NAMES := ["", "Tin", "Coral", "Pearl"]
 
@@ -77,6 +88,7 @@ const L_WORLD := 1
 const L_PIECE := 2
 const L_ACTOR := 4
 const L_EGG := 16
+const L_BOMB := 32
 const L_SOLID := 8          # big enough to stop the camera; trunks are not
 
 ## Share of its full health a dodo loses when it lands at this speed.

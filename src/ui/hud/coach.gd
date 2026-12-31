@@ -11,6 +11,7 @@ const TEXTS := {
 	"rattler": ["Hit the dodos with the Rattler", "{choose}, then hold {fire}. {reload} reloads", "Tap the Rattler, then hold the red button"],
 	"horn": ["Hit a dodo close by with the Blunderhorn", "{choose}. Strong at close range, useless far away", "Strong at close range, useless far away"],
 	"glass": ["Hit a dodo with the Longglass while aiming", "{choose}. Hold {aim}, stand still, then {fire}", "Tap the ring to aim, stand still, shoot"],
+	"bomb": ["Hit the dodos with bombs", "{choose}. {fire}: throw. {aim}: set off. Touching one sets it off, too", "Red button: throw. Star: set off. Touching one sets it off, too"],
 	"build": ["Build a wall, a ramp and a floor", "{mode}{wall}, {ramp} and {deck}. Each costs 10 timber", "The three buttons at the bottom right"],
 	"lay": ["Lay your egg", "{egg}. It takes two seconds", "Tap the egg. It takes two seconds"],
 	"kick": ["Kick the egg", "Just run into it", "Just run into it"],

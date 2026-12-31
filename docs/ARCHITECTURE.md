@@ -12,6 +12,7 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 - **Two ways out:** views read state (`MatchSim`, `Actor`) and react to `MatchSim.event`. The list of events is at the top of `match_sim.gd`. Views never change simulation state.
 - **The island is a seed.** `Island.new(seed)` gives heights, places and props, identical for collision and picture.
 - **Eggs** (`src/sim/egg.gd`) roll in the simulation. `Actor.alive` means on its feet; `in_match()` also counts those about to hatch. The event `down` leaves the egg to hatch, `out` is final.
+- **Bombs** (`src/sim/bomb.gd`) lie in `MatchSim.bombs`; `blast()` does everything a bomb does. A guest only shows them.
 - **Fixed tick, free frame rate.** The simulation runs at 60 ticks. Views draw between the last two ticks: `lerp(actor.last_pos, actor.position, alpha)`. Drawing raw positions is what made the prototype judder.
 - **Quality** is a table (`src/app/quality.gd`). Views read `Quality.now` in `apply_quality()`, which may be called at any time.
 
@@ -22,6 +23,7 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 | `ActorView` (Node3D) | `src/view/actors/actor_view.gd` | `setup(id)`, `dress(outfit)`, `apply_quality()`, `update_from(actor, alpha, dt)`, `on_event(e)` (events of this actor), `muzzle() -> Vector3` |
 | `BuildView` (Node3D) | `src/view/build_view.gd` | `on_event(e)` for built, piece_hurt, broken, crate, crate_gone, pickup; `show_ghost(kind, xf, affordable)`, `hide_ghost()`, `piece_position(id)`, `apply_quality()` |
 | `EggView` (Node3D) | `src/view/egg_view.gd` | `setup(sim)`, `apply_quality()`, `update_from(sim, alpha, dt)`, `place_of(id)` |
+| `BombView` (Node3D) | `src/view/bomb_view.gd` | `setup(sim)`, `dress()`, `update_from(sim, alpha)` |
 | `Fx` (Node3D) | `src/view/fx/fx.gd` | `setup(muzzle: Callable)` (actor id -> Vector3), `apply_quality()`, `on_event(e, me)` (me: own actor id), `set_tide(y)`, `dust(pos)`, `splash(pos)` |
 | `Sounds` (Node3D) | `src/view/fx/sounds.gd` | `setup(position_of, actor_of)` (actor id -> Vector3, Actor), `say(id, voice, priority, me)`, `on_event(e, me)`, `ui(name)`, `set_tide(y)`, `music(on)` |
 | `Hud` (Control) | `src/ui/hud.gd` | `setup(sim, me: Actor)`, `on_event(e)`, `watch(actor)`; draws one match |

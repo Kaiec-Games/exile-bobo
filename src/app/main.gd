@@ -5,6 +5,7 @@ var session: Session
 var world: WorldView
 var builds: BuildView
 var eggs: EggView
+var bombs: BombView
 var marks: PracticeView      # practice island only
 var fx: Fx
 var sounds: Sounds
@@ -98,7 +99,7 @@ func _ready() -> void:
 ## net: what Lan.started said about a match with others.
 func _new_island(practice := false, net := {}) -> void:
 	if session:
-		for n: Node in [session, world, builds, eggs, fx, hud]:
+		for n: Node in [session, world, builds, eggs, bombs, fx, hud]:
 			n.queue_free()
 		if marks:
 			marks.queue_free()
@@ -124,6 +125,9 @@ func _new_island(practice := false, net := {}) -> void:
 	eggs = EggView.new()
 	add_child(eggs)
 	eggs.setup(session.sim)
+	bombs = BombView.new()
+	add_child(bombs)
+	bombs.setup(session.sim)
 	if practice:
 		marks = PracticeView.new()
 		add_child(marks)
@@ -157,6 +161,7 @@ func _dress() -> void:
 	for f in fighters:
 		f.dress(Outfit.of(f.id))
 	eggs.dress()
+	bombs.dress()
 
 func _seed() -> int:
 	for a in OS.get_cmdline_user_args():
@@ -257,7 +262,9 @@ func _on_event(e: Dictionary) -> void:
 			sounds.ui("click")
 		"fire":
 			if e.actor == watched.id:
-				camera.kick += [0.0, 0.004, 0.03, 0.035][e.weapon]
+				camera.kick += [0.0, 0.004, 0.03, 0.035, 0.0][e.weapon]
+		"blast":
+			camera.kick += 0.05 * clampf(1.0 - camera.position.distance_to(e.at) / 22.0, 0.0, 1.0)
 		"harvest":
 			if e.left > 0:
 				world.prop_hit(e.prop)
@@ -340,6 +347,7 @@ func _process(dt: float) -> void:
 	for i in fighters.size():
 		fighters[i].update_from(sim.actors[i], alpha, dt)
 	eggs.update_from(sim, alpha, dt)
+	bombs.update_from(sim, alpha)
 	if marks:
 		marks.update_from(sim as Practice, dt)
 	var instead := eggs.place_of(watched.id) if watched.hatching > 0 and _clock > _waiting else Vector3.INF

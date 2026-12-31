@@ -4,7 +4,7 @@ extends Session
 
 const EVERY := 2
 const LOAD_TIME := 25.0
-const ALREADY_SEEN := ["fire", "weapon", "reload", "jump", "laying"] # the device of that fighter works these out itself
+const ALREADY_SEEN := ["fire", "weapon", "reload", "jump", "laying", "trigger"] # the device of that fighter works these out itself
 
 var lan: Lan
 var clock := 0                 # runs on after the end, so that the last events still arrive

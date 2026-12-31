@@ -30,6 +30,13 @@ static func weapon(p: UiPaint, i: int, at: Vector2, s: float, col: Color) -> voi
 			p.poly(_p(at, s, [0.42, -0.28, 1.0, -0.34, 1.0, 0.26, 0.42, 0.2]), col, dim)
 			p.poly(_p(at, s, [-0.32, -0.46, 0.22, -0.46, 0.22, -0.24, -0.32, -0.24]), col)
 			p.line(_p(at, s, [-0.18, 0.14, -0.3, 0.55]), s * 0.14, dim)
+		4: # sea mine with studs
+			for j in 8:
+				var d := Vector2.from_angle(TAU * (j + 0.5) / 8)
+				p.line(PackedVector2Array([at + (d * 0.42 + Vector2(0, -0.1)) * s, at + (d * 0.7 + Vector2(0, -0.1)) * s]), s * 0.17, wood)
+			p.disc(at + Vector2(0, -0.1) * s, s * 0.5, col, dim)
+			p.line(_p(at, s, [-0.47, -0.07, 0, 0.01, 0.47, -0.07]), s * 0.14, Color(Look.INK, col.a * 0.7))
+			p.disc(at + Vector2(0, -0.7) * s, s * 0.17, Color(Look.CORAL, col.a))
 
 ## 1 sail (wall), 2 gangway (ramp), 3 raft (floor)
 static func piece(p: UiPaint, kind: int, at: Vector2, s: float, a := 1.0) -> void:
@@ -111,6 +118,11 @@ static func action(p: UiPaint, name: String, at: Vector2, r: float) -> void:
 		"aim":
 			p.arc(at, r * 0.46, r * 0.11, 0, TAU, w)
 			p.disc(at, r * 0.12, w)
+		"trigger":
+			for i in 8:
+				var d := Vector2.from_angle(TAU * i / 8 + 0.2)
+				p.line(PackedVector2Array([at + d * r * 0.26, at + d * r * (0.62 if i % 2 == 0 else 0.46)]), r * 0.13, w)
+			p.disc(at, r * 0.17, Look.CORAL)
 		"jump":
 			p.line(_p(at, r, [-0.4, 0.05, 0, -0.35, 0.4, 0.05]), r * 0.16, w)
 			p.line(_p(at, r, [-0.4, 0.42, 0, 0.02, 0.4, 0.42]), r * 0.16, w)

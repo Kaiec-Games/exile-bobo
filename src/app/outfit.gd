@@ -9,7 +9,7 @@ const COLOURS := [
 	["Dark blue", Color("2f4aa8")], ["Blue", Color("33a8e8")], ["Turquoise", Color("2cc6b4")], ["Poison green", Color("b2f22a")], ["Green", Color("6cc84a")],
 	["Dark green", Color("2b7a45")], ["Red brown", Color("9a4a30")], ["White", Color("f6f3ea")], ["Black", Color("30344a")]]
 const PATTERNS := ["One colour", "Belly", "Halves", "Trousers", "Stripes", "Spots", "Flowers"] # also the numbers in fighter.gdshader
-const HATS := ["Without", "Steel helmet", "Captain's cap", "Headscarf", "Pilot's cap", "Cooking pot", "Viking helmet", "Feathers", "Straw hat", "Top hat", "Crown"]
+const HATS := ["Without", "Steel helmet", "Captain's cap", "Headscarf", "Pilot's cap", "Cooking pot", "Viking helmet", "Feathers", "Straw hat", "Top hat", "Crown", "Witch hat"]
 const ABOVES := ["Without", "Halo", "Stars"]
 const SHOE_NAMES := ["Without", "Big shoes"]
 const LISTS := [COLOURS, COLOURS, PATTERNS, HATS, ABOVES, SHOE_NAMES]

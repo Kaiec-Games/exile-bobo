@@ -32,7 +32,11 @@ func _count(e: Dictionary, m: MatchSim, n: Dictionary, last: Dictionary) -> void
 		"egg_lost":
 			_add(n, "egg lost: " + e.how + (" (by others)" if e.by >= 0 else ""))
 		"hit":
-			last[e.actor] = m.actors[e.by].weapon
+			if e.by >= 0: last[e.actor] = e.get("weapon", m.actors[e.by].weapon)
+		"fire":
+			if e.weapon == Rules.Weapon.BOMB: _add(n, "bombs thrown")
+		"blast":
+			_add(n, "blasts")
 		"pickup":
 			if e.loot.type == "weapon":
 				_add(n, "found " + Rules.WEAPONS[e.loot.id].name)
@@ -40,7 +44,7 @@ func _count(e: Dictionary, m: MatchSim, n: Dictionary, last: Dictionary) -> void
 			if e.by >= 0 and last.has(e.actor):
 				_add(n, "knocked out by " + Rules.WEAPONS[last[e.actor]].name)
 			elif e.by < 0:
-				_add(n, "fell" if e.get("fell", false) else "drowned")
+				_add(n, "fell" if e.get("fell", false) else ("own bomb" if e.get("own", false) else "drowned"))
 			last.erase(e.actor)
 		"over":
 			if m.actors[e.winner].chick:

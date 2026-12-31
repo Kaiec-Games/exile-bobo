@@ -48,7 +48,7 @@ Fast, direct arcade shooting. The weapons look serious, the birds do not. All de
 | Machine gun | all-round | from the Rattler |
 | Pump gun | close range | from the Blunderhorn, plus a strong shove |
 | Sniper | long range | from the Longglass, held back by the rules below |
-| Remote bombs | traps | throw, wait, press; break several building pieces at once |
+| Bombs | traps | small sea mines. Throw, then press the trigger (the button for aiming); they also go off when another dodo touches them or when they are shot. Break every part within 3 m. Three per find, six at most |
 | Shrink gun | trick | target is chick-sized for about 6 seconds: weak and stompable, but faster and able to slip through gaps |
 | Ship's cannon | rare, one shot | goes through a tower; the recoil throws the shooter, the only way a dodo flies |
 
@@ -81,7 +81,7 @@ Several profiles on one device: name, look, results and controls belong to the p
 Every dodo has its own pitch, chicks speak much higher. They squawk when hit, scold when their egg is taken or lost, chuckle over a stolen one, cluck after laying and call "doo-doh" when all is quiet. Only dodos within about 28 m can be heard talking, and whoever ducks keeps quiet.
 
 ## Practice island
-A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Fifteen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
+A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Sixteen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
 
 ## Look
 - Round dodos: bulging eyes, big beak, stubby wings, ammunition belt, grim stare. Exaggerated and expressive.
@@ -101,15 +101,15 @@ A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. F
 
 ## What it means for the code
 - The egg belongs in `src/sim`: position and rolling are computed there on the fixed tick, against ground and pieces. Views only draw it, interpolated.
-- `Command.EGG` is the one button for laying, picking up and putting down. `decode()` still limits `weapon` to 3; that must change for more weapons.
-- The bomb trigger also needs an input: right mouse button while bombs are in hand **(proposal)**. Touch controls need a place for both.
+- `Command.EGG` is the one button for laying, picking up and putting down.
+- The bomb trigger is the button for aiming while bombs are in hand, also for fingers.
 - New events: egg laid, picked up, put down, kicked, lost, and hatched. `out` keeps meaning finally out.
-- There is no shove yet. The pump gun, bombs and cannon recoil share one new function for it.
+- Bombs shove (`Rules.SHOVE`). The pump gun and the recoil of the cannon do not yet.
 - `tests/sim.gd` gets cases for rolling, tide, carrying, hatching and extinction.
 
 ## Order
 1. **Egg prototype:** laying, rolling, carrying, kicking, hatching, and bots that use it. 
-2. Remote bombs and the shove.
+2. Bombs (done), the shove of the pump gun.
 3. Shrink gun and stomping.
 4. Dodo model, chick and voices (done).
 5. Machine gun and pump gun remodelled, ship's cannon.
