@@ -19,6 +19,6 @@ for f in "$@"; do [ -s "${f%:*}" ] || { echo "${f%:*} is missing, run ./build.sh
 for f in "$@"; do
   echo "${f%:*} -> ${f##*:}"
   if [ "$mode" = dry ]; then butler push --dry-run "${f%:*}" "$page:${f##*:}"
-  else butler push --if-changed --userversion "$version" "${f%:*}" "$page:${f##*:}"; fi
+  else butler push --userversion "$version" "${f%:*}" "$page:${f##*:}"; fi
 done
 [ "$mode" = dry ] || { sleep 8; butler status "$page"; }
