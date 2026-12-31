@@ -17,10 +17,21 @@ class Line extends Node:
 	var _out := PacketPeerUDP.new()
 	var _back := []
 	var _late := []
+	var _cut := false
 	func open(from: int, to: int) -> void:
 		_in.bind(from, "127.0.0.1")
 		_out.bind(0, "127.0.0.1")
 		_out.set_dest_address("127.0.0.1", to)
+	## From now on the packets come from another address of this device, after a pause, like a phone that hops to another Wi-Fi.
+	func hop(address: String, to: int) -> void:
+		var port := _out.get_local_port()
+		_cut = true
+		_out.close()
+		_late.clear()
+		await get_tree().create_timer(1.5).timeout
+		_out.bind(port, address)
+		_out.set_dest_address(address, to)
+		_cut = false
 	func _process(_dt: float) -> void: pump()
 	func _physics_process(_dt: float) -> void: pump()
 	func pump() -> void:
@@ -39,7 +50,7 @@ class Line extends Node:
 					_in.set_dest_address(_back[0], _back[1])
 					_in.put_packet(l[1])
 	func _keep(now: int, p: PackedByteArray, there: bool) -> void:
-		if randf() * 100.0 >= loss:
+		if not _cut and randf() * 100.0 >= loss:
 			_late.append([now + delay + randf() * uneven, p, there])
 
 class Side extends SubViewport:
@@ -144,6 +155,7 @@ func play() -> void:
 	check("few corrections: %d in 5 s" % (gs.corrections - t0), gs.corrections - t0 < 15)
 	await wait(0.7)
 	check("same place, %.3f m apart" % me.position.distance_to(on_host.position), me.position.distance_to(on_host.position) < 0.06)
+	await hopping(me, on_host)
 	# building and laying
 	var kind := [Rules.Kind.WALL, Rules.Kind.RAMP]
 	for k in kind:
@@ -176,6 +188,18 @@ func play() -> void:
 	await wait(1.0)
 	check("egg put down", me.held == null and on_host.held == null)
 	await shooting(hs, gs)
+
+func hopping(me: Actor, on_host: Actor) -> void:
+	var own := Finder.own_addresses()
+	if own.is_empty():
+		print("note  no network, change of address not tested"); return
+	await line.hop(own[0], a.lan._port)
+	b.act = func(): return order(Vector2(0, 1), me.yaw + 0.02)
+	await wait(3.0)
+	b.act = Callable()
+	await wait(1.0)
+	check("another address, same guest: %d change, silent %.1f s, %.3f m apart" % [a.lan._door.moves, (b.session as GuestSession).silence(), me.position.distance_to(on_host.position)],
+		a.lan._door.moves == 1 and a.lan.people.size() == 2 and (b.session as GuestSession).silence() < 0.3 and me.position.distance_to(on_host.position) < 0.06)
 
 ## The host's fighter runs sideways; the guest aims at what it sees.
 func shooting(hs: MatchSim, gs: Replica) -> void:

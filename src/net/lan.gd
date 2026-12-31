@@ -25,6 +25,7 @@ var session: Node               # HostSession or GuestSession
 var finder := Finder.new()
 var round_no := 0
 var _net: ENetConnection
+var _door: Door                 # host: where guests come in
 var _host: ENetPacketPeer       # guest: the way to the host
 var _patience := 0.0
 var _port := PORT
@@ -53,14 +54,20 @@ static func own_name() -> String:
 func host() -> bool:
 	leave()
 	_net = ENetConnection.new()
+	if _net.create_host_bound("127.0.0.1", 0, MOST + 4, 3) != OK:
+		_net = null
+		return false
 	for i in 5: # another copy on this device may have the usual one
 		_port = PORT + i
-		if _net.create_host_bound("0.0.0.0", _port, MOST + 4, 3) == OK:
+		_door = Door.new()
+		if _door.open(_port, _net.get_local_port()):
 			role = HOST
 			_id = randi()
 			people = [{"name": own_name(), "peer": null, "actor": 0}]
 			_tell_lobby()
 			return true
+	_door = null
+	_net.destroy()
 	_net = null
 	return false
 
@@ -98,7 +105,7 @@ func begin(map_seed: int, bots: bool, level: int) -> void:
 		if p.peer:
 			info.you = p.actor
 			_send(p.peer, Msg.START, var_to_bytes(info))
-	_net.flush()
+	flush()
 	info.you = 0
 	_tell_lobby()
 	started.emit(info)
@@ -154,8 +161,11 @@ func leave() -> void:
 	if _net:
 		for p in _net.get_peers():
 			p.peer_disconnect_now(Why.LEFT)
-		_net.flush()
+		flush()
 		_net.destroy()
+	if _door:
+		_door.finish()
+	_door = null
 	_net = null
 	_host = null
 	people = []
@@ -187,6 +197,12 @@ func to_host(kind: Msg, b: PackedByteArray, channel := RELIABLE) -> void:
 func flush() -> void:
 	if _net:
 		_net.flush()
+	if _door:
+		_door.pump()
+
+func _process(_dt: float) -> void:
+	if _door:
+		_door.pump() # waits for no tick
 
 func _physics_process(dt: float) -> void:
 	if _net == null:
@@ -196,6 +212,8 @@ func _physics_process(dt: float) -> void:
 		if _patience <= 0:
 			_give_up("No answer")
 			return
+	if _door:
+		_door.pump()
 	while _net:
 		var e := _net.service(0)
 		match e[0]:
@@ -213,6 +231,8 @@ func _physics_process(dt: float) -> void:
 				if b.size() > 1 or (b.size() == 1 and b[0] == Msg.HELLO):
 					_receive(e[1], b[0], b.slice(1))
 			_:
+				if _door:
+					_door.pump() # what ENet itself had to say
 				return
 
 func _lost(peer: ENetPacketPeer, code: int) -> void:

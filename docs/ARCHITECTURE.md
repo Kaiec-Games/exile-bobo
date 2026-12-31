@@ -34,6 +34,7 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 One device hosts and runs the match, up to seven join. ENet for the match (UDP 47811), plain UDP for finding games (47810).
 
 - `Lan` keeps the connection and the list of people, `Finder` finds games: searching devices ask everybody and are answered directly, hosts also announce themselves once a second.
+- `Door` stands in front of the host's ENet: it recognises a guest whose address changes during a match (a phone hopping between two Wi-Fi networks) and keeps the line open. Guests need nothing for it.
 - `HostSession` runs a normal `MatchSim`. Commands of others go into an `Inbox`, which evens out their arrival; their fighters move by their own commands, so both devices work out the same path. State goes out 30 times a second, events exactly once and in order.
 - `GuestSession` feeds a `Replica`, a `MatchSim` that only shows. Others appear about 70 ms late, between two known states. The own fighter obeys at once; if the host's answer differs (`Actor.same_core`), the commands since then are gone over again.
 - `Rewind` judges a guest's shot by where the others were on the guest's screen.
