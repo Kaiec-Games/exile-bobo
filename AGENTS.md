@@ -35,10 +35,19 @@ TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=l
 TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth
 ./build.sh [Windows|Linux|macOS]                                     # dist/
 ./deck.sh [copy]                                                     # build Linux and copy it to the Steam Deck (SSH host "deck"); copy: last build again
+./itch.sh [copy|dry|status]                                          # build and upload to itch.io; copy: last build again; dry: only check
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/<script>.py
 godot --path . -- --watch --level=low --fps --seed=7                 # bots only, for looking and measuring
 ```
 `tests/` also has a picture test per area. Runs side by side need separate `TW_HOME` folders, or they corrupt Godot's shader cache and windows stay blank.
+
+## Publishing on itch.io
+Page: https://kaiec.itch.io/exile-dodo, restricted with a password until the release. Upload only when asked to: whoever has access gets the files at once.
+1. Raise `config/version` in `project.godot` and `version/code` in `export_presets.cfg`, run the tests, commit.
+2. `./itch.sh`, then `./itch.sh status`: all five channels (`html5`, `windows`, `linux`, `mac`, `android`) must show the new version. A new upload keeps the settings of its channel, such as "played in the browser".
+3. Start the browser version on the page once.
+
+butler only uploads files. Texts, pictures, colours and visibility are changed on the website; `store/itch/page.md` holds what is set there, keep it up to date. Never make the page public without being asked. AI use is declared there, keep the wording.
 
 ## Renderer pitfalls
 - The first use of a material costs up to 0.1 s. Draw it once unseen at the start (`BuildView._warm_up`, `EggView._warm`, `Fx.setup`).
