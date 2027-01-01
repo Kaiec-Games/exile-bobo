@@ -133,7 +133,7 @@ Klappt etwas nicht oder ist schwer zu finden? Schreibt an kaiec.games@gmail.com,
 
 ## Console steps for 0.14.1
 
-The app is not in the Console yet.
+Done on 1 January 2027: steps 1 to 4, the closed test is being reviewed. The tester page already shows the game, with a note about the review.
 
 1. Create the app: name `Exile Dodo: Island Shooter`, en-US, game, free. Accept the declarations.
 2. App content:
@@ -143,6 +143,6 @@ The app is not in the Console yet.
    - Data safety: collects data: yes, one type, "Name" (the name chosen in the game; any word will do). Processed ephemerally, optional, for app functionality, not shared. It goes only to the players of the same match. Encrypted in transit: no, because games in the local network are not encrypted; those with a code are. Nothing is stored outside the device, so there is nothing to delete on request.
 3. Main store listing and German translation: texts and pictures from this file. Store settings as above.
 4. Closed test, track Alpha: same countries as the other apps, testers `kaiec-games-tester@googlegroups.com`. Create a release, use Play App Signing with a key made by Google, upload the file above, paste the release notes, send for review.
-5. When it is approved: change the tester page `/tests/` of the website and invite. 12 testers for 14 days in a row, then apply for production access.
+5. When it is approved: remove the two notes between `<!-- review -->` on the tester page `/tests/` of the website and invite. 12 testers for 14 days in a row, then apply for production access.
 
 Good to know: whoever has installed the APK from the website or itch.io has to remove it before installing from Google Play, because the two are signed with different keys. Profiles are lost with that.
