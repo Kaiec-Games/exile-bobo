@@ -10,12 +10,34 @@ Files are uploaded with `./itch.sh`, see `AGENTS.md`. Everything below is set by
 - Embed: 1280 x 720, fullscreen button on, mobile friendly on (orientation default, which means landscape for this size), SharedArrayBuffer off
 - Genre: Action. Tags: third-person-shooter, singleplayer, multiplayer, 3d, low-poly, birds
 - Generative AI: yes, for graphics, sound, text and code
-- Visibility: restricted with a password until release
+- Visibility: public since 1 January 2027
 
 ## Theme
 Background #0d1830, panel #17264a, text #fff6e0, links #ffc95c, buttons #ff6b57. Banner `banner.png`, cover `cover.png`, behind the start button `embed.jpg`, screenshots `../page/shot1.jpg` to `shot6.jpg`, shown in the sidebar ("Auto" hides them).
 
+Custom CSS, puts the call for testers (the first quote of the description) above the banner on computers. Without testers wanted, take out the quote and the CSS:
+```css
+.inner_column { position: relative; }
+.formatted_description blockquote:first-child { border: 0; background: #ff6b57; color: #2a0f0a; border-radius: 10px; padding: 14px 20px; margin: 0 0 20px; font-style: normal; }
+.formatted_description blockquote:first-child h2 { color: #2a0f0a; margin: 0 0 6px; }
+.formatted_description blockquote:first-child p { margin: 0 0 6px; }
+.formatted_description blockquote:first-child a { color: #2a0f0a; text-decoration: underline; }
+@media (min-width: 1000px) {
+.inner_column { padding-top: 200px; }
+.formatted_description blockquote:first-child { position: absolute; top: 12px; left: 50%; width: 900px; margin: 0 0 0 -470px; box-sizing: content-box; }
+}
+```
+
 ## Description
+
+> ## 📣 Testers wanted! / Tester gesucht!
+> **Help us bring Exile Dodo and more apps and games to the Play Store.** Google asks for at least 12 testers for 14 days. All you need is an Android phone. [**Become a tester**](https://kaiec-games.github.io/tests/#en)
+>
+> **Hilf uns, Exile Dodo und weitere Apps und Spiele in den Play Store zu bringen.** Google verlangt mindestens 12 Tester für 14 Tage. Du brauchst nur ein Android-Handy. [**Tester werden**](https://kaiec-games.github.io/tests/)
+
+Website: [kaiec-games.github.io/exile-dodo](https://kaiec-games.github.io/exile-dodo/)
+
+---
 
 **Eight armed dodos on an island that slowly sinks into the sea.** Collect weapons and timber, build your way up and be the last one left.
 

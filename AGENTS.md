@@ -63,12 +63,12 @@ godot --path . -- --watch --level=low --fps --seed=7                 # bots only
 `tests/` also has a picture test per area. Runs side by side need separate `TW_HOME` folders, or they corrupt Godot's shader cache and windows stay blank.
 
 ## Publishing on itch.io
-Page: https://kaiec.itch.io/exile-dodo, restricted with a password until the release. Upload only when asked to: whoever has access gets the files at once.
+Page: https://kaiec.itch.io/exile-dodo, public. Upload only when asked to: everybody gets the files at once.
 1. Raise `config/version` in `project.godot` and both `version/code` in `export_presets.cfg`, run the tests, commit.
 2. `./itch.sh`, then `./itch.sh status`: all five channels (`html5`, `windows`, `linux`, `mac`, `android`) must show the new version. A new upload keeps the settings of its channel, such as "played in the browser".
 3. Start the browser version on the page once.
 
-butler only uploads files. Texts, pictures, colours and visibility are changed on the website; `store/itch/page.md` holds what is set there, keep it up to date. Never make the page public without being asked. AI use is declared there, keep the wording.
+butler only uploads files. Texts, pictures, colours and visibility are changed on the website; `store/itch/page.md` holds what is set there, keep it up to date. AI use is declared there, keep the wording.
 
 If only the browser version has changed, `./build.sh Web` and `./itch.sh web` are enough; the others then keep their older version.
 
