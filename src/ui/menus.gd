@@ -18,7 +18,7 @@ const DEFAULTS := {
 	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "touch_side": "right", "touch_places": {}, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
 	"name": "", "way": "near", "lan_bots": false, "map": 0, "flood": 0, "flood_way": "steps", "online": false, "lan_address": ""}
 
-const ROWS := ["settings", "buttons", "touch", "maps"] # pages made of rows, see _link_rows
+const ROWS := ["settings", "buttons", "touch", "maps"] # a choice here may build the page again
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
 	["Exile Dodo", "GPL 3.0", "res://licenses/gpl3.txt"],
@@ -82,7 +82,7 @@ func close() -> void:
 	_clear()
 
 func back() -> void:
-	var keys := _body.find_child("KeyPad", false, false) as KeyPad if _body else null
+	var keys := _keys()
 	if keys:
 		keys.close()
 		return
@@ -130,8 +130,8 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		resume.emit()
 		return
-	if visible and page in ROWS and ["ui_left", "ui_right", "ui_up", "ui_down"].any(func(a: String) -> bool: return ev.is_action_pressed(a, true)):
-		_link_rows()
+	if visible and _body and ["ui_left", "ui_right", "ui_up", "ui_down", "ui_focus_next", "ui_focus_prev"].any(func(a: String) -> bool: return ev.is_action_pressed(a, true)):
+		_link()
 	if visible and ev.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()
@@ -176,35 +176,19 @@ func _build() -> void:
 	if first and first.is_inside_tree():
 		first.grab_focus(Bindings.device != "pad") # with a mouse the ring shows as soon as a key is used
 
-## Left and right stay in a row, up and down go to the next one. The engine looks for whatever is nearest by itself and then
-## jumps over neighbours where rows are divided differently. Done at the moment of a step: right after building a page
-## its parts are not in their places yet.
-func _link_rows() -> void:
-	var all := _body.find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree())
-	var middle := func(c: Control) -> Vector2: return c.get_global_rect().get_center()
-	all.sort_custom(func(a: Control, b: Control) -> bool: return middle.call(a).y < middle.call(b).y)
-	var rows := []
-	for c: Control in all:
-		if rows.is_empty() or middle.call(c).y - middle.call(rows[-1][0]).y > 20.0:
-			rows.append([])
-		rows[-1].append(c)
-	for row: Array in rows:
-		row.sort_custom(func(a: Control, b: Control) -> bool: return middle.call(a).x < middle.call(b).x)
-	for i in rows.size():
-		for k in rows[i].size():
-			var c: Control = rows[i][k]
-			c.focus_neighbor_left = c.get_path_to(rows[i][maxi(k - 1, 0)])
-			c.focus_neighbor_right = c.get_path_to(rows[i][mini(k + 1, rows[i].size() - 1)])
-			c.focus_neighbor_top = c.get_path_to(_nearest(c, rows[maxi(i - 1, 0)] if i > 0 else [c]))
-			c.focus_neighbor_bottom = c.get_path_to(_nearest(c, rows[i + 1] if i + 1 < rows.size() else [c]))
+## Before every step, as pages change while they are open.
+func _link() -> void:
+	var keys := _keys()
+	if keys:
+		keys.by_pad()
+		Steps.link(keys)
+		return
+	for f: LineEdit in _body.find_children("*", "LineEdit", true, false):
+		f.focus_mode = Control.FOCUS_ALL if not Device.touch or Bindings.device == "pad" else Control.FOCUS_NONE
+	Steps.link(_body)
 
-func _nearest(c: Control, row: Array) -> Control:
-	var x := c.get_global_rect().get_center().x
-	var best: Control = row[0]
-	for o: Control in row:
-		if absf(o.get_global_rect().get_center().x - x) < absf(best.get_global_rect().get_center().x - x):
-			best = o
-	return best
+func _keys() -> KeyPad:
+	return _body.find_child("KeyPad", false, false) as KeyPad if _body else null
 
 ## Darkens the world behind: only the left third on the home page, everything elsewhere.
 func _draw() -> void:
@@ -295,6 +279,7 @@ func _home() -> Control:
 	column.offset_left = 64
 	column.offset_right = 64 + 420
 	column.grow_vertical = Control.GROW_DIRECTION_BOTH
+	column.set_meta("side", 0)
 	_body.add_child(column)
 	var title_ := Control.new()
 	title_.custom_minimum_size = Vector2(420, 112)
@@ -334,10 +319,7 @@ func _home() -> Control:
 	who.offset_right = -28
 	who.offset_top = 24
 	who.offset_bottom = 24 + who.custom_minimum_size.y
-	who.focus_neighbor_bottom = who.get_path_to(first)
-	who.focus_neighbor_left = who.get_path_to(first)
-	first.focus_neighbor_right = first.get_path_to(who)
-	first.focus_neighbor_top = first.get_path_to(who)
+	who.set_meta("side", 1)
 	return first
 
 ## Not every page around the game has a button for full screen. Bottom right, says what a press does.
@@ -345,6 +327,7 @@ func _full_button() -> void:
 	var full := func() -> bool: return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	var b := _button(_body, "", func(): _choose("window", "window" if full.call() else "fullscreen"), "PlainButton", 21, Vector2(200, 54))
 	b.name = "Full"
+	b.set_meta("side", 1)
 	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	b.offset_left = -228
 	b.offset_right = -28
@@ -436,6 +419,7 @@ func _profile() -> Control:
 	var sides := _box(false, 30)
 	column.add_child(sides)
 	var left := _box(true, 10)
+	left.set_meta("side", 0)
 	sides.add_child(left)
 	_field(left, "name", Profiles.title(id), 16)
 	var doll := Doll.new()
@@ -463,6 +447,7 @@ func _profile() -> Control:
 		gone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var rows := _box(true, 4)
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.set_meta("side", 1)
 	sides.add_child(rows)
 	_swatches(rows, "Colour", Outfit.COLOUR, doll)
 	_stepper(rows, "Pattern", Outfit.PATTERN, doll)
@@ -767,15 +752,21 @@ func _field(to: Node, key: String, hint: String, length: int) -> LineEdit:
 	f.add_theme_font_size_override("font_size", UiTheme.px(21))
 	f.text_changed.connect(func(s: String): _save(key, s))
 	_by_finger(f)
+	_cursor(f)
 	f.gui_input.connect(func(ev: InputEvent):
-		if Device.touch and ev is InputEventMouseButton and ev.pressed:
+		var tapped: bool = Device.touch and ev is InputEventMouseButton and ev.pressed
+		if tapped or (ev is InputEventJoypadButton and ev.is_action_pressed("ui_accept")):
 			f.accept_event()
 			var k := KeyPad.make(hint if key == "lan_address" else tr("Name"), f.text, length, key == "lan_address")
 			k.name = "KeyPad"
 			k.typed.connect(func(s: String):
 				f.text = s
+				f.caret_column = s.length()
 				_save(key, s))
-			_body.add_child(k))
+			_body.add_child(k)
+			if not tapped:
+				k.closed.connect(f.grab_focus)
+				k.by_pad())
 	to.add_child(f)
 	return f
 
@@ -789,6 +780,37 @@ func _by_finger(f: LineEdit) -> void:
 		f.selecting_enabled = false
 		f.context_menu_enabled = false
 		f.add_theme_color_override("font_uneditable_color", UiTheme.PAPER)
+
+## The engine only shows a cursor while a keyboard writes into the field. This one also shows it when the field was reached
+## with a controller. always: the keys on the page write into it, wherever the focus is.
+func _cursor(f: LineEdit, always := false) -> void:
+	f.caret_blink = true
+	f.caret_column = f.text.length()
+	f.keep_editing_on_text_submit = true
+	var blink := Timer.new()
+	blink.wait_time = 0.5
+	blink.autostart = true
+	blink.timeout.connect(f.queue_redraw)
+	f.add_child(blink)
+	f.draw.connect(func():
+		if (always or f.has_focus()) and not f.is_editing() and Time.get_ticks_msec() % 1000 < 500:
+			var style := f.get_theme_stylebox("normal")
+			var px := f.get_theme_font_size("font_size")
+			var x := style.get_margin(SIDE_LEFT) + f.get_theme_font("font").get_string_size(f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0
+			f.draw_rect(Rect2(minf(x, f.size.x - style.get_margin(SIDE_RIGHT)), (f.size.y - px * 1.1) * 0.5, 3.0, px * 1.1), UiTheme.PICK_TOP))
+	f.gui_input.connect(func(ev: InputEvent):
+		if not ev is InputEventKey or not ev.pressed or not f.editable:
+			return
+		for way in [["ui_left", SIDE_LEFT, 0], ["ui_right", SIDE_RIGHT, f.text.length()], ["ui_up", SIDE_TOP, -1], ["ui_down", SIDE_BOTTOM, -1]]: # left and right only at the ends of the text
+			if ev.is_action(way[0]) and not ev.shift_pressed and (way[2] in [-1, f.caret_column] or not f.is_editing()):
+				var to := f.find_valid_focus_neighbor(way[1])
+				f.accept_event()
+				if to:
+					to.grab_focus()
+				return
+		if not f.is_editing() and not ["ui_focus_next", "ui_focus_prev"].any(func(a: String) -> bool: return ev.is_action(a)):
+			f.edit()
+			f.caret_column = f.text.length())
 
 var _code := ""              # what has been entered so far
 
@@ -829,6 +851,7 @@ func _online() -> Control:
 	f.text = _code
 	f.max_length = RoomCode.LENGTH + 4
 	_by_finger(f) # the keys are below
+	_cursor(f, true)
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.add_theme_font_size_override("font_size", UiTheme.px(26))
 	by.add_child(f)
@@ -842,11 +865,14 @@ func _online() -> Control:
 			f.text = _code
 			f.caret_column = _code.length()
 		go.disabled = _code.length() < RoomCode.LENGTH
+		go.modulate.a = 0.5 if go.disabled else 1.0
 	f.text_changed.connect(enter)
 	f.text_submitted.connect(func(_s: String):
 		if not go.disabled:
 			go.pressed.emit())
-	_button(by, tr("Delete"), func(): enter.call(_code.left(-1)), "PlainButton", 21, Vector2(130, 0)).name = "Erase"
+	var erase := _button(by, tr("Delete"), func(): enter.call(_code.left(-1)), "PlainButton", 21, Vector2(130, 0))
+	erase.name = "Erase"
+	by.move_child(erase, go.get_index())
 	enter.call(_code)
 	var keys := GridContainer.new()
 	keys.columns = 8
@@ -854,9 +880,16 @@ func _online() -> Control:
 	keys.add_theme_constant_override("v_separation", 8)
 	column.add_child(keys)
 	for c in RoomCode.LETTERS:
-		var b := _button(keys, c, func(): enter.call(_code + c), "PlainButton", 23, Vector2(0, 52 if _ways.size() < 2 else 44))
+		var b := _button(keys, c, func():
+			enter.call(_code + c)
+			if not go.disabled and Bindings.device == "pad":
+				go.grab_focus(), "PlainButton", 23, Vector2(0, 52 if _ways.size() < 2 else 44))
 		b.name = "key_" + c
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventJoypadButton and ev.is_action_pressed("ui_accept"):
+			f.accept_event()
+			(keys.get_child(0) as Control).grab_focus())
 	return first
 
 func _lan() -> Control:
@@ -1389,6 +1422,7 @@ func _licenses() -> Control:
 	var sides := _box(false, 22)
 	column.add_child(sides)
 	var list := _box(true, 12)
+	list.set_meta("side", 0)
 	sides.add_child(list)
 	var group := ButtonGroup.new()
 	var doc := RichTextLabel.new()
@@ -1409,6 +1443,7 @@ func _licenses() -> Control:
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", ChunkyBox.make(Color("101c3b"), Color("101c3b"), 16, 0, 0, 20, 14))
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.set_meta("side", 1)
 	sides.add_child(frame)
 	doc.custom_minimum_size.y = 500
 	doc.focus_mode = Control.FOCUS_ALL

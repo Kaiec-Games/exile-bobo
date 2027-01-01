@@ -13,7 +13,7 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 - Maps: `src/sim/maps`. The number of a map travels in the seed above bit 32, so add new ones only at the end of `Maps.LIST` and never change what a seed gives: the island (0) must stay exactly as it is, older versions play along there. `tests/maps.gd` checks that.
 - A choice is saved the moment it is made (`Prefs.put`).
 - `Device.deck` stands for a Steam Deck (`--deck` pretends one). Font sizes go through `UiTheme.px`, so nothing gets too small there.
-- Places of touch controls come from `TouchPlaces` only. Settings pages made of rows are listed in `Menus.ROWS`, so a controller reaches everything.
+- Places of touch controls come from `TouchPlaces` only. `Steps` decides where a controller or the arrow keys go next, on every page; parts standing side by side carry the meta `side`.
 - Steam shows every controller as an Xbox one. `Bindings.ask_steam` reads from Steam's own list what it really is.
 - Text fields go through `Menus._field` or `_by_finger`: with fingers only the game's own keys (`KeyPad`), never the keyboard of the phone.
 - Never write a key into a text: `{jump}` and the like, filled by `Bindings.fill`. New actions go into `Bindings.ACTIONS` and every preset.

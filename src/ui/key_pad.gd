@@ -1,12 +1,13 @@
 class_name KeyPad
 extends Control
-## The game's own keys for text, used with fingers. The keyboard of a phone covers half the screen, and in browsers it
+## The game's own keys for text, used with fingers or a controller. The keyboard of a phone covers half the screen, and in browsers it
 ## only comes sometimes and may leave the page enlarged, so fields never ask for it (see Menus._by_finger).
 
 const LETTERS := {"en": ["qwertyuiop", "asdfghjkl", "zxcvbnm"], "de": ["qwertzuiopü", "asdfghjklöä", "yxcvbnmß"]}
 const DIGITS := "1234567890"
 
 signal typed(text: String)
+signal closed
 
 var _text := ""
 var _most := 0
@@ -41,6 +42,17 @@ func _draw() -> void:
 func close() -> void:
 	if not is_queued_for_deletion():
 		queue_free()
+		closed.emit()
+
+## Keys only take the focus with a controller.
+func by_pad() -> void:
+	if Bindings.device != "pad":
+		return
+	for b: Button in find_children("*", "Button", true, false):
+		b.focus_mode = Control.FOCUS_ALL
+	var now := get_viewport().gui_get_focus_owner()
+	if now == null or not is_ancestor_of(now):
+		(find_child("type_5" if _letters.is_empty() else "type_g", true, false) as Control).grab_focus()
 
 func _lay_out(title: String, numbers: bool) -> void:
 	var center := CenterContainer.new()

@@ -46,7 +46,7 @@ func pull(i: int, sec := 0.12) -> void:
 
 func key(k: int, on: bool) -> void:
 	var e := InputEventKey.new()
-	e.physical_keycode = k as Key; e.keycode = k as Key; e.pressed = on
+	e.physical_keycode = k as Key; e.keycode = k as Key; e.pressed = on; e.unicode = k if k >= KEY_A and k <= KEY_Z else 0
 	Input.parse_input_event(e)
 
 func press(k: int) -> void:
@@ -223,21 +223,22 @@ func menu() -> void:
 	m.resume()
 	await wait(0.2)
 
-## Everything on the pages made of rows is reached with the cross, one step at a time.
+## Everything on every page is reached with the cross, one step at a time.
 func rows() -> void:
-	for q in [["buttons", 0], ["settings", 0], ["settings", 1], ["settings", 2], ["settings", 3]]:
+	Profiles.add()
+	Profiles.choose(Profiles.list()[0])
+	Prefs.put("online", true)
+	for q in ["home", "who", "profile", "maps", "licenses", "touch", "pause", "lan near", "lan code", "buttons", "settings 0", "settings 1", "settings 2", "settings 3"]:
 		m.menus.pad_page = true
-		m.menus.tab = q[1]
-		m.menus.open(q[0])
+		if q.begins_with("settings"): m.menus.tab = int(q)
+		if q.begins_with("lan"):
+			Prefs.put("way", q.get_slice(" ", 1))
+			m.menus._pick_way()
+		m.menus.open(q.get_slice(" ", 0))
 		await wait(0.1)
-		var all: Array = m.menus.find_children("*", "Control", true, false).filter(func(c): return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree())
-		m.menus._link_rows()
-		var seen := [root.gui_get_focus_owner()]
-		for c: Control in seen: # grows
-			for side in 4:
-				var n: Control = c.find_valid_focus_neighbor(side as Side)
-				if n and n not in seen: seen.append(n)
-		check("%s %d: all %d reached" % [q[0], q[1], all.size()], seen.size() == all.size() and all.size() > 5)
+		m.menus._link()
+		reached(q, m.menus._body)
+	await typing()
 	m.menus.open("buttons")
 	Prefs.put("pad_names", "xbox")
 	Bindings.menu_buttons()
@@ -268,6 +269,77 @@ func rows() -> void:
 	m.menus.open("pause")
 	m.resume()
 	await wait(0.2)
+
+func reached(what: String, page: Control) -> void:
+	var all := Steps.reachable(page)
+	var seen := [root.gui_get_focus_owner()]
+	var one_way := PackedStringArray()
+	for c: Control in seen: # grows
+		for side in 4:
+			var n: Control = c.find_valid_focus_neighbor(side as Side)
+			if n and n not in seen: seen.append(n)
+			if n and n != c and side in [SIDE_LEFT, SIDE_RIGHT] and absf(n.get_global_rect().get_center().y - c.get_global_rect().get_center().y) < 5 and n.find_valid_focus_neighbor((2 - side) as Side) != c:
+				one_way.append("%s>%s" % [c.name, n.name])
+	check("%s: all %d reached, and back the same way %s" % [what, all.size(), one_way], seen.size() == all.size() and one_way.is_empty())
+
+func at() -> String:
+	var f := root.gui_get_focus_owner()
+	return str(f.name) if f else ""
+
+## Code and name only with the controller. B says A here (names of the Switch).
+func typing() -> void:
+	Prefs.put("pad_names", "switch")
+	Bindings.menu_buttons()
+	Prefs.put("way", "code")
+	m.menus._pick_way()
+	m.menus.open("lan")
+	await wait(0.1)
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	check("below is the code (%s)" % at(), at() == "Code")
+	await wait(0.6)
+	shot("pad_5_code")
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	check("Delete is beside it (%s)" % at(), at() == "Erase")
+	await tap(JOY_BUTTON_DPAD_LEFT)
+	await tap(JOY_BUTTON_B)
+	check("A goes to the keys (%s)" % at(), at().begins_with("key_"))
+	for i in 3: await tap(JOY_BUTTON_B)
+	check("three letters", m.menus._code.length() == 3)
+	for i in 5: await tap(JOY_BUTTON_DPAD_RIGHT)
+	await tap(JOY_BUTTON_DPAD_UP)
+	check("Delete is above the keys (%s)" % at(), at() == "Erase")
+	await tap(JOY_BUTTON_B)
+	check("deletes", m.menus._code.length() == 2)
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	for i in RoomCode.LENGTH - 2: await tap(JOY_BUTTON_B)
+	check("complete: on Join (%s)" % at(), at() == "Join")
+	m.menus._code = ""
+	m.menus.open("lan")
+	var f: LineEdit = m.menus.find_child("name", true, false)
+	f.text = ""
+	f.grab_focus()
+	await tap(JOY_BUTTON_B)
+	var k: KeyPad = m.menus._keys()
+	check("A on the name opens the keys", k != null and at() == "type_g")
+	m.menus._link()
+	reached("keys", k)
+	await tap(JOY_BUTTON_B)
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	await tap(JOY_BUTTON_B)
+	shot("pad_6_name")
+	check("types (%s)" % f.text, f.text == "Gh")
+	await tap(JOY_BUTTON_A)
+	check("back closes only the keys, the field has the focus (%s)" % at(), m.menus._keys() == null and m.menus.page == "lan" and at() == "name")
+	await press(KEY_X)
+	check("a real keyboard writes at once (%s)" % f.text, f.text.to_lower() == "ghx" and f.is_editing())
+	await press(KEY_DOWN)
+	check("and leaves with the arrows (%s)" % at(), at() == "Host")
+	m.menus.open("lan")
+	m.menus.find_child("Code", true, false).grab_focus()
+	await press(KEY_RIGHT)
+	check("arrow right from the code (%s)" % at(), at() == "Erase")
+	Prefs.put("way", "near")
+	m.menus._pick_way()
 
 func keys() -> void:
 	var me: Actor = m.session.me
