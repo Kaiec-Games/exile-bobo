@@ -125,7 +125,7 @@ const DE := {
 	# profiles
 	"Player %d": "Spieler %d", "Profile": "Profil", "Profiles": "Profile", "Who is playing?": "Wer spielt?", "New profile": "Neues Profil",
 	"Name, look, results and controls belong to the profile.": "Name, Aussehen, Siege und Steuerung gehören zum Profil.",
-	"Random": "Zufall", "Delete": "Löschen", "Really?": "Wirklich?", "Name": "Name", "Colour": "Farbe", "Second colour": "Zweite Farbe", "Pattern": "Muster",
+	"Done": "Fertig", "Random": "Zufall", "Delete": "Löschen", "Really?": "Wirklich?", "Name": "Name", "Colour": "Farbe", "Second colour": "Zweite Farbe", "Pattern": "Muster",
 	"Hat": "Hut", "Above": "Über dem Kopf", "Shoes": "Schuhe",
 	"Orange": "Orange", "Yellow": "Gelb", "Red": "Rot", "Pink": "Pink", "Purple": "Lila", "Dark blue": "Dunkelblau", "Blue": "Blau", "Turquoise": "Türkis",
 	"Poison green": "Giftgrün", "Green": "Grün", "Dark green": "Dunkelgrün", "Red brown": "Rotbraun", "White": "Weiß", "Black": "Schwarz",

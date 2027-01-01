@@ -76,6 +76,10 @@ func close() -> void:
 	_clear()
 
 func back() -> void:
+	var keys := _body.find_child("KeyPad", false, false) as KeyPad if _body else null
+	if keys:
+		keys.close()
+		return
 	match page:
 		"home":
 			pass
@@ -582,8 +586,29 @@ func _field(to: Node, key: String, hint: String, length: int) -> LineEdit:
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.add_theme_font_size_override("font_size", UiTheme.px(21))
 	f.text_changed.connect(func(s: String): _save(key, s))
+	_by_finger(f)
+	f.gui_input.connect(func(ev: InputEvent):
+		if Device.touch and ev is InputEventMouseButton and ev.pressed:
+			f.accept_event()
+			var k := KeyPad.make(hint if key == "lan_address" else tr("Name"), f.text, length, key == "lan_address")
+			k.name = "KeyPad"
+			k.typed.connect(func(s: String):
+				f.text = s
+				_save(key, s))
+			_body.add_child(k))
 	to.add_child(f)
 	return f
+
+## With fingers a field is only shown and never gets the focus. Otherwise the keyboard of the phone comes up, in browsers
+## even if it is switched off: Godot puts an invisible field over the page there, for writing Chinese and the like.
+func _by_finger(f: LineEdit) -> void:
+	f.virtual_keyboard_enabled = false
+	if Device.touch:
+		f.editable = false
+		f.focus_mode = Control.FOCUS_NONE
+		f.selecting_enabled = false
+		f.context_menu_enabled = false
+		f.add_theme_color_override("font_uneditable_color", UiTheme.PAPER)
 
 var _code := ""              # what has been entered so far
 
@@ -623,7 +648,7 @@ func _online() -> Control:
 	f.name = "Code"
 	f.text = _code
 	f.max_length = RoomCode.LENGTH + 4
-	f.virtual_keyboard_enabled = false # browsers on phones show none; the keys are below
+	_by_finger(f) # the keys are below
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.add_theme_font_size_override("font_size", UiTheme.px(26))
 	by.add_child(f)

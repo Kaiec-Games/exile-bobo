@@ -12,6 +12,7 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 - Fighters may be steered from another device: in `src/sim` say `sim.tell()` instead of `event.emit()` for what a fighter does itself, use `grounded` instead of `is_on_floor()`, and add new state of a fighter to `Actor.core()` and `Wire`. Change `Lan.PROTO` whenever devices with the old version could no longer play along.
 - A choice is saved the moment it is made (`Prefs.put`).
 - `Device.deck` stands for a Steam Deck (`--deck` pretends one). Font sizes go through `UiTheme.px`, so nothing gets too small there.
+- Text fields go through `Menus._field` or `_by_finger`: with fingers only the game's own keys (`KeyPad`), never the keyboard of the phone.
 - Never write a key into a text: `{jump}` and the like, filled by `Bindings.fill`. New actions go into `Bindings.ACTIONS` and every preset.
 
 ## Commands
@@ -22,6 +23,7 @@ tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, fo
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
 tests/run.sh --headless --fixed-fps 60 -s tests/build.gd             # rules of building: support, collapse, limit
 tests/run.sh --headless --fixed-fps 60 -s tests/bomb.gd              # putting down, taking, trigger, touching, what a blast breaks
+TW_HOME=$(mktemp -d) tests/run.sh --resolution 1600x720 -s tests/type.gd -- --touch --level=low  # own keys for text, buttons stay on phones
 tests/run.sh --resolution 1600x720 -s tests/thumb.gd -- --touch --level=low --seed=7  # the left thumb never moves the camera
 tests/run.sh --headless --fixed-fps 60 -s tests/hurt.gd              # falling, sniper, timber limit
 TW_HOME=$(mktemp -d) tests/run.sh --headless -s tests/profiles.gd    # profiles and outfits

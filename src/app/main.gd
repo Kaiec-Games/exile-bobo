@@ -402,7 +402,8 @@ func _near_opponent() -> float:
 	return 1.0
 
 ## ---- fingers or mouse, shape of the screen ----
-## Letters and digits mean a keyboard; phones send keys for back and volume, too.
+## Letters and digits mean a keyboard; phones send keys for back and volume, too. On phones a mouse button or a stick that
+## moves is no reason to take the buttons away: browsers report fingers as a mouse as well, and some sensors as a controller.
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -412,10 +413,10 @@ func _input(ev: InputEvent) -> void:
 		_use_touch(true)
 		if input.active and hud.skips(ev.position):
 			_skip()
-	elif (ev is InputEventKey and ev.pressed and ev.physical_keycode in range(KEY_SPACE, KEY_Z + 1)) or (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
+	elif (ev is InputEventKey and ev.pressed and ev.physical_keycode in range(KEY_SPACE, KEY_Z + 1)) or (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION and not Device.handheld):
 		_use_touch(false)
 		Bindings.use("keys")
-	elif (ev is InputEventJoypadButton and ev.pressed) or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.5):
+	elif (ev is InputEventJoypadButton and ev.pressed) or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.5 and (Bindings.device == "pad" or not Device.handheld)):
 		_use_touch(false)
 		if not input.active and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN # until it moves
