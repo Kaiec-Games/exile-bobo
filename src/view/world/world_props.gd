@@ -36,12 +36,15 @@ func setup(island: Island) -> void:
 		var ids: Array = groups[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = ids.any(func(id: int) -> bool: return island.props[id].has("tint"))
 		mm.mesh = meshes[kind]
 		mm.instance_count = ids.size()
 		for i in ids.size():
 			var p: Dictionary = island.props[ids[i]]
 			var t := Transform3D(p.xf.basis * Basis.from_scale(Vector3.ONE * p.scale), p.xf.origin)
 			mm.set_instance_transform(i, t)
+			if mm.use_colors:
+				mm.set_instance_color(i, p.get("tint", Color.WHITE))
 			_where[ids[i]] = [mm, i, t]
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm

@@ -10,6 +10,11 @@ const N := int(HALF * 2 / STEP)   # cells per side; there are N + 1 height sampl
 
 ## kind -> collision boxes [size, centre] or a trunk {radius, height}; timber = hook hits it survives (0: cannot be harvested).
 ## Models must fit these sizes. Origin is on the ground, front is -Z.
+const WALL := [[Vector3(4, 3, 0.3), Vector3(0, 1.5, 0)]]
+const WINDOW := [[Vector3(4, 0.95, 0.3), Vector3(0, 0.475, 0)], [Vector3(4, 0.6, 0.3), Vector3(0, 2.7, 0)], [Vector3(1, 1.5, 0.3), Vector3(-1.5, 1.7, 0)], [Vector3(1, 1.5, 0.3), Vector3(1.5, 1.7, 0)]]
+const DOOR := [[Vector3(0.9, 3, 0.3), Vector3(-1.55, 1.5, 0)], [Vector3(0.9, 3, 0.3), Vector3(1.55, 1.5, 0)], [Vector3(2.2, 0.5, 0.3), Vector3(0, 2.75, 0)]]
+const PARAPET := [[Vector3(4, 1, 0.3), Vector3(0, 0.5, 0)]]
+const FLOOR := [[Vector3(4, 0.3, 4), Vector3(0, -0.15, 0)]]
 const PROPS := {
 	"palm": {"radius": 0.4, "height": 6.5, "timber": 5},
 	"pine": {"radius": 0.5, "height": 8.0, "timber": 6},
@@ -32,6 +37,17 @@ const PROPS := {
 	"gate": {"boxes": [[Vector3(12.0, 1.6, 0.6), Vector3(0, 2.25, 0)], [Vector3(0.6, 3.2, 0.8), Vector3(-6.2, 1.6, 0)], [Vector3(0.6, 3.2, 0.8), Vector3(6.2, 1.6, 0)]], "timber": 0},
 	# jetty 3 wide, 14 long, walkway top at 1.2 m
 	"pier": {"boxes": [[Vector3(3.0, 0.3, 14.0), Vector3(0, 1.05, 0)]], "timber": 0},
+	# parts of the maps in src/sim/maps, on the building grid: 4 wide, 3 high, between two cells. A third entry of a box is its slope.
+	"house_wall": {"boxes": WALL, "timber": 0}, "house_window": {"boxes": WINDOW, "timber": 0}, "house_door": {"boxes": DOOR, "timber": 0},
+	"house_parapet": {"boxes": PARAPET, "timber": 0}, "house_post": {"timber": 0},
+	"stone_wall": {"boxes": WALL, "timber": 0}, "stone_window": {"boxes": WINDOW, "timber": 0}, "stone_door": {"boxes": DOOR, "timber": 0},
+	"stone_parapet": {"boxes": PARAPET, "timber": 0}, "stone_post": {"timber": 0},
+	"floor": {"boxes": FLOOR, "timber": 0}, "ground_floor": {"boxes": FLOOR, "timber": 0}, "bridge": {"boxes": FLOOR, "timber": 0},
+	"stairs": {"boxes": [[Vector3(3.7, 0.2, 5.0), Vector3(0, 1.42, 0), 0.6435]], "timber": 0},
+	# walls of the labyrinth, 8 long with the posts between them; they reach into the ground because it slopes
+	"maze_wall": {"boxes": [[Vector3(7.0, 6.0, 1.0), Vector3(0, 1.5, 0)]], "timber": 0},
+	"maze_post": {"boxes": [[Vector3(1.5, 6.6, 1.5), Vector3(0, 1.8, 0)]], "timber": 0},
+	"cargo": {"boxes": [[Vector3(3.6, 3.0, 7.6), Vector3(0, 1.5, 0)]], "timber": 0},
 }
 
 var seed_value := 0
@@ -40,6 +56,7 @@ var top := 0.0
 var places: Array[Dictionary] = []      # {kind, pos: Vector3, radius}
 var props: Array[Dictionary] = []       # {kind, xf: Transform3D, scale: float}; the index is the prop's id
 var spawns: Array[Vector3] = []
+var plan: Plan                          # a map laid out on the building grid; null: the island that grows from the seed
 var _noise := FastNoiseLite.new()
 var _fine := FastNoiseLite.new()
 
@@ -47,6 +64,10 @@ func _init(s: int) -> void:
 	seed_value = s
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s
+	plan = Maps.plan(s)
+	if plan:
+		plan.island = self
+		plan.rng = rng
 	_noise.seed = s & 0x7fffffff
 	_noise.frequency = 0.016
 	_noise.fractal_octaves = 3
@@ -54,6 +75,8 @@ func _init(s: int) -> void:
 	_fine.frequency = 0.05
 	if s == PRACTICE:
 		places = [{"kind": "lighthouse", "pos": Vector3(-46, 6, -22), "radius": 9.0}]
+	elif plan:
+		plan.outline()
 	else:
 		_choose_places(rng)
 	heights.resize((N + 1) * (N + 1))
@@ -66,6 +89,10 @@ func _init(s: int) -> void:
 		p.pos.y = height(p.pos.x, p.pos.z)
 	if s == PRACTICE:
 		_furnish_practice(rng)
+	elif plan:
+		plan.build()
+		plan.connect_all()
+		plan.island = null # or the two would keep each other alive
 	else:
 		_choose_spawns()
 		_furnish(rng)
@@ -109,7 +136,13 @@ func _natural(x: float, z: float) -> float:
 	var f := fposmod(h, s) / s
 	return lerpf(h, (floorf(h / s) + smoothstep(0.25, 0.75, f)) * s, 0.6)
 
+## Soft unevenness between -1 and 1 for the coast of a plan.
+func wobble(x: float, z: float) -> float:
+	return _noise.get_noise_2d(x, z)
+
 func _shape(x: float, z: float) -> float:
+	if plan:
+		return plan.ground(x, z)
 	var h := _natural(x, z)
 	for p in places:
 		var d := Vector2(x - p.pos.x, z - p.pos.z).length()
@@ -187,10 +220,14 @@ func _furnish(rng: RandomNumberGenerator) -> void:
 					_add("hut", q.x, q.z, a, 1.0, 0.05)
 				_add("barrels", c.x + 1.5, c.z, rng.randf() * TAU)
 				_add("boat", c.x - 3.0, c.z + 1.0, rng.randf() * TAU)
+	scatter(rng, {"palm": 46, "pine": 60, "rock": 26, "cliff": 9, "boat": 5, "bush": 90, "barrels": 6})
+
+func scatter(rng: RandomNumberGenerator, want: Dictionary) -> void:
 	var tries := 0
-	var want := {"palm": 46, "pine": 60, "rock": 26, "cliff": 9, "boat": 5, "bush": 90, "barrels": 6}
 	for kind in want:
 		var left: int = want[kind]
+		if plan:
+			tries = 5000 # a share for every kind
 		while left > 0 and tries < 6000:
 			tries += 1
 			var x := rng.randf_range(-88, 88)
@@ -210,6 +247,11 @@ func _furnish(rng: RandomNumberGenerator) -> void:
 
 func _taken(x: float, z: float, gap: float) -> bool:
 	var p := Vector2(x, z)
+	if plan:
+		for dx in [-gap, gap]:
+			for dz in [-gap, gap]:
+				if plan.covered.has(Plan.cell(x + dx * 0.5, z + dz * 0.5)):
+					return true
 	for q in places:
 		if p.distance_to(Vector2(q.pos.x, q.pos.z)) < q.radius + 1.0:
 			return true

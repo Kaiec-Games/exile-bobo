@@ -6,7 +6,7 @@ extends Node3D
 const CHUNKS := 8
 const SPACING := 0.85
 const NEAR_END := 45.0
-const REACH := {"hut": 4.6, "lighthouse": 3.6, "shipwreck": 8.0, "cliff": 2.6, "rock": 1.6, "boat": 2.4, "barrels": 1.3}
+const REACH := {"hut": 4.6, "lighthouse": 3.6, "shipwreck": 8.0, "cliff": 2.6, "rock": 1.6, "boat": 2.4, "barrels": 1.3, "maze_wall": 1.5}
 
 var material := ShaderMaterial.new()
 var _nodes: Array[MultiMeshInstance3D] = []
@@ -82,6 +82,11 @@ func _footprints(island: Island) -> PackedByteArray:
 	var side := int(2.0 * Island.HALF)
 	var out := PackedByteArray()
 	out.resize(side * side)
+	if island.plan:
+		for c: Vector2i in island.plan.covered:
+			for j in 4:
+				for i in 4:
+					out[(c.y * 4 + j + int(Island.HALF)) * side + c.x * 4 + i + int(Island.HALF)] = 1
 	for p in island.props:
 		if not REACH.has(p.kind):
 			continue

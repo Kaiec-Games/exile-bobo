@@ -70,6 +70,10 @@ func _make_mask(island: Island) -> void:
 				_dirt_disc(c, 5.5)
 			"wreck":
 				_path(Vector2(island.places[1].pos.x, island.places[1].pos.z), c, 1.2)
+	if island.plan:
+		for c: Vector2i in island.plan.paved:
+			if island.plan.paved[c]:
+				_dirt_cell(c)
 	for i in island.props.size():
 		var p: Dictionary = island.props[i]
 		var o: Vector3 = p.xf.origin
@@ -88,11 +92,14 @@ func _make_mask(island: Island) -> void:
 			"hut":
 				half = Vector2(5.3, 4.3)
 				_dirt_disc(c, 4.8)
-				_path(c, c.lerp(_nearest_place(island, c), 0.85), 0.9)
+				if island.plan == null:
+					_path(c, c.lerp(_nearest_place(island, c), 0.85), 0.9)
 			"lighthouse": half = Vector2(4.2, 4.2)
 			"shipwreck": half = Vector2(5.0, 11.5)
 			"gate": half = Vector2(6.4, 0.8)
-			"pier": continue
+			"cargo": half = Vector2(2.6, 4.8)
+			"maze_wall": half = Vector2(4.2, 1.5)
+			_: continue
 		_blobs[i] = [c, half * s, p.xf.basis.get_euler().y, strength]
 	for i in _blobs:
 		_splat(i, Rect2i(0, 0, RES, RES))
@@ -118,6 +125,15 @@ func _set_dirt(i: int, j: int, v: float) -> void:
 	if v > c.r:
 		c.r = v
 		_mask_image.set_pixel(i, j, c)
+
+## One cell of the building grid, with a soft edge.
+func _dirt_cell(c: Vector2i) -> void:
+	var m := Plan.middle(c)
+	var box := _rect(m, 2.6)
+	for j in range(box.position.y, box.end.y):
+		for i in range(box.position.x, box.end.x):
+			var d := Vector2(i - Island.HALF, j - Island.HALF) - m
+			_set_dirt(i, j, 1.0 - smoothstep(1.7, 2.9, maxf(absf(d.x), absf(d.y))))
 
 func _dirt_disc(c: Vector2, r: float) -> void:
 	var box := _rect(c, r * 1.4)
