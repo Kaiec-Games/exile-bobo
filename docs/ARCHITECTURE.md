@@ -13,6 +13,7 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 - **The island is a seed.** `Island.new(seed)` gives heights, places and props, identical for collision and picture.
 - **Eggs** (`src/sim/egg.gd`) roll in the simulation. `Actor.alive` means on its feet; `in_match()` also counts those about to hatch. The event `down` leaves the egg to hatch, `out` is final.
 - **Bombs** (`src/sim/bomb.gd`) lie in `MatchSim.bombs`; `blast()` does everything a bomb does. A guest only shows them.
+- **Touch controls** (`src/ui/touch_pad.gd`) are ordinary parts: the `VirtualJoystick` of the engine, an area for looking, buttons. Each follows its own finger; turning is the same for the same distance. In browsers the engine reports every finger as a moving mouse as well (it listens to `pointermove`) without marking it as emulated, so `PlayerInput` ignores the mouse while `Device.touch` is on. Check changes in a real browser on Android, not only with the tests.
 - **Fixed tick, free frame rate.** The simulation runs at 60 ticks. Views draw between the last two ticks: `lerp(actor.last_pos, actor.position, alpha)`. Drawing raw positions is what made the prototype judder.
 - **Quality** is a table (`src/app/quality.gd`). Views read `Quality.now` in `apply_quality()`, which may be called at any time.
 

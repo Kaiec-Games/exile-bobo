@@ -361,7 +361,7 @@ func _process(dt: float) -> void:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt, instead)
 	hud.building = input.preview()
 	hud.choosing = input.watching
-	if input.active and (Device.touch or Bindings.device == "pad"):
+	if input.active and Bindings.device == "pad":
 		input.slow = _near_opponent()
 	if input.mouse_lost() or _slept():
 		pause()
@@ -391,7 +391,7 @@ func _slept() -> bool:
 		return false
 	return gap > ASLEEP and pause_unfocused
 
-## Half speed while an opponent is close to the crosshair: thumbs are less exact than a mouse.
+## Half speed while an opponent is close to the crosshair: thumbs on a stick are less exact than a mouse.
 func _near_opponent() -> float:
 	var ahead := -camera.global_basis.z
 	for a in session.sim.actors:

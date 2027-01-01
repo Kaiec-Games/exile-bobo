@@ -10,7 +10,7 @@ const KINDS := {"wall": Rules.Kind.WALL, "ramp": Rules.Kind.RAMP, "deck": Rules.
 const DEAD := 0.16           # of a stick
 const TURN := Vector2(3.4, 2.3) # radians per second with a stick pushed all the way
 
-const SWIPE := 0.06          # seconds of finger movement that count as one swipe
+const FINGER := 0.0045      # radians for each interface unit: half the screen turns the dodo round
 
 var active := false
 var watching := false        # out of the match: nothing is steered any more
@@ -19,7 +19,7 @@ var pitch := 0.0
 var zoom := 1.0              # field of view relative to normal; slows the mouse while aiming
 var building := Rules.Kind.NONE
 var pad: TouchPad
-var slow := 1.0              # touch only: below 1 while an opponent is near the crosshair
+var slow := 1.0              # controller only: below 1 while an opponent is near the crosshair
 var _tapped := Rules.Kind.NONE # like _jump below, for building
 var _locked := false         # browser: the mouse has been caught
 var _weapon := -1
@@ -32,8 +32,6 @@ var build_mode := false      # shared buttons build instead of shooting
 var _piece := Rules.Kind.WALL # what was built last
 var _ducked := false         # controller, or by choice: stays down until pressed again
 var _runs := false           # controller: until the stick is let go
-var _way := 0.0             # how far the finger went within the last moment
-var _swiped := 0            # when it last moved
 var _pulled := {}            # triggers that are down
 
 func use_pad(p: TouchPad) -> void:
@@ -93,14 +91,9 @@ func _look(by: Vector2) -> void:
 	yaw = wrapf(yaw - by.x * zoom, -PI, PI)
 	pitch = clampf(pitch - by.y * zoom * (-1.0 if Menus.setting("invert_y") else 1.0), -1.3, 1.3)
 
-## The further a finger goes in a moment, the more every bit of it turns: small movements aim, a wide swipe turns round.
-## Thumbs are quick while walking, too, so a usual swipe must not turn much further than expected.
+## Always the same way for the same distance, like a mouse.
 func _swipe(by: Vector2) -> void:
-	var now := Time.get_ticks_usec()
-	_way = _way * exp(-(now - _swiped) / 1e6 / SWIPE) + by.length()
-	_swiped = now
-	var fast := smoothstep(500.0, 2600.0, _way / SWIPE)
-	_look(by * 0.0056 * Menus.setting("touch") * lerpf(slow, 1.9, fast))
+	_look(Vector2(by.x, by.y * 0.8) * FINGER * Menus.setting("touch"))
 
 func _build(kind: int, on: bool) -> void:
 	if on:
@@ -116,6 +109,8 @@ func preview() -> Rules.Kind:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not active or ev.device == InputEvent.DEVICE_ID_EMULATION: # fingers posing as a mouse
 		return
+	if ev is InputEventMouse and Device.touch:
+		return # browsers report every finger as a moving mouse as well, and that one is not marked as posing
 	if ev is InputEventMouseMotion:
 		_look(ev.screen_relative * 0.0022 * Menus.setting("mouse"))
 		return

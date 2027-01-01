@@ -64,33 +64,27 @@ func go() -> void:
 		await process_frame
 	check("a thumb on the stick does not move the camera: %.3f" % absf(angle_difference(still, m.input.yaw)), absf(angle_difference(still, m.input.yaw)) < 0.05 and absf(m.input.pitch) < 0.2)
 	still = m.input.yaw
-	m._pad._roles[5] = "egg"
-	drag(5, Vector2(80, 340), Vector2.ZERO)
-	drag(5, Vector2(180, 340), Vector2(100, 0))
-	await process_frame
-	check("nor does one that slips off the egg button", m.input.yaw == still)
-	m._pad._roles.erase(5)
-	# the same 240 units: slowly for aiming, then as one swipe
-	var turns := []
-	m.set_process(false) # an opponent near the crosshair would slow it down
-	m.input.slow = 1.0
-	for speed in [120.0, 480.0, 2000.0]:
-		await wait(0.4)
-		var before: float = m.input.yaw
-		var left := 240.0
-		var t := Time.get_ticks_usec()
-		while left > 0:
-			await process_frame
-			var now := Time.get_ticks_usec()
-			var way := minf(speed * (now - t) / 1e6, left)
-			t = now
-			left -= way
-			m._pad.looked.emit(Vector2(way, 0))
-		turns.append(absf(angle_difference(before, m.input.yaw)))
-	m.set_process(true)
-	print("      240 units turn %.0f, %.0f and %.0f degrees" % turns.map(func(a): return rad_to_deg(a)))
-	check("a fast swipe turns further", turns[1] > turns[0] * 0.97 and turns[2] > turns[0] * 1.25 and turns[2] < 2.3 and turns[0] < 1.45)
 	finger(1, Vector2(960, 300), false)
+	finger(5, pad.centre("egg"), true)
+	drag(5, pad.centre("egg") + Vector2(100, 0), Vector2(100, 0))
+	finger(5, pad.centre("egg"), false)
+	Input.flush_buffered_events()
+	m.input._egg = false # no egg now
+	await process_frame
+	check("nor does one that slips off the egg button", m.input.yaw == still and not pad.held("egg"))
+	# the same 240 units, slowly and as one swipe: always the same turn
+	var turns := []
+	for steps in [60, 12, 3]:
+		var before: float = m.input.yaw
+		finger(1, Vector2(900, 300), true)
+		for i in steps:
+			drag(1, Vector2(900 + 240.0 * (i + 1) / steps, 300), Vector2.ZERO)
+			await process_frame
+		finger(1, Vector2(1140, 300), false)
+		await process_frame
+		turns.append(rad_to_deg(absf(angle_difference(before, m.input.yaw))))
+	print("      240 units turn %.1f, %.1f and %.1f degrees" % turns)
+	check("the same way turns the same, slow or fast", absf(turns[0] - turns[2]) < 0.5 and absf(turns[1] - turns[2]) < 0.5 and turns[0] > 50 and turns[0] < 75)
 	finger(2, pad.centre("jump"), true)
 	await wait(0.15)
 	check("jumps while walking", not me.is_on_floor())
@@ -142,25 +136,26 @@ func go() -> void:
 	finger(4, bar.get_global_transform() * Vector2(154 + 3 * 104, 60), true)
 	finger(4, bar.get_global_transform() * Vector2(154 + 3 * 104, 60), false)
 	await wait(0.5)
+	var mine := func() -> int: return m.session.sim.bombs.filter(func(b): return b.by == me.id).size() # opponents have some, too
 	check("bombs tapped", me.weapon == Rules.Weapon.BOMB and pad.bombs)
 	finger(6, pad.centre("fire"), true)
 	finger(6, pad.centre("fire"), false)
 	await wait(0.7)
 	await shot("touch_3b_bomb")
-	var lying: int = m.session.sim.bombs.size()
+	var lying: int = mine.call()
 	finger(5, pad.centre("egg"), true)
 	finger(5, pad.centre("egg"), false)
 	await wait(0.2)
-	check("taken again by finger: %s %s %s %s" % [me.ammo[4], m.session.sim.bombs.size(), lying, me.laying], me.ammo[4] == 3 and m.session.sim.bombs.is_empty() and lying == 1 and me.laying <= 0)
+	check("taken again by finger: %s %s %s %s" % [me.ammo[4], mine.call(), lying, me.laying], me.ammo[4] == 3 and mine.call() == 0 and lying == 1 and me.laying <= 0)
 	finger(6, pad.centre("fire"), true)
 	finger(6, pad.centre("fire"), false)
 	await wait(0.7)
-	lying = m.session.sim.bombs.size()
+	lying = mine.call()
 	finger(5, pad.centre("aim"), true)
 	finger(5, pad.centre("aim"), false)
 	await wait(0.1)
 	await shot("touch_3c_blast")
-	check("put down and set off by finger, aiming stays off", me.ammo[4] == 2 and lying == 1 and m.session.sim.bombs.is_empty() and not me.aiming)
+	check("put down and set off by finger, aiming stays off", me.ammo[4] == 2 and lying == 1 and mine.call() == 0 and not me.aiming)
 	finger(7, pad.centre("pause"), true)
 	finger(7, pad.centre("pause"), false)
 	await wait(0.3)
