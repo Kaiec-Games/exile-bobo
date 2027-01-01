@@ -39,6 +39,7 @@ TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/pad.gd -- --level=lo
 LIMIT=80 tests/run.sh --headless -s tests/lan.gd                     # two devices over a bad line, 40 s; tests/lan_app.gd: the whole game twice
 tests/run.sh --headless -s tests/meet.gd -- --meet=ws://127.0.0.1:8493   # codes, encryption, meeting point, failures
 tests/online/run.sh [public]                                         # two browser pages play together, 1 min; public: through the real services
+tests/online/share.mjs                                               # copying and sharing the code inside a frame as on itch.io, see its head
 tests/online/apps.sh macOS Android                                   # installed versions that play by themselves, against each other or a page (one.mjs)
 tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls
 tests/balance.sh                                                     # numbers from 16 bot matches, under a minute

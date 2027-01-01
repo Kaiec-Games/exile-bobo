@@ -18,8 +18,9 @@ static func _read(path: String) -> String:
 	var f := FileAccess.open(path, FileAccess.READ)
 	return f.get_line() if f else "" # files in /sys have no length, so no get_as_text
 
+## Everywhere but in browsers, where the page is closed instead.
 static func can_quit() -> bool:
-	return not web and not handheld
+	return not web
 
 static func can_fullscreen() -> bool:
 	return not app and not ios

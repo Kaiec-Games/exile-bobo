@@ -235,7 +235,8 @@ func _button(to: Node, label: String, act: Callable, variation := "", size_px :=
 	b.custom_minimum_size = min_size
 	if page == "home":
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(act)
+	if act.is_valid():
+		b.pressed.connect(act)
 	b.pressed.connect(_click)
 	to.add_child(b)
 	return b
@@ -858,7 +859,34 @@ func _show_code(column: Control) -> void:
 	l.custom_minimum_size.y = 64
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(l)
+	if trouble:
+		column.add_child(l)
+		return
+	var line := _box(false, 14)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(line)
+	line.add_child(l)
+	var code := (lan as Online).code
+	var copy := _button(line, tr("Copy"), Callable(), "PlainButton", 20, Vector2(124, 0))
+	copy.name = "Copy"
+	for s in ["Copied", "Not possible", "Copy"]: # wide enough for all of them, so nothing moves
+		copy.text = tr(s)
+		copy.custom_minimum_size.x = maxf(copy.custom_minimum_size.x, copy.get_minimum_size().x)
+	copy.pressed.connect(func(): Share.copy(code, _copied.bind(copy)))
+	if Share.can_send():
+		_button(line, tr("Share"), func(): Share.send(tr("Play Exile Dodo with me. Code: %s") % RoomCode.spaced(code) + "\n" + Share.PAGE,
+			func(): Share.copy(code, _copied.bind(copy))), "PlainButton", 20, Vector2(124, 0)).name = "Share"
+	for b: Button in line.get_children().slice(1):
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+## The button itself says for a moment whether it worked.
+func _copied(ok: bool, b: Variant) -> void:
+	if not is_instance_valid(b):
+		return # the page has been built again meanwhile
+	b.text = tr("Copied") if ok else tr("Not possible")
+	var t: Tween = b.create_tween()
+	t.tween_interval(2.0)
+	t.tween_callback(func(): b.text = tr("Copy"))
 
 func can_start() -> bool:
 	return lan.role == Lan.HOST and not lan.busy and (lan.people.size() > 1 or setting("lan_bots"))

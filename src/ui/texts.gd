@@ -19,6 +19,8 @@ const DE := {
 	# with others and a code
 	"Connection": "Verbindung", "With a code": "Mit Code",
 	"Play together": "Zusammen spielen", "Allow": "Erlauben", "Code of the host": "Code des Gastgebers", "Code: %s": "Code: %s",
+	"Copy": "Kopieren", "Copied": "Kopiert", "Not possible": "Geht nicht", "Share": "Teilen",
+	"Play Exile Dodo with me. Code: %s": "Spiel mit mir Exile Dodo. Code: %s",
 	"Here you play with others, in the browser or in the installed game: in the same Wi-Fi or over the internet.": "Hier spielst du mit anderen, im Browser oder im installierten Spiel: im selben WLAN oder über das Internet.",
 	"To find each other, the devices use two public services. test.mosquitto.org passes on the first greeting, which is encrypted. stun.cloudflare.com tells each device its internet address. After that the devices talk to each other directly.": "Damit sich die Geräte finden, nutzen sie zwei öffentliche Dienste. test.mosquitto.org gibt die erste Begrüßung weiter, und zwar verschlüsselt. stun.cloudflare.com nennt jedem Gerät seine Internetadresse. Danach sprechen die Geräte direkt miteinander.",
 	"These services can see your internet address, and so can the host or the guests of your game. Nothing is sent unless you open or join a game here.": "Diese Dienste können deine Internetadresse sehen, ebenso der Gastgeber oder die Gäste deines Spiels. Gesendet wird nur, wenn du hier ein Spiel eröffnest oder einem beitrittst.",
