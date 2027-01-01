@@ -5,7 +5,7 @@ Guidance for AI coding agents working in this repository. What the game is becom
 Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard or a controller, unlike its sister apps. GPL-3.0-or-later.
 
 ## Ground rules
-- No internet, no tracking, no ads. The only network use is a game in the local network (`src/net`), and nothing is sent before its page is opened. No outside assets. No names of other games anywhere, including commits.
+- No tracking, no ads, no server of our own. Network is only used to play with others (`src/net`): in the local network, nothing is sent before its page is opened; in browsers over the internet with a code, off until the player allows it, and nothing is sent unless a game is opened or joined. Name every outside service on that page (`Menus._ask_online`). No outside assets. No names of other games anywhere, including commits.
 - English and German: every text through `tr()`, German in `src/ui/texts.gd`. Plain language, no jokes.
 - `src/sim` must run without a window and never refer to views, input or sound.
 - Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
@@ -31,13 +31,15 @@ TW_HOME=/tmp/tw tests/run.sh --resolution 1280x800 -s tests/deck.gd -- --deck   
 tests/run.sh --headless -s tests/sounds.gd                           # stored sounds and voices
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/pad.gd -- --level=low     # controller, changing buttons
 LIMIT=80 tests/run.sh --headless -s tests/lan.gd                     # two devices over a bad line, 40 s; tests/lan_app.gd: the whole game twice
+tests/run.sh --headless -s tests/meet.gd -- --meet=ws://127.0.0.1:8493   # codes, encryption, meeting point, failures
+tests/online/run.sh [public]                                         # two browser pages play together, 1 min; public: through the real services
 tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls
 tests/balance.sh                                                     # numbers from 16 bot matches, under a minute
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget
 TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth
 ./build.sh [Windows|Linux|macOS]                                     # dist/
 ./deck.sh [copy]                                                     # build Linux and copy it to the Steam Deck (SSH host "deck"); copy: last build again
-./itch.sh [copy|dry|status]                                          # build and upload to itch.io; copy: last build again; dry: only check
+./itch.sh [copy|web|dry|status]                                      # build and upload to itch.io; copy: last build again; web: of that only the browser version; dry: only check
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/<script>.py
 godot --path . -- --watch --level=low --fps --seed=7                 # bots only, for looking and measuring
 ```
@@ -50,6 +52,8 @@ Page: https://kaiec.itch.io/exile-dodo, restricted with a password until the rel
 3. Start the browser version on the page once.
 
 butler only uploads files. Texts, pictures, colours and visibility are changed on the website; `store/itch/page.md` holds what is set there, keep it up to date. Never make the page public without being asked. AI use is declared there, keep the wording.
+
+If only the browser version has changed, `./build.sh Web` and `./itch.sh web` are enough; the others then keep their older version.
 
 ## Renderer pitfalls
 - The first use of a material costs up to 0.1 s. Draw it once unseen at the start (`BuildView._warm_up`, `EggView._warm`, `Fx.setup`).

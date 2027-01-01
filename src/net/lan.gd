@@ -12,8 +12,8 @@ const PROTO := 4                # other versions are listed but cannot be joined
 const MOST := 8
 
 enum { OFF, HOST, JOINING, GUEST }
-enum Msg { HELLO, LOBBY, START, READY, EVENTS, STATE, COMMANDS }
-enum Why { LEFT, FULL, VERSION }
+enum Msg { HELLO, LOBBY, START, READY, EVENTS, STATE, COMMANDS, PING, BYE } # the last two: only Online
+enum Why { LEFT, FULL, VERSION, SILENT }
 const RELIABLE := 0             # channels
 const LATEST := 1
 const STEER := 2
@@ -48,7 +48,7 @@ static func clean(s: String) -> String:
 ## What this device is called for others. Never the name its owner gave to it.
 static func own_name() -> String:
 	var n := clean(Menus.setting("name"))
-	return n if n != "" else ("Steam Deck" if Device.deck else OS.get_name())
+	return n if n != "" else ("Steam Deck" if Device.deck else ("Dodo" if Device.web else OS.get_name()))
 
 ## ---- host ----
 func host() -> bool:
@@ -71,6 +71,13 @@ func host() -> bool:
 	_net = null
 	return false
 
+func _announce(what: Dictionary) -> void:
+	finder.announce(what)
+
+## Look for games in this network.
+func search(on_: bool) -> void:
+	finder.search(on_)
+
 func set_busy(on: bool) -> void:
 	if role == HOST and busy != on:
 		busy = on
@@ -83,7 +90,7 @@ func _tell_lobby() -> void:
 	for p in people:
 		if p.peer:
 			_send(p.peer, Msg.LOBBY, var_to_bytes([names, busy]))
-	finder.announce({"id": _id, "name": people[0].name, "port": _port, "people": people.size(), "most": MOST, "busy": busy})
+	_announce({"id": _id, "name": people[0].name, "port": _port, "people": people.size(), "most": MOST, "busy": busy})
 	changed.emit()
 
 ## Everybody who is here now plays; bots: fill up with computer opponents.
@@ -110,12 +117,15 @@ func begin(map_seed: int, bots: bool, level: int) -> void:
 	_tell_lobby()
 	started.emit(info)
 
-func _joined(peer: ENetPacketPeer, b: PackedByteArray) -> void:
+func _turn_away(peer: Object, why: int) -> void:
+	(peer as ENetPacketPeer).peer_disconnect_later(why)
+
+func _joined(peer: Object, b: PackedByteArray) -> void:
 	if b.size() < 2 or b.decode_u16(0) != PROTO:
-		peer.peer_disconnect_later(Why.VERSION)
+		_turn_away(peer, Why.VERSION)
 		return
 	if people.size() >= MOST:
-		peer.peer_disconnect_later(Why.FULL)
+		_turn_away(peer, Why.FULL)
 		return
 	if _person(peer):
 		return
@@ -133,7 +143,7 @@ func _joined(peer: ENetPacketPeer, b: PackedByteArray) -> void:
 	people.append({"name": name_, "look": Outfit.clean(hello[1]), "peer": peer, "actor": -1})
 	_tell_lobby()
 
-func _person(peer: ENetPacketPeer) -> Dictionary:
+func _person(peer: Object) -> Dictionary:
 	for p in people:
 		if p.get("peer") == peer:
 			return p
@@ -156,11 +166,23 @@ func join(address: String, port := PORT) -> void:
 	_patience = 6.0
 	changed.emit()
 
+## The first thing a guest says.
+func _hello() -> PackedByteArray:
+	return PackedByteArray([PROTO & 255, PROTO >> 8]) + var_to_bytes([own_name(), Profiles.outfit()])
+
 ## ---- both ----
 func leave() -> void:
 	if session:
 		session.lan = null
 		session = null
+	_hang_up()
+	people = []
+	busy = false
+	if role == HOST:
+		_announce({})
+	role = OFF
+
+func _hang_up() -> void:
 	if _net:
 		for p in _net.get_peers():
 			p.peer_disconnect_now(Why.LEFT)
@@ -171,11 +193,6 @@ func leave() -> void:
 	_door = null
 	_net = null
 	_host = null
-	people = []
-	busy = false
-	if role == HOST:
-		finder.announce({})
-	role = OFF
 
 func on() -> bool:
 	return role != OFF
@@ -187,7 +204,8 @@ func _give_up(why: String) -> void:
 	leave()
 	closed.emit(why)
 
-func _send(peer: ENetPacketPeer, kind: Msg, b: PackedByteArray, channel := RELIABLE) -> void:
+func _send(to: Object, kind: Msg, b: PackedByteArray, channel := RELIABLE) -> void:
+	var peer := to as ENetPacketPeer
 	if peer == null or peer.get_state() != ENetPacketPeer.STATE_CONNECTED:
 		return
 	var out := PackedByteArray([kind])
@@ -224,9 +242,7 @@ func _physics_process(dt: float) -> void:
 				# loading the island may keep a phone busy for some seconds
 				(e[1] as ENetPacketPeer).set_timeout(32, 10000, 20000)
 				if role == JOINING:
-					var b := PackedByteArray([PROTO & 255, PROTO >> 8])
-					b.append_array(var_to_bytes([own_name(), Profiles.outfit()]))
-					to_host(Msg.HELLO, b)
+					to_host(Msg.HELLO, _hello())
 			ENetConnection.EVENT_DISCONNECT:
 				_lost(e[1], e[2])
 			ENetConnection.EVENT_RECEIVE:
@@ -238,7 +254,7 @@ func _physics_process(dt: float) -> void:
 					_door.pump() # what ENet itself had to say
 				return
 
-func _lost(peer: ENetPacketPeer, code: int) -> void:
+func _lost(peer: Object, code: int) -> void:
 	if role == HOST:
 		var p := _person(peer)
 		if p:
@@ -254,14 +270,14 @@ func _lost(peer: ENetPacketPeer, code: int) -> void:
 		why = "This game is full"
 	elif code == Why.VERSION:
 		why = "The other device has a different version"
-	elif role == GUEST and not _host_silent():
+	elif role == GUEST and code != Why.SILENT and not _host_silent():
 		why = "The host has closed the game"
 	_give_up(why)
 
 func _host_silent() -> bool:
 	return session != null and session.silence() > 3.0
 
-func _receive(peer: ENetPacketPeer, kind: int, b: PackedByteArray) -> void:
+func _receive(peer: Object, kind: int, b: PackedByteArray) -> void:
 	if role == HOST:
 		if kind == Msg.HELLO:
 			_joined(peer, b)

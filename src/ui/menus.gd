@@ -16,7 +16,7 @@ signal settings_changed(key: String)
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
 	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
-	"name": "", "lan_bots": false, "lan_address": ""}
+	"name": "", "lan_bots": false, "online": false, "lan_address": ""}
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
@@ -26,7 +26,7 @@ const LICENSES := [
 	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]
 
 var page := ""
-var lan: Lan               # games in the local network; null in browsers and picture tests
+var lan: Lan               # games with others; null in picture tests
 var message := ""          # why the last connection ended, in English
 var practising := false    # the pause page belongs to the practice island
 var tab := 0
@@ -59,7 +59,7 @@ func _ready() -> void:
 
 func open(p: String) -> void:
 	if lan:
-		lan.finder.search(p == "lan")
+		lan.search(p == "lan" and not online())
 	if p in ["home", "pause", "result"]:
 		_root = p
 	page = p
@@ -69,7 +69,7 @@ func open(p: String) -> void:
 func close() -> void:
 	visible = false
 	if lan:
-		lan.finder.search(false)
+		lan.search(false)
 	page = ""
 	_clear()
 
@@ -239,7 +239,7 @@ func _home() -> Control:
 	column.add_child(_gap(14))
 	var first := _button(column, tr("Play"), _ask_who.bind(func(): play.emit()), "PrimaryButton", 38, Vector2(330, 88))
 	if lan:
-		_button(column, tr("Local network"), _ask_who.bind(_open_lan), "", 26, Vector2(330, 62))
+		_button(column, _together(), _ask_who.bind(_open_lan), "", 26, Vector2(330, 62))
 	_button(column, tr("Practice"), _ask_who.bind(func(): practice.emit()), "", 26, Vector2(330, 62))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(330, 62))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
@@ -484,12 +484,12 @@ func _gap(h: float) -> Control:
 	return c
 
 func _pause() -> Control:
-	var online := lan != null and lan.on()
-	var column := _card(tr("The match goes on") if online else tr("Paused"), 460)
+	var others := lan != null and lan.on()
+	var column := _card(tr("The match goes on") if others else tr("Paused"), 460)
 	var first := _button(column, tr("Continue"), func(): resume.emit(), "PrimaryButton", 34, Vector2(0, 80))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(0, 60))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(0, 60))
-	_button(column, tr("Leave the game") if online else (tr("End practice") if practising else tr("End match")), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	_button(column, tr("Leave the game") if others else (tr("End practice") if practising else tr("End match")), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
 	return first
 
 func _show() -> Control:
@@ -525,7 +525,14 @@ func _show() -> Control:
 	_button(column, tr("Menu"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
 	return first
 
-## ---- local network ----
+## ---- with others ----
+## Browsers: with a code instead of a list.
+func online() -> bool:
+	return lan is Online
+
+func _together() -> String:
+	return tr("Play together") if online() else tr("Local network")
+
 func use(l: Lan) -> void:
 	lan = l
 	lan.finder.changed.connect(func():
@@ -563,7 +570,76 @@ func _field(to: Node, key: String, hint: String, length: int) -> LineEdit:
 	to.add_child(f)
 	return f
 
+var _code := ""              # what has been entered so far
+
+## The first time it says what happens, and nothing does before it is allowed.
+func _ask_online() -> Control:
+	var column := _card(tr("Play together"), 860, 18, true)
+	for t in ["Here you play with others, each in their own browser: in the same Wi-Fi or over the internet.",
+			"To find each other, the devices use two public services. test.mosquitto.org passes on the first greeting, which is encrypted. stun.cloudflare.com tells each device its internet address. After that the devices talk to each other directly.",
+			"These services can see your internet address, and so can the host or the guests of your game. Nothing is sent unless you open or join a game here."]:
+		var l := _label(tr(t), 21)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(l)
+	var yes := _button(column, tr("Allow"), func():
+		_save("online", true)
+		open("lan"), "PrimaryButton", 30, Vector2(0, 74))
+	yes.name = "Allow"
+	column.add_child(_label(tr("You can switch this off again in the settings under Game."), 18, UiTheme.MUTED))
+	return yes
+
+func _online() -> Control:
+	var column := _card(tr("Play together"), 900, 10, true)
+	if message != "":
+		column.add_child(_label(tr(message), 20, Look.CORAL.lightened(0.3)))
+	var top := _row(column, "Your name")
+	(top.get_child(0) as Label).custom_minimum_size.x = 210
+	_field(top, "name", Lan.own_name(), 16)
+	var first := _button(column, tr("Open a game"), func():
+		message = ""
+		lan.host()
+		open("lobby"), "PrimaryButton", 28, Vector2(0, 66))
+	first.name = "Host"
+	var by := _row(column, "Code of the host")
+	(by.get_child(0) as Label).custom_minimum_size.x = 210
+	var f := LineEdit.new()
+	f.name = "Code"
+	f.text = _code
+	f.max_length = RoomCode.LENGTH + 4
+	f.virtual_keyboard_enabled = false # browsers on phones show none; the keys are below
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f.add_theme_font_size_override("font_size", UiTheme.px(26))
+	by.add_child(f)
+	var go := _button(by, tr("Join"), func():
+		message = ""
+		lan.join(_code), "PlainButton", 21, Vector2(150, 0))
+	go.name = "Join"
+	var enter := func(s: String):
+		_code = RoomCode.clean(s)
+		if f.text != _code:
+			f.text = _code
+			f.caret_column = _code.length()
+		go.disabled = _code.length() < RoomCode.LENGTH
+	f.text_changed.connect(enter)
+	f.text_submitted.connect(func(_s: String):
+		if not go.disabled:
+			go.pressed.emit())
+	_button(by, tr("Delete"), func(): enter.call(_code.left(-1)), "PlainButton", 21, Vector2(130, 0)).name = "Erase"
+	enter.call(_code)
+	var keys := GridContainer.new()
+	keys.columns = 8
+	keys.add_theme_constant_override("h_separation", 8)
+	keys.add_theme_constant_override("v_separation", 8)
+	column.add_child(keys)
+	for c in RoomCode.LETTERS:
+		var b := _button(keys, c, func(): enter.call(_code + c), "PlainButton", 23, Vector2(0, 52))
+		b.name = "key_" + c
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return first
+
 func _lan() -> Control:
+	if online():
+		return _online() if setting("online") else _ask_online()
 	var column := _card(tr("Local network"), 860, 12, true)
 	var top := _row(column, "Your name")
 	(top.get_child(0) as Label).custom_minimum_size.x = 210
@@ -622,10 +698,10 @@ func _join(address: String, port: int) -> void:
 	lan.join(address, port)
 
 func _lobby() -> Control:
-	var column := _card(tr("Local network"), 700, 14)
+	var column := _card(_together(), 700, 14)
 	var hosting := lan.role == Lan.HOST
 	if lan.role == Lan.JOINING:
-		column.add_child(_label(tr("Connecting"), 24))
+		column.add_child(_label(tr((lan as Online).note() if online() else "Connecting"), 24))
 	else:
 		column.add_child(_label(tr("People"), 23, Color("ffd862"), true, 6))
 		var grid := GridContainer.new()
@@ -647,11 +723,18 @@ func _lobby() -> Control:
 		var note := ""
 		if lan.busy:
 			note = tr("Match is running")
+		elif online():
+			note = tr("Others choose Play together in their browser and enter the code. Keep this page in front while you play.")
 		elif lan.people.size() < 2:
 			note = tr("Waiting for others. They choose this game under Local network.")
-		column.add_child(_label(note, 19, UiTheme.MUTED))
-		var own := Finder.own_addresses()
-		column.add_child(_label(tr("Address of this device: %s") % (own[0] if own else tr("no network")), 19, UiTheme.MUTED))
+		var line := _label(note, 19, UiTheme.MUTED)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(line)
+		var own := PackedStringArray() if online() else Finder.own_addresses()
+		if online():
+			_show_code(column)
+		else:
+			column.add_child(_label(tr("Address of this device: %s") % (own[0] if own else tr("no network")), 19, UiTheme.MUTED))
 	elif lan.role == Lan.GUEST:
 		column.add_child(_label(tr("Match is running") if lan.busy else tr("The host starts the match."), 21, UiTheme.MUTED))
 	var out := _button(column, tr("Leave the game"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
@@ -662,6 +745,15 @@ func _allow(start: Button) -> void:
 	start.disabled = not can_start()
 	start.focus_mode = Control.FOCUS_NONE if start.disabled else Control.FOCUS_ALL
 	start.modulate.a = 0.5 if start.disabled else 1.0
+
+func _show_code(column: Control) -> void:
+	var trouble := (lan as Online).note()
+	var l := _label(tr(trouble) if trouble else tr("Code: %s") % RoomCode.spaced((lan as Online).code), 23 if trouble else 44, Color("ffd862"), trouble == "", 0 if trouble else 8)
+	l.name = "RoomCode"
+	l.custom_minimum_size.y = 64
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(l)
 
 func can_start() -> bool:
 	return lan.role == Lan.HOST and not lan.busy and (lan.people.size() > 1 or setting("lan_bots"))
@@ -713,6 +805,8 @@ func _settings() -> Control:
 		"Game":
 			_choice(rows, "bots", "Opponents", [[0, tr("Easy")], [1, tr("Normal")], [2, tr("Hard")]])
 			_choice(rows, "language", "Language", [["auto", tr("Automatic")], ["en", "English"], ["de", "Deutsch"]])
+			if online() and not lan.on():
+				_choice(rows, "online", "Play together over the internet", [[false, tr("Off")], [true, tr("On")]])
 			var note := _label(tr("Opponent strength counts from the next match."), 18, UiTheme.MUTED)
 			rows.add_child(note)
 	var lic := _button(column, tr("Licenses"), open.bind("licenses"), "PlainButton", 20, Vector2(200, 0))
