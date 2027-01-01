@@ -56,7 +56,10 @@ func fell(_a: Actor, _share: float) -> void:
 func lay_egg(_a: Actor) -> void:
 	pass
 
-func throw_bomb(_a: Actor, _dir: Vector3) -> void:
+func place_bomb(_a: Actor, _from: Vector3) -> void:
+	pass
+
+func take_bomb(_b: Bomb, _a: Actor) -> void:
 	pass
 
 func trigger(_a: Actor) -> void:

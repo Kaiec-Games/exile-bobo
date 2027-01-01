@@ -348,6 +348,7 @@ func _process(dt: float) -> void:
 		fighters[i].update_from(sim.actors[i], alpha, dt)
 	eggs.update_from(sim, alpha, dt)
 	bombs.update_from(sim, alpha)
+	bombs.aim(sim, session.me, input.active and input.preview() == Rules.Kind.NONE, input.yaw, input.pitch, alpha)
 	if marks:
 		marks.update_from(sim as Practice, dt)
 	var instead := eggs.place_of(watched.id) if watched.hatching > 0 and _clock > _waiting else Vector3.INF

@@ -140,6 +140,8 @@ static func action(p: UiPaint, name: String, at: Vector2, r: float) -> void:
 			p.poly(_p(at, r, [0.68, -0.3, 0.14, -0.26, 0.5, 0.14]), w)
 		"egg":
 			egg(p, at, r * 0.56, Look.CORAL)
+		"bomb":
+			weapon(p, 4, at + Vector2(0, r * 0.08), r * 0.62, w)
 		"pause":
 			for x in [-0.2, 0.2]:
 				p.line(_p(at, r, [x, -0.36, x, 0.36]), r * 0.2, w)

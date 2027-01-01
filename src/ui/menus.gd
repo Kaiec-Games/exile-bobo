@@ -956,7 +956,7 @@ func _help() -> Control:
 			["Tide", "The sea rises in stages. It costs health and takes every egg it reaches."],
 			["Building", "Sail protects, gangway leads up, raft is a floor. Each costs 10 timber. What loses its hold on the ground falls down."],
 			["Timber", "Strike trees, boats and barrels with the hook. You can carry 200."],
-			["Bombs", "The button for aiming sets them off, or another dodo touching one."],
+			["Bombs", "Aiming sets them off, so does touching. The egg button takes one back."],
 			["Falling", "More than two storeys hurt, six are deadly. Water breaks the fall."],
 			["Buoys", "Blue: armor. Green: health. Brown: timber. Others: weapons."]]:
 		var block := _box(true, 0)

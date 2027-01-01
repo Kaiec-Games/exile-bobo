@@ -34,7 +34,9 @@ func _count(e: Dictionary, m: MatchSim, n: Dictionary, last: Dictionary) -> void
 		"hit":
 			if e.by >= 0: last[e.actor] = e.get("weapon", m.actors[e.by].weapon)
 		"fire":
-			if e.weapon == Rules.Weapon.BOMB: _add(n, "bombs thrown")
+			if e.weapon == Rules.Weapon.BOMB: _add(n, "bombs placed")
+		"bomb_taken":
+			_add(n, "bombs taken")
 		"blast":
 			_add(n, "blasts")
 		"pickup":

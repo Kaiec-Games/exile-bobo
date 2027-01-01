@@ -48,7 +48,7 @@ Fast, direct arcade shooting. The weapons look serious, the birds do not. All de
 | Machine gun | all-round | from the Rattler |
 | Pump gun | close range | from the Blunderhorn, plus a strong shove |
 | Sniper | long range | from the Longglass, held back by the rules below |
-| Bombs | traps | small sea mines. Throw, then press the trigger (the button for aiming); they also go off when another dodo touches them or when they are shot. Break every part within 3 m. Three per find, six at most |
+| Bombs | traps | small sea mines. Put down within 2.6 m, never thrown, and they do not roll. The trigger (the button for aiming) sets off all own ones; they also go off when another dodo touches them or when they are shot. The egg button takes one within 3 m, own or foreign: it is safe then and belongs to whoever took it. Break every part within 3 m. Three per find, six at most |
 | Shrink gun | trick | target is chick-sized for about 6 seconds: weak and stompable, but faster and able to slip through gaps |
 | Ship's cannon | rare, one shot | goes through a tower; the recoil throws the shooter, the only way a dodo flies |
 
@@ -81,7 +81,7 @@ Several profiles on one device: name, look, results and controls belong to the p
 Every dodo has its own pitch, chicks speak much higher. They squawk when hit, scold when their egg is taken or lost, chuckle over a stolen one, cluck after laying and call "doo-doh" when all is quiet. Only dodos within about 28 m can be heard talking, and whoever ducks keeps quiet.
 
 ## Practice island
-A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Sixteen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
+A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Seventeen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
 
 ## Look
 - Round dodos: bulging eyes, big beak, stubby wings, ammunition belt, grim stare. Exaggerated and expressive.

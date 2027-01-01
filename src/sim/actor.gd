@@ -231,7 +231,7 @@ func _fill() -> void:
 		spare -= need
 	ammo[weapon] += need
 
-## One button: let go of an egg, pick one up, or lay the own one.
+## One button: let go of an egg, pick one up, take a bomb, or lay the own egg.
 func _use_egg(dt: float) -> void:
 	var pressed := cmd.has(Command.EGG) and not _egg_held
 	_egg_held = cmd.has(Command.EGG)
@@ -242,17 +242,39 @@ func _use_egg(dt: float) -> void:
 			sim.lay_egg(self)
 	elif not pressed:
 		return
-	elif sim.guest and (held or sim.egg_near(global_position, Rules.EGG_REACH)):
-		return # the host decides who has an egg
+	elif sim.guest and (held or sim.egg_near(global_position, Rules.EGG_REACH) or bomb_near()):
+		return # the host decides who has an egg or a bomb
 	elif held:
 		held.put_down(forward() * 1.2 + velocity * 0.5)
 	else:
 		var near := sim.egg_near(global_position, Rules.EGG_REACH)
-		if near:
+		var b := bomb_near()
+		if b:
+			sim.take_bomb(b, self)
+		elif near:
 			near.pick_up(self)
 		elif can_lay():
 			laying = Rules.LAY_TIME
 			sim.tell({"type": "laying", "actor": id})
+
+## The bomb the egg button would take now: within reach, in sight and closer than any egg. Null without room for one more.
+func bomb_near() -> Bomb:
+	if not alive or busy() or ammo[Rules.Weapon.BOMB] >= Rules.BOMB_MOST:
+		return null
+	var from := global_position + Vector3(0, 0.4, 0)
+	var best: Bomb = null
+	var reach := Rules.BOMB_REACH
+	for b in sim.bombs:
+		var d := b.global_position.distance_to(from)
+		if d < reach:
+			reach = d
+			best = b
+	if best == null:
+		return null
+	var g := sim.egg_near(global_position, Rules.EGG_REACH)
+	if g and g.global_position.distance_to(from) < reach or sim.ray(eye(), best.global_position, Rules.L_WORLD | Rules.L_PIECE):
+		return null
+	return best
 
 func can_lay() -> bool:
 	return egg.state == Egg.State.UNLAID and grounded and not in_water and laying <= 0 and held == null
@@ -357,7 +379,7 @@ func _attack() -> void:
 		ammo[weapon] -= 1
 	if weapon == Rules.Weapon.BOMB:
 		sim.tell({"type": "fire", "actor": id, "weapon": weapon, "ends": PackedVector3Array()})
-		sim.throw_bomb(self, dir)
+		sim.place_bomb(self, from)
 		return
 	var spread: float = w.spread * (0.45 if aiming else 1.0) * lerpf(1.0, Rules.DUCK_SPREAD, low) * (1.0 + Vector2(velocity.x, velocity.z).length() * 0.06)
 	if weapon == Rules.Weapon.GLASS:

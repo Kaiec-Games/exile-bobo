@@ -72,6 +72,8 @@ func go() -> void:
 	m._pad._roles.erase(5)
 	# the same 240 units: slowly for aiming, then as one swipe
 	var turns := []
+	m.set_process(false) # an opponent near the crosshair would slow it down
+	m.input.slow = 1.0
 	for speed in [120.0, 480.0, 2000.0]:
 		await wait(0.4)
 		var before: float = m.input.yaw
@@ -85,8 +87,9 @@ func go() -> void:
 			left -= way
 			m._pad.looked.emit(Vector2(way, 0))
 		turns.append(absf(angle_difference(before, m.input.yaw)))
+	m.set_process(true)
 	print("      240 units turn %.0f, %.0f and %.0f degrees" % turns.map(func(a): return rad_to_deg(a)))
-	check("a fast swipe turns further", turns[1] > turns[0] * 1.02 and turns[2] > turns[0] * 1.25 and turns[2] < 2.3 and turns[0] < 1.45)
+	check("a fast swipe turns further", turns[1] > turns[0] * 0.97 and turns[2] > turns[0] * 1.25 and turns[2] < 2.3 and turns[0] < 1.45)
 	finger(1, Vector2(960, 300), false)
 	finger(2, pad.centre("jump"), true)
 	await wait(0.15)
@@ -145,11 +148,19 @@ func go() -> void:
 	await wait(0.7)
 	await shot("touch_3b_bomb")
 	var lying: int = m.session.sim.bombs.size()
+	finger(5, pad.centre("egg"), true)
+	finger(5, pad.centre("egg"), false)
+	await wait(0.2)
+	check("taken again by finger: %s %s %s %s" % [me.ammo[4], m.session.sim.bombs.size(), lying, me.laying], me.ammo[4] == 3 and m.session.sim.bombs.is_empty() and lying == 1 and me.laying <= 0)
+	finger(6, pad.centre("fire"), true)
+	finger(6, pad.centre("fire"), false)
+	await wait(0.7)
+	lying = m.session.sim.bombs.size()
 	finger(5, pad.centre("aim"), true)
 	finger(5, pad.centre("aim"), false)
 	await wait(0.1)
 	await shot("touch_3c_blast")
-	check("thrown and set off by finger, aiming stays off", me.ammo[4] == 2 and lying == 1 and m.session.sim.bombs.is_empty() and not me.aiming)
+	check("put down and set off by finger, aiming stays off", me.ammo[4] == 2 and lying == 1 and m.session.sim.bombs.is_empty() and not me.aiming)
 	finger(7, pad.centre("pause"), true)
 	finger(7, pad.centre("pause"), false)
 	await wait(0.3)

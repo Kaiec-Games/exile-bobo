@@ -11,7 +11,7 @@ extends Node3D
 ## The key "egg" is the owner's actor id; "out" means finally out, "down" that the egg still has to hatch.
 ##   laying {actor}  laid {egg, actor, at}  egg_taken {egg, actor}  egg_down {egg, actor}  egg_kick {egg, actor, at}
 ##   egg_hurt {egg, hp 0..1, at, by}  egg_lost {egg, how: "tide"|"fall"|"broken", by or -1, at}
-##   trigger {actor}  blast {at, by}  bomb_lost {at}
+##   trigger {actor}  blast {at, by}  bomb_lost {at}  bomb_taken {actor, by: who put it there, at}
 ##   left {actor}  a player on another device is gone
 ##   down {actor, by or -1}  hatch {actor, at}  stomp {actor, by}
 
@@ -260,7 +260,13 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 	event.emit({"type": "impact", "at": hit.position, "normal": hit.normal, "what": what, "by": by.id})
 
 ## ---- bombs ----
-func throw_bomb(a: Actor, dir: Vector3) -> void:
+## Where a dodo that looks there would let go of one; it falls down from there.
+func bomb_spot(from: Vector3, yaw: float, pitch: float, reach: float) -> Vector3:
+	var to := from - Rules.look_basis(yaw, pitch).z * reach
+	var hit := ray(from, to, Rules.L_WORLD | Rules.L_PIECE)
+	return hit.position + hit.normal * (Bomb.RADIUS + 0.03) if hit else to
+
+func place_bomb(a: Actor, from: Vector3) -> void:
 	var b := Bomb.new()
 	b.sim = self
 	b.id = _next_bomb
@@ -268,13 +274,17 @@ func throw_bomb(a: Actor, dir: Vector3) -> void:
 	b.by = a.id
 	add_child(b)
 	bombs.append(b)
-	var from := a.eye()
-	b.global_position = from
-	b.last_pos = from
-	b.move_and_collide(dir * 0.6 * a.size) # out of the wings, but never through a wall
-	b.velocity = dir * Rules.BOMB_SPEED + Vector3(0, Rules.BOMB_LIFT, 0) + a.velocity * 0.5
+	b.global_position = bomb_spot(from, a.yaw, a.pitch, Rules.BOMB_PLACE * a.size)
+	b.last_pos = b.global_position
 
-## Sets off everything this dodo has thrown.
+## Safe again and in somebody's wings.
+func take_bomb(b: Bomb, a: Actor) -> void:
+	a.tiers[Rules.Weapon.BOMB] = 1
+	a.ammo[Rules.Weapon.BOMB] += 1
+	event.emit({"type": "bomb_taken", "actor": a.id, "by": b.by, "at": b.global_position})
+	_drop(b)
+
+## Sets off everything this dodo has put down.
 func trigger(a: Actor) -> void:
 	for b in bombs.duplicate():
 		if b.by == a.id and b in bombs:

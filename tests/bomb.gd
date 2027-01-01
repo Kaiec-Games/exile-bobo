@@ -1,5 +1,5 @@
 extends SceneTree
-## Bombs: throwing, trigger, touching, what a blast breaks, and how they travel to other devices.
+## Bombs: putting down, taking, trigger, touching, what a blast breaks, and how they travel to other devices.
 ##   tests/run.sh --headless --fixed-fps 60 -s tests/bomb.gd
 const B := Rules.Weapon.BOMB
 const TOP := Vector3(0, 80, 0)
@@ -44,10 +44,11 @@ func press(a: Actor, b: int, t := 1) -> void:
 	await ticks(1)
 
 func lay(by: int, at: Vector3) -> Bomb:
-	sim.throw_bomb(sim.actors[by], Vector3.UP)
+	sim.place_bomb(sim.actors[by], at)
 	var b: Bomb = sim.bombs[-1]
 	b.global_position = at + Vector3(0, Bomb.RADIUS + 0.05, 0)
 	b.velocity = Vector3.ZERO
+	b._arm = 0.0
 	return b
 
 func go() -> void:
@@ -73,31 +74,79 @@ func go() -> void:
 
 	await fresh(30.0)
 	await press(me, Command.FIRE)
-	check("one press throws one", sim.bombs.size() == 1 and me.ammo[B] == 2)
-	await ticks(150)
+	check("one press puts down one", sim.bombs.size() == 1 and me.ammo[B] == 2)
+	await ticks(60)
 	var far := me.global_position.distance_to(sim.bombs[0].global_position)
 	var at := sim.bombs[0].global_position
 	await ticks(60)
-	check("lands %.1f m away and lies still" % far, far > 7 and far < 22 and sim.bombs[0].global_position.distance_to(at) < 0.01 and count("blast") == 0)
+	check("lies %.1f m away and stays there" % far, far > 1.5 and far < 3.2 and sim.bombs[0].global_position.distance_to(at) < 0.01 and count("blast") == 0)
 	await press(me, Command.AIM, 5)
 	check("the trigger sets it off", sim.bombs.is_empty() and count("blast") == 1 and count("trigger") == 1 and not me.aiming)
-	check("nobody was near", count("hit") == 0)
+	check("only its owner was near", log_.all(func(e): return e.type != "hit" or e.actor == 0))
 	me.cmd.buttons = Command.AIM
 	await ticks(40)
 	me.cmd.buttons = Command.AIM | Command.FIRE
 	await ticks(20)
 	check("a held trigger does nothing to the next one", sim.bombs.size() == 1)
 
-	await fresh(9.0)
+	await fresh(2.6)
 	await press(me, Command.FIRE)
+	await ticks(20)
+	check("not at once beside a dodo", count("blast") == 0)
+	await ticks(30)
+	check("but a moment later: %d health left" % foe.hp, count("blast") == 1 and foe.alive and foe.hp < 60 and me.hp > foe.hp)
+
+	await fresh(30.0)
+	var sl := StaticBody3D.new()
+	sl.collision_layer = Rules.L_WORLD
+	var sc := CollisionShape3D.new()
+	sc.shape = BoxShape3D.new()
+	(sc.shape as BoxShape3D).size = Vector3(6, 0.4, 6)
+	sl.add_child(sc)
+	sl.transform = Transform3D(Basis(Vector3.RIGHT, 0.7), TOP + Vector3(20, 2, 0))
+	sim.add_child(sl)
+	await ticks(2)
+	var onto := lay(0, TOP + Vector3(20, 3.5, 0))
 	await ticks(60)
-	check("goes off when it hits a dodo: %d health left" % foe.hp, count("blast") == 1 and foe.alive and foe.hp < 60 and me.hp == 100)
+	at = onto.global_position
+	await ticks(60)
+	check("does not roll down a slope", onto.global_position.distance_to(at) < 0.01 and at.y > TOP.y + 1.0 and Vector2(at.x - 20, at.z).length() < 0.05)
+	sl.free()
+
+	# taken again: by its owner, by others, safe from then on
+	await fresh(2.4)
+	lay(0, TOP + Vector3(0, 0, 2.0))
+	await ticks(2)
+	await press(me, Command.EGG)
+	check("the owner takes it back", sim.bombs.is_empty() and me.ammo[B] == 4 and count("bomb_taken") == 1 and count("blast") == 0 and me.laying == 0)
+	foe.ammo[B] = 0
+	foe.tiers[B] = 0
+	lay(0, TOP + Vector3(1.6, 0, -2.4))
+	await ticks(2)
+	await press(foe, Command.EGG)
+	check("another one takes it", sim.bombs.is_empty() and foe.ammo[B] == 1 and foe.tiers[B] == 1 and count("blast") == 0)
+	await press(me, Command.AIM)
+	check("safe: the trigger of the first owner does nothing", count("blast") == 0)
+	foe.weapon = B
+	foe._cool = 0.0
+	await press(foe, Command.FIRE)
+	check("and now it belongs to whoever took it", sim.bombs.size() == 1 and sim.bombs[0].by == foe.id)
+	await fresh(30.0)
+	me.ammo[B] = 6
+	lay(2, TOP + Vector3(1.8, 0, 0))
+	await ticks(2)
+	check("no room for a seventh", me.bomb_near() == null)
+	me.ammo[B] = 0
+	check("out of reach from further away", me.bomb_near() != null and foe.bomb_near() == null)
+	me.egg.lay(TOP + Vector3(0.6, 0.5, 0))
+	check("an egg that is closer comes first", me.bomb_near() == null)
+	me.egg.state = Egg.State.UNLAID
 
 	await fresh(20.0)
 	lay(0, TOP + Vector3(0, 0, -5))
 	me.cmd.move = Vector2(0, 1)
 	await ticks(45)
-	check("the thrower may walk over it", count("blast") == 0 and me.global_position.z < -5.0)
+	check("its owner may walk over it", count("blast") == 0 and me.global_position.z < -5.0)
 	me.cmd.move = Vector2.ZERO
 	me.restore(TOP + Vector3(6, 0.05, 6))
 	foe.cmd.yaw = PI
@@ -113,7 +162,7 @@ func go() -> void:
 	for i in 4:
 		await ticks(1)
 		speed = maxf(speed, me.velocity.length())
-	check("hurts the thrower less and throws it: %d health, %.1f m/s" % [me.hp, speed], me.hp > 45 and me.hp < 80 and speed > 6.0)
+	check("hurts its owner less and throws it: %d health, %.1f m/s" % [me.hp, speed], me.hp > 45 and me.hp < 80 and speed > 6.0)
 	await fresh(30.0)
 	me.hp = 10
 	lay(0, me.global_position + Vector3(0.6, 0, 0))

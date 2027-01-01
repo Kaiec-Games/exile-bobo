@@ -129,6 +129,11 @@ func on_event(e: Dictionary) -> void:
 		"egg_taken":
 			if e.egg == me.id and e.actor != me.id:
 				_notes.feed(tr("%s has your egg") % _name(e.actor), true)
+		"bomb_taken":
+			if e.actor == me.id:
+				_notes.pickup(tr("+1 bomb"), Look.LOOT.timber.lightened(0.25))
+			elif e.by == me.id:
+				_notes.feed(tr("%s took your bomb") % _name(e.actor), true)
 		"egg_lost":
 			if e.egg == me.id and me.alive:
 				_notes.banner(tr("Your egg is gone"), "egg")

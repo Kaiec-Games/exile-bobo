@@ -42,6 +42,11 @@ var bombs := false:                # in hand: the button for aiming is the trigg
 			aiming = false
 			_buttons.queue_redraw()
 var running := false
+var takes := false:                # a bomb is in reach: the egg button takes it
+	set(on):
+		if on != takes:
+			takes = on
+			_buttons.queue_redraw()
 var slot_at := Callable()          # position -> weapon slot or -1, from the HUD
 var _roles := {}                   # finger -> button name, "stick", "spare" or "look"
 var _last := {}                    # finger -> where it was
@@ -233,7 +238,7 @@ func _draw_buttons() -> void:
 	for b in (["prev", "next", "pause"] if watching else []):
 		button(p, b, centre(b), 26.0 if b == "pause" else 42.0)
 	for b in (BUTTONS if not watching else {}):
-		button(p, "trigger" if b == "aim" and bombs else b, centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming) or (b == "duck" and ducking) or (b == "run" and running))
+		button(p, "trigger" if b == "aim" and bombs else ("bomb" if b == "egg" and takes else b), centre(b), BUTTONS[b][1], held(b) or (b == "aim" and aiming) or (b == "duck" and ducking) or (b == "run" and running))
 	p.flush(_buttons)
 
 static func button(p: UiPaint, b: String, at: Vector2, r: float, on := false) -> void:

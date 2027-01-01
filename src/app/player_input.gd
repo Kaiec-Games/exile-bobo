@@ -242,6 +242,7 @@ func command(me: Actor) -> Command:
 	if _fire or pad.held("fire") or (_held("fire") and not build_mode):
 		c.buttons |= Command.FIRE
 	pad.bombs = me.weapon == Rules.Weapon.BOMB
+	pad.takes = Device.touch and me.bomb_near() != null
 	if pad.aiming or (_held("aim") and not build_mode) or (_trigger and pad.bombs):
 		c.buttons |= Command.AIM
 	if pad.running or _runs or _held("run"):

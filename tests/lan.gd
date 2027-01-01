@@ -241,7 +241,7 @@ func shooting(hs: MatchSim, gs: Replica) -> void:
 	check("shots shown at once, hits judged by what was seen", shots[0] >= 20 and shots[1] > shots[0] * 0.5)
 	check("hits reported back", b.seen.get("hit", 0) == shots[1])
 	check("bullets agree %s" % [me.ammo], me.ammo == shooter.ammo)
-	# a bomb thrown and set off by the guest
+	# a bomb put down, taken, put down again and set off by the guest
 	shooter.tiers[4] = 1
 	shooter.ammo[4] = 3
 	b.act = func(): var o := order(); o.weapon = 4; return o
@@ -250,7 +250,16 @@ func shooting(hs: MatchSim, gs: Replica) -> void:
 	await wait(0.3)
 	b.act = func(): return order(Vector2.ZERO, 1.5)
 	await wait(2.0)
-	check("thrown bomb lies on both, bombs left %d" % me.ammo[4], hs.bombs.size() == 1 and gs.bombs.size() == 1 and me.ammo == shooter.ammo and me.ammo[4] == 2 and hs.bombs[0].position.distance_to(gs.bombs[0].position) < 0.05)
+	check("bomb lies on both, bombs left %d" % me.ammo[4], hs.bombs.size() == 1 and gs.bombs.size() == 1 and me.ammo == shooter.ammo and me.ammo[4] == 2 and hs.bombs[0].position.distance_to(gs.bombs[0].position) < 0.05)
+	b.act = func(): return order(Vector2.ZERO, 1.5, Command.EGG)
+	await wait(0.3)
+	b.act = func(): return order(Vector2.ZERO, 1.5)
+	await wait(0.4)
+	check("taken again on both, bombs left %d" % me.ammo[4], hs.bombs.is_empty() and gs.bombs.is_empty() and me.ammo[4] == 3 and shooter.ammo[4] == 3 and b.seen.get("bomb_taken", 0) == 1 and me.laying <= 0)
+	b.act = func(): return order(Vector2.ZERO, 1.5, Command.FIRE)
+	await wait(0.3)
+	b.act = func(): return order(Vector2.ZERO, 1.5)
+	await wait(0.6)
 	b.act = func(): return order(Vector2.ZERO, 1.5, Command.AIM)
 	await wait(0.4)
 	b.act = Callable()

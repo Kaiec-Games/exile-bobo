@@ -196,7 +196,7 @@ func on_event(e: Dictionary, me: int) -> void:
 	_voices_of(e, me)
 	match e.type:
 		"fire":
-			var n: String = ["swing", "rattler", "horn", "glass", "swing"][e.weapon]
+			var n: String = ["swing", "rattler", "horn", "glass", "reload_end"][e.weapon]
 			if e.actor == me:
 				_play(n, 7, -5.0)
 			else:
@@ -206,6 +206,11 @@ func on_event(e: Dictionary, me: int) -> void:
 				_play("trigger", 7, -5.0)
 		"blast":
 			_at("blast", e.at, 8, 7.0, 0.03)
+		"bomb_taken":
+			if e.actor == me:
+				_play("pick_weapon", 7, -4.0)
+			else:
+				_at("pick_weapon", e.at, 3, -2.0)
 		"bomb_lost":
 			_at("splash", e.at, 4, 0.0)
 		"weapon":

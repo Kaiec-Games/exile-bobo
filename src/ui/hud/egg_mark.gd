@@ -42,6 +42,9 @@ func _what(sim: MatchSim, a: Actor) -> String:
 		return tr("Laying")
 	if a.held:
 		return tr("Put the egg down")
+	var b := a.bomb_near()
+	if b:
+		return tr("Take your bomb") if b.by == a.id else tr("Take the bomb of %s") % sim.actors[b.by].title
 	var near := sim.egg_near(a.global_position, Rules.EGG_REACH)
 	if near:
 		return tr("Pick up your egg") if near.id == a.id else tr("Take the egg of %s") % sim.actors[near.id].title

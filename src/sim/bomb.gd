@@ -1,17 +1,17 @@
 class_name Bomb
 extends CharacterBody3D
-## Thrown by a dodo, rolls out and waits. Goes off when its thrower presses the trigger, when another dodo
-## touches it, or when it is shot. The sea takes it.
+## Put down by a dodo, stays there and waits. Goes off when its owner presses the trigger, when another dodo
+## touches it, or when it is shot. Whoever presses the egg button in time takes it and may use it again. The sea takes it, too.
 
 const RADIUS := 0.24
-const DRAG := 22.0           # a few metres after landing, then it lies still
 const TOUCH := 0.12          # as far beyond the bodies as counts as touching
 
 var sim: MatchSim
 var id := 0
-var by := 0                  # actor id of the thrower
+var by := 0                  # actor id of whoever put it there
 var last_pos := Vector3.ZERO
 var _still := false
+var _arm := Rules.BOMB_ARM
 
 func _init() -> void:
 	collision_layer = Rules.L_BOMB
@@ -25,11 +25,12 @@ func _init() -> void:
 
 func step(dt: float) -> void:
 	last_pos = global_position
-	if touched():
+	_arm -= dt
+	if _arm <= 0 and touched():
 		sim.blast(self)
 		return
 	if not _still or sim.tick % 6 == 0: # lying ones only look now and then whether the floor is still there
-		_roll(dt)
+		_fall(dt)
 	if global_position.y < sim.tide:
 		sim.sink(self)
 
@@ -42,25 +43,9 @@ func touched() -> bool:
 			return true
 	return false
 
-func _roll(dt: float) -> void:
-	velocity.y -= Rules.GRAVITY * dt
-	var motion := velocity * dt
-	var grounded := false
-	for i in 4:
-		var c := move_and_collide(motion)
-		if c == null:
-			break
-		var n := c.get_normal()
-		var into := velocity.dot(n)
-		if into < 0:
-			velocity -= n * into * (1.35 if into < -2.5 else 1.0)
-		grounded = grounded or n.y > 0.6
-		motion = c.get_remainder().slide(n)
-		if motion.length_squared() < 0.0000001:
-			break
-	if grounded:
-		velocity = velocity.move_toward(Vector3.ZERO, DRAG * dt)
-	_still = grounded and velocity.length() < 0.05
-	var lim := Island.HALF - 3.0
-	global_position.x = clampf(global_position.x, -lim, lim)
-	global_position.z = clampf(global_position.z, -lim, lim)
+## Straight down and no further: it never rolls.
+func _fall(dt: float) -> void:
+	velocity = Vector3(0, velocity.y - Rules.GRAVITY * dt, 0)
+	_still = move_and_collide(velocity * dt) != null
+	if _still:
+		velocity = Vector3.ZERO

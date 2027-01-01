@@ -69,12 +69,13 @@ const GLASS_LOOSE := 0.06   # spread without aiming
 const GLASS_WALK := 0.022   # added at full speed while aiming
 ## Bombs: mag is what one find brings.
 const BOMB_MOST := 6
-const BOMB_SPEED := 16.0    # thrown where the dodo looks, and a little upwards
-const BOMB_LIFT := 3.5
+const BOMB_PLACE := 2.6     # as far as a dodo can put one
+const BOMB_ARM := 0.6       # seconds before touching sets it off
+const BOMB_REACH := 3.0     # for taking one: further than touching, so it can be made safe
 const BLAST := 4.5          # metres; full damage within the first
 const BLAST_EDGE := 0.17    # share of the damage at the rim
 const BLAST_COVER := 0.35   # share that gets through a built part
-const BLAST_OWN := 0.5      # share the thrower takes
+const BLAST_OWN := 0.5      # share its owner takes
 const BLAST_PIECES := 3.0   # everything built this close breaks
 const SHOVE := 11.0
 const TIER_FACTOR := [0.0, 1.0, 1.2, 1.4]

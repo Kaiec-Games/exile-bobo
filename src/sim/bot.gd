@@ -27,6 +27,7 @@ var _raids := 0.0           # how keen it is on foreign eggs
 var _prey := -1             # the egg it is after
 var _prey_until := 0.0
 var _carry_until := 0.0
+var _places := 0.0          # match time until which it tries to put down a bomb
 var _rest_until := 0.0      # leaves its own egg alone until then
 
 func _init(a: Actor, facing: float) -> void:
@@ -103,6 +104,9 @@ func think(dt: float) -> void:
 			_t_build = 0.9
 			me.timber = maxi(me.timber, 10)
 			_build = Rules.Kind.RAMP
+	if sim.time < _places and me.weapon == Rules.Weapon.BOMB and me._cool <= 0 and me.ammo[me.weapon] > 0:
+		c.buttons |= Command.FIRE
+		_places = 0.0
 	var walks := to.length() > 0.8
 	if walks and p.distance_to(_last) < 0.04:
 		_unstick(dt, c)
@@ -121,12 +125,9 @@ func think(dt: float) -> void:
 func _fight(dt: float, c: Command, to: Vector3, danger: bool) -> Vector3:
 	var aim := target.global_position + Vector3(0, 1.0, 0) + _err * maxf(0.45, 2.0 - _seen * (0.25 + _skill * 0.6))
 	var d := aim - me.eye()
-	if me.weapon == Rules.Weapon.BOMB: # it falls on the way
-		var t := Vector2(d.x, d.z).length() / Rules.BOMB_SPEED
-		d.y += Rules.GRAVITY * 0.5 * t * t - Rules.BOMB_LIFT * t
 	_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), minf(1.0, (5.0 + _skill * 7.0) * dt))
 	_pitch = lerpf(_pitch, atan2(d.y, Vector2(d.x, d.z).length()), minf(1.0, 10.0 * dt))
-	if _seen > 1.0 - _skill * 0.5 and fmod(_seen, 1.9) < 1.15 and (-Rules.look_basis(_yaw, _pitch).z).angle_to(d) < 0.12:
+	if me.weapon != Rules.Weapon.BOMB and _seen > 1.0 - _skill * 0.5 and fmod(_seen, 1.9) < 1.15 and (-Rules.look_basis(_yaw, _pitch).z).angle_to(d) < 0.12:
 		c.buttons |= Command.FIRE
 	if me.weapon == Rules.Weapon.GLASS:
 		c.buttons |= Command.AIM
@@ -176,6 +177,7 @@ func _decide(c: Command) -> void:
 	elif me.weapon > 0 and me.ammo[me.weapon] < Rules.WEAPONS[me.weapon].mag * 0.5:
 		c.buttons |= Command.RELOAD
 	_watch_bombs(c, p)
+	_plan_bomb(c, p)
 	_look_for_eggs()
 	if _egg_errand(c, p):
 		return
@@ -195,8 +197,6 @@ func _decide(c: Command) -> void:
 
 ## Best weapon it has for this distance; without any it is the hook.
 func _choose(dist: float) -> int:
-	if me.ammo[Rules.Weapon.BOMB] > 0 and dist > 7.0 and dist < 17.0 and sim.rng.randf() < (0.9 if me.weapon == Rules.Weapon.BOMB else 0.12):
-		return Rules.Weapon.BOMB
 	var order := [2, 1, 3] if dist < 13 else ([3, 1, 2] if dist > 34 else [1, 2, 3])
 	for i in order:
 		if me.tiers[i] > 0 and (me.ammo[i] > 0 or i != 3 or me.spare > 0):
@@ -221,6 +221,29 @@ func _watch_bombs(c: Command, p: Vector3) -> void:
 		c.buttons |= Command.AIM
 	else:
 		c.weapon = Rules.Weapon.BOMB
+
+## Leaves one behind: in front of somebody who comes close, sometimes simply on its way. Takes those of others if it sees them in time.
+func _plan_bomb(c: Command, p: Vector3) -> void:
+	if me.busy() or me.in_water:
+		return
+	var near := me.bomb_near()
+	if near and near.by != me.id and sim.rng.randf() < 0.15 + _skill * 0.4:
+		c.buttons |= Command.EGG
+		return
+	if sim.time < _places:
+		c.weapon = Rules.Weapon.BOMB
+		return
+	if me.ammo[Rules.Weapon.BOMB] == 0:
+		return
+	var close := visible and p.distance_to(target.global_position) < 10.0
+	if sim.rng.randf() > (0.1 if close else (0.0 if visible else 0.012)):
+		return
+	if me.egg.state == Egg.State.FREE and me.egg.global_position.distance_to(p) < Rules.BLAST + Rules.BOMB_PLACE:
+		return
+	if sim.bombs.any(func(b: Bomb): return b.by == me.id and b.global_position.distance_to(p) < 8.0):
+		return
+	_places = sim.time + 0.8
+	c.weapon = Rules.Weapon.BOMB
 
 func _look_for_eggs() -> void:
 	for g in sim.eggs:
@@ -261,7 +284,7 @@ func _egg_errand(c: Command, p: Vector3) -> bool:
 	if visible or p.y < sim.tide + 1.0:
 		return false
 	# the same button would pick up an egg that lies here
-	if sim.time > _lay_after and me.can_lay() and sim.egg_near(p, Rules.EGG_REACH) == null and (p.y > sim.tide + _lay_margin or me.hp < 45 or sim.time > _lay_after + 35) and me.get_floor_normal().y > 0.97:
+	if sim.time > _lay_after and me.can_lay() and sim.egg_near(p, Rules.EGG_REACH) == null and me.bomb_near() == null and (p.y > sim.tide + _lay_margin or me.hp < 45 or sim.time > _lay_after + 35) and me.get_floor_normal().y > 0.97:
 		c.buttons |= Command.EGG
 		return true
 	var own := me.egg
