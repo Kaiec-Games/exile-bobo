@@ -38,6 +38,9 @@ var phase_length := Rules.CALM
 var guest := false          # only shows a match that another device runs, see Replica
 var quiet := false          # nothing to see or hear while old commands are gone over again
 var rewind: Rewind          # host of a network match
+var dry := false            # no flood; phase_left is the time limit, if phase_length is not 0
+var steady := false         # the sea rises without a break
+var pace := 1.0             # above 1: slower than the rules say
 var _tide_from := 0.0
 var _next_crate := 1
 var _next_bomb := 1
@@ -72,6 +75,8 @@ func setup(map_seed: int, people: PackedStringArray, level := 1, total := Rules.
 		a.last_pos = a.position
 		a.yaw = atan2(spawn.x, spawn.z)
 		a.last_yaw = a.yaw
+		if island.plan:
+			a.timber = island.plan.timber
 		a.cmd.yaw = a.yaw
 		actors.append(a)
 		var g := Egg.new()
@@ -83,6 +88,17 @@ func setup(map_seed: int, people: PackedStringArray, level := 1, total := Rules.
 
 ## Separate from setup so that a view can connect first and miss nothing.
 func start() -> void:
+	var plan := island.plan
+	if plan:
+		for p in island.places:
+			var near := plan.spots.filter(func(q: Vector3) -> bool: return Vector2(q.x - p.pos.x, q.z - p.pos.z).length() < p.radius)
+			for i in 3:
+				if near:
+					add_crate(near.pop_at(rng.randi() % near.size()))
+		for i in plan.loot:
+			add_crate(dry_point(1.0))
+		running = true
+		return
 	for p in island.places:
 		for i in 3:
 			var q: Vector3 = p.pos + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * p.radius * 0.7
@@ -165,6 +181,16 @@ func _on_ground(p: Vector3) -> Vector3:
 	return p
 
 func dry_point(margin := 2.5) -> Vector3:
+	if island.plan:
+		var spots := island.plan.spots
+		var most := spots[0]
+		for i in 20:
+			var q := spots[rng.randi() % spots.size()]
+			if q.y > tide + margin:
+				return q
+			if q.y > most.y:
+				most = q
+		return most
 	var best := _on_ground(Vector3.ZERO)
 	for i in 30:
 		var p := _on_ground(Vector3(rng.randf_range(-80, 80), 0, rng.randf_range(-80, 80)))
@@ -175,6 +201,13 @@ func dry_point(margin := 2.5) -> Vector3:
 	return best
 
 func higher_ground(from: Vector3) -> Vector3:
+	if island.plan:
+		var high := from
+		for i in 60:
+			var q := island.plan.spots[rng.randi() % island.plan.spots.size()]
+			if q.y > high.y + 0.2 * Vector2(q.x - from.x, q.z - from.z).length() * 0.5 and q.y > tide:
+				high = q
+		return high
 	var best := _on_ground(from)
 	for r in [5.0, 10.0, 18.0]:
 		for i in 10:
@@ -445,22 +478,83 @@ func _check_crates() -> void:
 				event.emit({"type": "pickup", "actor": a.id, "crate": id, "loot": a.take(c.loot)})
 				break
 
+## Before the start. way: "steps", "steady" (the sea rises without a break) or "off". minutes: until the highest ground is
+## under water (0: as the rules say); without a flood until the match ends (0: when only one is left).
+func set_flood(minutes: float, way := "steps") -> void:
+	steady = way == "steady"
+	dry = way == "off"
+	if dry:
+		phase_length = minutes * 60.0
+		phase_left = phase_length
+		return
+	pace = minutes * 60.0 / _time_to(island.top) if minutes > 0.0 else 1.0
+	if steady:
+		phase_length = _time_to(island.top) * pace * Rules.RISE_BY / island.top
+		phase_left = phase_length
+	else:
+		phase_length = Rules.CALM * pace
+		phase_left = phase_length
+
+static func _calm(after: int) -> float:
+	return maxf(Rules.CALM - after * Rules.CALM_STEP, 6.0) if after > 0 else Rules.CALM
+
+## Seconds until the sea reaches this height in steps, as the rules say.
+static func _time_to(y: float) -> float:
+	var t := 0.0
+	var n := 0
+	while y > 0.0:
+		t += _calm(n) + Rules.RISE * minf(y / Rules.RISE_BY, 1.0)
+		y -= Rules.RISE_BY
+		n += 1
+	return maxf(t, 1.0)
+
 func _move_tide(dt: float) -> void:
 	last_tide = tide
+	if dry:
+		if phase_length > 0:
+			phase_left -= dt
+			if phase_left <= 0:
+				_time_up()
+		return
 	phase_left -= dt
-	if rising:
-		tide = _tide_from + Rules.RISE_BY * (1.0 - clampf(phase_left / Rules.RISE, 0, 1))
+	if steady and not rising:
+		_rise()
+	elif rising:
+		tide = _tide_from + Rules.RISE_BY * (1.0 - clampf(phase_left / phase_length, 0, 1))
 		if phase_left <= 0:
-			rising = false
-			phase_length = maxf(Rules.CALM - stage * Rules.CALM_STEP, 6.0)
-			phase_left = phase_length
+			if steady:
+				_rise()
+			else:
+				rising = false
+				phase_length = _calm(stage) * pace
+				phase_left = phase_length
 	elif phase_left <= 0:
-		rising = true
-		stage += 1
-		_tide_from = tide
-		phase_length = Rules.RISE
-		phase_left = phase_length
+		phase_length = Rules.RISE * pace
+		_rise()
+
+## The best of those who are left wins: most knocked out, then most health.
+func _time_up() -> void:
+	if over:
+		return
+	var left := actors.filter(func(a: Actor) -> bool: return a.in_match())
+	left.sort_custom(func(a: Actor, b: Actor) -> bool: return a.kills > b.kills if a.kills != b.kills else a.hp + a.armor > b.hp + b.armor)
+	running = false
+	over = true
+	for i in left.size():
+		if not left[i].alive:
+			_hatch(left[i])
+		left[i].place = i + 1
+	event.emit({"type": "over", "winner": left[0].id, "places": actors.map(func(a: Actor) -> int: return a.place)})
+
+func _rise() -> void:
+	stage += 1
+	_tide_from = tide
+	phase_left = phase_length
+	if island.plan:
+		island.plan.flood(tide + Rules.RISE_BY * (0.5 if not steady else 0.0))
+	if not steady or not rising: # without a break it is only said once
 		event.emit({"type": "tide", "stage": stage})
+	rising = true
 
 ## ---- collision world ----
 func _make_ground() -> void:
@@ -504,6 +598,8 @@ func _make_prop(id: int) -> void:
 		var x := BoxShape3D.new()
 		x.size = b[0] * p.scale
 		_add_shape(s, x, b[1] * p.scale)
+		if b.size() > 2:
+			(s.get_child(-1) as Node3D).rotation.x = b[2]
 	if s.get_child_count() == 0:
 		s.free()
 		return

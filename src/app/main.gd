@@ -103,6 +103,8 @@ func _ready() -> void:
 
 ## ---- a match from start to end ----
 ## net: what Lan.started said about a match with others.
+var _chosen := 0            # the choice the present island was made for
+
 func _new_island(practice := false, net := {}) -> void:
 	if session:
 		for n: Node in [session, world, builds, eggs, bombs, fx, hud]:
@@ -170,18 +172,24 @@ func _dress() -> void:
 	eggs.dress()
 	bombs.dress()
 
-func _seed() -> int:
+## known: how many maps everybody who plays has.
+func _seed(known := Maps.LIST.size()) -> int:
+	var s := randi() & 0x7fffffff
+	var choice: int = Menus.setting("map")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
-			return a.trim_prefix("--seed=").to_int()
-	return randi() & 0x7fffffff
+			s = a.trim_prefix("--seed=").to_int()
+		elif a.begins_with("--map="):
+			choice = a.trim_prefix("--map=").to_int()
+	_chosen = choice
+	return Maps.join(Maps.pick(choice, known, Maps.of(session.sim.island.seed_value) if session and choice < 0 else -1), s)
 
 func play() -> void:
 	if lan and lan.on():
 		if menus.can_start():
-			lan.begin(_seed(), Menus.setting("lan_bots"), Menus.setting("bots"))
+			lan.begin(_seed(lan.maps_known()), Menus.setting("lan_bots"), Menus.setting("bots"))
 		return
-	if session.sim.tick > 0 or session.sim is Practice or _together():
+	if session.sim.tick > 0 or session.sim is Practice or _together() or _chosen != Menus.setting("map"):
 		_new_island()
 	_begin()
 
@@ -212,6 +220,8 @@ func _begin() -> void:
 	# opponents may have been changed in the menu after the island was made
 	if not _together():
 		session.sim.bot_level = Menus.setting("bots")
+	if not session is GuestSession:
+		session.sim.set_flood(Menus.setting("flood"), Menus.setting("flood_way"))
 	playing = true
 	menus.at_stake = not _bots_only and not menus.practising
 	_settling = 5
@@ -299,7 +309,8 @@ func _on_event(e: Dictionary) -> void:
 			elif e.winner == session.me.id:
 				_count(true)
 				_finish()
-			elif _together():
+			elif _together() or session.me.in_match(): # the time is up
+				_count(false)
 				_finish()
 
 func _again() -> void:

@@ -16,9 +16,9 @@ signal settings_changed(key: String)
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
 	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "touch_side": "right", "touch_places": {}, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
-	"name": "", "way": "near", "lan_bots": false, "online": false, "lan_address": ""}
+	"name": "", "way": "near", "lan_bots": false, "map": 0, "flood": 0, "flood_way": "steps", "online": false, "lan_address": ""}
 
-const ROWS := ["settings", "buttons", "touch"] # pages made of rows, see _link_rows
+const ROWS := ["settings", "buttons", "touch", "maps"] # pages made of rows, see _link_rows
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
 	["Exile Dodo", "GPL 3.0", "res://licenses/gpl3.txt"],
@@ -37,6 +37,7 @@ var tab := 0
 var license := 0
 var pad_page := false      # buttons page: controller instead of keyboard
 var _then := Callable()    # who page: what starts once somebody was chosen
+var _goes := Callable()    # maps page: starts the match; not valid in a lobby
 var _tried := false        # the glowing pattern is only looked at, not earned
 var _sure := false         # the profile is deleted when pressed once more
 var _asking := ""          # the action that waits for its new button
@@ -93,6 +94,8 @@ func back() -> void:
 			leave.emit()
 		"profile":
 			open("who")
+		"maps":
+			open("lobby" if lan and lan.on() else "home")
 		"licenses", "buttons", "touch":
 			open("settings")
 		_:
@@ -104,7 +107,7 @@ func show_result(sim: MatchSim, me: Actor) -> void:
 	for a in sim.actors:
 		if a.place == 1:
 			winner = a.title
-	_result = {"place": 1 if me.alive else me.place, "kills": me.kills, "time": int(sim.time), "of": sim.actors.size(), "winner": winner}
+	_result = {"place": me.place if me.place > 0 else 1, "kills": me.kills, "time": int(sim.time), "of": sim.actors.size(), "winner": winner}
 	open("result")
 
 func _input(ev: InputEvent) -> void:
@@ -146,6 +149,7 @@ func _build() -> void:
 		"who": first = _who()
 		"profile": first = _profile()
 		"lobby": first = _lobby()
+		"maps": first = _maps()
 		"pause": first = _pause()
 		"result": first = _show()
 		"help": first = _help()
@@ -288,7 +292,7 @@ func _home() -> Control:
 	var sub := _label(tr("Be the last one left on a sinking island."), 21, UiTheme.PAPER, false, 6)
 	column.add_child(sub)
 	column.add_child(_gap(14))
-	var first := _button(column, tr("Play"), _ask_who.bind(func(): play.emit()), "PrimaryButton", 38, Vector2(330, 88))
+	var first := _button(column, tr("Play"), _ask_who.bind(_choose_map), "PrimaryButton", 38, Vector2(330, 88))
 	if lan:
 		_button(column, _together(), _ask_who.bind(_open_lan), "", 26, Vector2(330, 62))
 	_button(column, tr("Practice"), _ask_who.bind(func(): practice.emit()), "", 26, Vector2(330, 62))
@@ -594,6 +598,63 @@ func _show() -> Control:
 	_button(column, tr("Menu"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
 	return first
 
+## ---- maps ----
+func _choose_map() -> void:
+	_goes = func() -> void: play.emit()
+	open("maps")
+
+## Pictures to choose from. The choice stays; the match only starts with the button below.
+func _maps() -> Control:
+	var others := lan != null and lan.on()
+	var column := _card(tr("Choose a map"), 1130, 9, true)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 12)
+	column.add_child(grid)
+	var group := ButtonGroup.new()
+	var now: int = setting("map")
+	var known := lan.maps_known() if others else Maps.LIST.size()
+	for map in range(Maps.LIST.size()) + [Maps.RANDOM]:
+		var b := UiButton.make(tr(Maps.title(map)), "PlainButton", 20)
+		b.name = "map_%d" % map
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = map == now
+		b.custom_minimum_size = Vector2(256, 158)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.expand_icon = true
+		b.icon = load("res://assets/maps/%s.webp" % ("random" if map < 0 else Maps.LIST[map][0]))
+		b.disabled = map >= known
+		b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
+		b.modulate.a = 0.4 if b.disabled else 1.0
+		b.pressed.connect(_take_map.bind(map))
+		grid.add_child(b)
+	var dry: bool = setting("flood_way") == "off"
+	_choice(column, "flood_way", "Flood", [["steps", tr("In steps")], ["steady", tr("Without a break")], ["off", tr("Off")]])
+	_choice(column, "flood", "Time limit" if dry else "Everything under water after", [[0, tr("No limit") if dry else tr("Usual")], [3, "3 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"]])
+	var about := _label("", 19, UiTheme.MUTED)
+	about.name = "About"
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(about)
+	column.move_child(about, grid.get_index() + 1)
+	_tell_about(now, known)
+	var on := _button(column, tr("Done") if others else tr("Start match"), back if others else (func(): _goes.call()), "PrimaryButton", 30, Vector2(360, 68))
+	on.name = "StartMap"
+	on.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return on
+
+func _take_map(map: int) -> void:
+	_click()
+	_save("map", map)
+	if lan and lan.on():
+		lan.choose_map(map)
+	_tell_about(map, Maps.LIST.size())
+
+func _tell_about(map: int, known: int) -> void:
+	(_body.find_child("About", true, false) as Label).text = tr("Somebody here has an older version that only knows the island.") if known < Maps.LIST.size() else tr(Maps.about(map))
+
 ## ---- with others ----
 ## With a code instead of a list. Browsers can do nothing else.
 func online() -> bool:
@@ -809,7 +870,17 @@ func _lobby() -> Control:
 	if lan.role == Lan.JOINING:
 		column.add_child(_label(tr((lan as Online).note() if online() else "Connecting"), 24))
 	else:
-		column.add_child(_label(tr("People"), 23, Color("ffd862"), true, 6))
+		var head := _box(false, 14)
+		column.add_child(head)
+		var who := _label(tr("People"), 23, Color("ffd862"), true, 6)
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(who)
+		if hosting:
+			if lan.map != setting("map"):
+				lan.choose_map(setting("map"))
+			_button(head, tr("Map: %s") % tr(Maps.title(lan.map if lan.map < lan.maps_known() else 0)), open.bind("maps"), "PlainButton", 20, Vector2(300, 0)).name = "Map"
+		else:
+			head.add_child(_label(tr("Map: %s") % tr(Maps.title(lan.map)), 20, UiTheme.MUTED))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 30)
@@ -1014,6 +1085,8 @@ func _choose(key: String, v: Variant) -> void:
 		Bindings.version += 1
 		Bindings.menu_buttons()
 		_build()
+	if key == "flood_way":
+		_build() # the other row means something else now
 	if key == "way":
 		message = ""
 		lan.search(false)

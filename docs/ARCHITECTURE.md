@@ -10,7 +10,9 @@ Three layers. Arrows only point downwards: the simulation knows nothing about th
 
 - **One way in:** every fighter is steered by a `Command` per tick (keyboard, bot or network). `Command.encode()` is 12 bytes.
 - **Two ways out:** views read state (`MatchSim`, `Actor`) and react to `MatchSim.event`. The list of events is at the top of `match_sim.gd`. Views never change simulation state.
-- **The island is a seed.** `Island.new(seed)` gives heights, places and props, identical for collision and picture.
+- **The island is a seed.** `Island.new(seed)` gives heights, places and props, identical for collision and picture. Above bit 32 the seed holds the number of the map (`Maps`). Maps other than the island come from a `Plan`: ground, blocks, walls, storeys and stairs on the grid of the building parts, plus a graph of the ways (`Plan.paths`) that bots follow.
+- **The sea** is moved by the host alone: `MatchSim.set_flood(minutes, way)` with "steps", "steady" or "off". Without a flood `phase_left` is the time limit.
+- **Maps between versions:** a guest tells how many maps it knows (`Lan.Msg.MAPS`), versions before 0.12 say nothing. If somebody knows fewer, the match is played on the island.
 - **Eggs** (`src/sim/egg.gd`) roll in the simulation. `Actor.alive` means on its feet; `in_match()` also counts those about to hatch. The event `down` leaves the egg to hatch, `out` is final.
 - **Bombs** (`src/sim/bomb.gd`) lie in `MatchSim.bombs`; `blast()` does everything a bomb does. A guest only shows them.
 - **Touch controls** (`src/ui/touch_pad.gd`) are ordinary parts: the `VirtualJoystick` of the engine, an area for looking, buttons. Each follows its own finger; turning is the same for the same distance. In browsers the engine reports every finger as a moving mouse as well (it listens to `pointermove`) without marking it as emulated, so `PlayerInput` ignores the mouse while `Device.touch` is on. Check changes in a real browser on Android, not only with the tests.

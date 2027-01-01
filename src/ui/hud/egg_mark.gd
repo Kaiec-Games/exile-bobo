@@ -30,7 +30,7 @@ func update(sim: MatchSim, own: Actor, dt: float) -> void:
 			_mark = _on_screen(cam, g.global_position + Vector3(0, 0.95, 0))
 			_far = roundi(g.global_position.distance_to(own.global_position if own.alive else cam.global_position))
 		# in someone else's wings, being kicked, or the next rise will take it
-		_alarm = g.carrier >= 0 or (g.last_touch != own.id and g.velocity.length() > 1.0) or g.global_position.y < sim.tide + (Rules.RISE_BY if not sim.rising else 1.5)
+		_alarm = g.carrier >= 0 or (g.last_touch != own.id and g.velocity.length() > 1.0) or not sim.dry and g.global_position.y < sim.tide + (Rules.RISE_BY if not sim.rising else 1.5)
 	_share = 1.0 - own.laying / Rules.LAY_TIME if own.laying > 0 else 0.0
 	_hint = _what(sim, own)
 	refresh([_mark.round() if _mark != Vector2.INF else _mark, _far, _alarm and fmod(_clock, 0.6) < 0.3, _alarm, _hint, int(_share * 60), fingers, Bindings.version])

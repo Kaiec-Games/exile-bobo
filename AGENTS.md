@@ -10,6 +10,7 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 - `src/sim` must run without a window and never refer to views, input or sound.
 - Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
 - Fighters may be steered from another device: in `src/sim` say `sim.tell()` instead of `event.emit()` for what a fighter does itself, use `grounded` instead of `is_on_floor()`, and add new state of a fighter to `Actor.core()` and `Wire`. Change `Lan.PROTO` whenever devices with the old version could no longer play along.
+- Maps: `src/sim/maps`. The number of a map travels in the seed above bit 32, so add new ones only at the end of `Maps.LIST` and never change what a seed gives: the island (0) must stay exactly as it is, older versions play along there. `tests/maps.gd` checks that.
 - A choice is saved the moment it is made (`Prefs.put`).
 - `Device.deck` stands for a Steam Deck (`--deck` pretends one). Font sizes go through `UiTheme.px`, so nothing gets too small there.
 - Places of touch controls come from `TouchPlaces` only. Settings pages made of rows are listed in `Menus.ROWS`, so a controller reaches everything.
@@ -24,6 +25,10 @@ godot --headless --path . --import                                   # after add
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
 tests/run.sh --headless --fixed-fps 60 -s tests/build.gd             # rules of building: support, collapse, limit
+tests/run.sh --headless --fixed-fps 60 -s tests/maps.gd -- data      # every map: the same twice, all starts joined; "-- 2": bot matches on map 2, run several at once
+tests/run.sh --headless --fixed-fps 60 -s tests/flood.gd             # the sea in steps, without a break, off, time limit
+tests/run.sh --headless --fixed-fps 60 -s tests/siege.gd             # somebody waiting on a high ramp must not win against bots
+TW_HOME=$(mktemp -d) tests/run.sh --resolution 1280x720 -s tests/mapview.gd -- cards   # pictures of the maps; cards: those of the menu
 tests/run.sh --headless --fixed-fps 60 -s tests/bomb.gd              # putting down, taking, trigger, touching, what a blast breaks
 TW_HOME=$(mktemp -d) tests/run.sh --resolution 1600x720 -s tests/type.gd -- --touch --level=low  # own keys for text, buttons stay on phones
 TW_HOME=$(mktemp -d) tests/run.sh --resolution 1600x720 -s tests/arrange.gd -- --touch --level=low --seed=7  # moving the touch controls, swapping sides

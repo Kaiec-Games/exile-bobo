@@ -84,6 +84,13 @@ Several profiles on one device: name, look, results and controls belong to the p
 ## Voices
 Every dodo has its own pitch, chicks speak much higher. They squawk when hit, scold when their egg is taken or lost, chuckle over a stolen one, cluck after laying and call "doo-doh" when all is quiet. Only dodos within about 28 m can be heard talking, and whoever ducks keeps quiet.
 
+## Maps and flood
+Chosen before the match by the player or the host, or at random. Island (wide, different every time), labyrinth (loops around an arena), town (houses with several storeys), fortress (attack and hold), gorge (three ways between two ends), atoll (islets and footbridges), building yard (small, plenty of timber). Every map has loops instead of dead ends and high ground to fight for.
+
+The flood rises in steps, steadily or not at all. Without it a match ends by time limit, where most knocked out and then most health decide, or when one is left.
+
+Waiting on top of a high ramp must not win: bots climb after whoever stands there or break the parts that hold it up.
+
 ## Practice island
 A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. Seventeen steps show every move, every weapon, building and the egg; each can be skipped. Seven dodos stand still as targets and get up again. Afterwards everything stays open.
 

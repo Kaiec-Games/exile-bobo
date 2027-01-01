@@ -3,7 +3,7 @@ extends SceneTree
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
 ## With --deck as on a Steam Deck. Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
-const PAGES := ["home", "who", "profile", "lan", "lobby", "ask", "code", "codelobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "touch", "settings2t", "licenses"]
+const PAGES := ["home", "who", "profile", "lan", "lobby", "maps", "ask", "code", "codelobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "touch", "settings2t", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
 
 var fails := 0

@@ -150,6 +150,7 @@ func _show_others(_dt: float) -> void:
 	time = lerpf(a.time, b.time, t)
 	stage = a.stage
 	rising = a.rising
+	dry = a.dry
 	phase_length = a.phase_length
 	phase_left = lerpf(a.phase_left, b.phase_left, t) if a.phase_length == b.phase_length and a.rising == b.rising else a.phase_left
 	for f in actors:
@@ -262,6 +263,9 @@ func _happen(e: Dictionary) -> void:
 			actors[e.actor].place = e.place
 		"over":
 			actors[e.winner].place = 1
+			if e.has("places"): # the time was up with several left
+				for f in actors:
+					f.place = e.places[f.id]
 			over = true
 			running = false
 	event.emit(e)

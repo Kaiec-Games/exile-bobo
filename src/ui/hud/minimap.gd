@@ -7,6 +7,8 @@ const VIEW := 96.0   # metres from the centre to the rim
 
 var _map := ColorRect.new()
 var _top := Part.new()
+var _built := Part.new()      # walls and roofs of a map that is laid out, drawn once
+var _plan: Plan
 var _mat := ShaderMaterial.new()
 var _places: Array = []
 var _egg_col := Color.WHITE
@@ -25,6 +27,9 @@ func _init() -> void:
 	# the shader covers the whole island; show the part inside VIEW
 	_map.size = Vector2.ONE * SIZE
 	add_child(_map)
+	_built.size = Vector2.ONE * SIZE
+	_built.draw.connect(_draw_built)
+	add_child(_built)
 	_top.size = Vector2.ONE * SIZE
 	_top.draw.connect(_draw_top)
 	add_child(_top)
@@ -36,12 +41,14 @@ func build(island: Island) -> void:
 	for i in n * n:
 		data[i] = clampi(roundi((island.heights[i] + 8.0) / 56.0 * 255.0), 0, 255)
 	_mat.set_shader_parameter("heights", ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_L8, data)))
-	_places = island.places.duplicate()
+	_plan = island.plan
+	_built.queue_redraw()
+	_places = [] if _plan else island.places.duplicate()
 	_top.queue_redraw()
 
 func update(sim: MatchSim, pos: Vector3, yaw: float, egg: Egg = null) -> void:
 	_mat.set_shader_parameter("tide", sim.tide)
-	var next: float = sim.tide + Rules.RISE_BY * (clampf(sim.phase_left / Rules.RISE, 0, 1) if sim.rising else 1.0)
+	var next: float = sim.tide if sim.dry else sim.tide + Rules.RISE_BY * (clampf(sim.phase_left / maxf(sim.phase_length, 0.1), 0, 1) if sim.rising else 1.0)
 	_mat.set_shader_parameter("next_tide", next)
 	_at = _on_map(pos)
 	_yaw = yaw
@@ -63,6 +70,20 @@ func _draw() -> void:
 	p.disc(c, SIZE * 0.5 + 4, Look.BRASS.lightened(0.2), Look.BRASS.darkened(0.3), 48)
 	p.disc(c, SIZE * 0.5, Look.WATER_DEEP, Look.WATER_DEEP, 48)
 	p.flush(self)
+
+func _draw_built() -> void:
+	if _plan == null:
+		return
+	var p := UiPaint.new()
+	var k := SIZE * 0.5 / Island.HALF
+	var mid := Vector2.ONE * SIZE * 0.5
+	for c in _plan.roofs:
+		var a := mid + Vector2(c) * Plan.C * k
+		if a.distance_to(mid) < SIZE * 0.5 - 9.0:
+			p.poly(PackedVector2Array([a, a + Vector2(Plan.C * k, 0), a + Vector2.ONE * Plan.C * k, a + Vector2(0, Plan.C * k)]), Look.WOOD_LIGHT, Look.WOOD_LIGHT, false)
+	for l: Array in _plan.lines:
+		p.line(PackedVector2Array([mid + l[0] * k, mid + l[1] * k]), 1.6, Look.INK)
+	p.flush(_built)
 
 func _draw_top() -> void:
 	var p := UiPaint.new()

@@ -12,7 +12,7 @@ const RELOADING := 128
 
 static func world(sim: MatchSim) -> PackedByteArray:
 	var s := StreamPeerBuffer.new()
-	s.put_u8(int(sim.running) | int(sim.over) << 1 | int(sim.rising) << 2)
+	s.put_u8(int(sim.running) | int(sim.over) << 1 | int(sim.rising) << 2 | int(sim.dry) << 3)
 	s.put_u8(sim.stage)
 	for f in [sim.time, sim.tide, sim.phase_left, sim.phase_length]:
 		s.put_float(f)
@@ -46,7 +46,7 @@ static func world(sim: MatchSim) -> PackedByteArray:
 
 static func read_world(s: StreamPeerBuffer, count: int) -> Dictionary:
 	var flags := s.get_u8()
-	var w := {"running": flags & 1 != 0, "over": flags & 2 != 0, "rising": flags & 4 != 0, "stage": s.get_u8(),
+	var w := {"running": flags & 1 != 0, "over": flags & 2 != 0, "rising": flags & 4 != 0, "dry": flags & 8 != 0, "stage": s.get_u8(),
 		"time": s.get_float(), "tide": s.get_float(), "phase_left": s.get_float(), "phase_length": s.get_float(), "actors": [], "eggs": [], "bombs": {}}
 	for i in count:
 		var a := {"pos": _get_vector(s), "vel": Vector3(s.get_16(), s.get_16(), s.get_16()) / 256.0, "yaw": wrapf(s.get_u16() / 65535.0 * TAU, -PI, PI),

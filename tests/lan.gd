@@ -123,6 +123,13 @@ func go() -> void:
 	check("joined", await until(func(): return b.lan.role == Lan.GUEST and a.lan.people.size() == 2))
 	check("different names %s" % [b.lan.people], b.lan.people[0].name != b.lan.people[1].name)
 	check("list shows 2", await until(func(): return b.lan.finder.games.get(a.lan._id, {}).get("people") == 2))
+	check("knows the maps of the other", await until(func(): return a.lan.maps_known() == Maps.LIST.size()))
+	a.lan.choose_map(3)
+	check("the guest sees the chosen map", await until(func(): return b.lan.map == 3))
+	a.lan.choose_map(Maps.RANDOM)
+	check("random, too", await until(func(): return b.lan.map == Maps.RANDOM))
+	a.lan.people[1].erase("maps") # as if the guest had a version before 0.12
+	check("an older version: only the island", a.lan.maps_known() == 1 and Maps.pick(3, a.lan.maps_known(), -1) == 0 and Maps.pick(Maps.RANDOM, 1, 0) == 0)
 	await play()
 	await leaving()
 	print("FAILED" if fails else "ALL OK")
@@ -282,8 +289,9 @@ func shooting(hs: MatchSim, gs: Replica) -> void:
 func leaving() -> void:
 	a.lan.set_busy(false)
 	await wait(0.3)
-	a.lan.begin(8, true, 1)
+	a.lan.begin(Maps.join(2, 8), true, 1)
 	check("second match with bots", await until(func(): return a.session.sim.running and b.session.sim.running, 15.0) and a.session.sim.actors.size() == 8 and a.session.sim.actors[2].bot != null)
+	check("both in the town", Maps.of(b.session.sim.island.seed_value) == 2 and b.session.sim.island.plan != null and b.session.sim.island.props.size() == a.session.sim.island.props.size())
 	await wait(4.0)
 	var worst := 0.0
 	for x in range(2, 8):

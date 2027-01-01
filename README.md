@@ -1,6 +1,6 @@
 # Exile Dodo
 
-Third-person action on an island that sinks: collect, build upwards, guard your egg and be the last of eight. Knocked out, you hatch from the egg as a chick; without one you are extinct. For Windows, Linux, macOS, Android and the browser, against computer opponents or others in the same local network, in English and German. No ads, no account, no tracking.
+Third-person action on an island that sinks: collect, build upwards, guard your egg and be the last of eight. Seven maps, from a wide island to a town with tall houses and a labyrinth; the sea rises in steps, steadily or not at all. Knocked out, you hatch from the egg as a chick; without one you are extinct. For Windows, Linux, macOS, Android and the browser, against computer opponents or others in the same local network, in English and German. No ads, no account, no tracking.
 
 Runs on ordinary computers. On the graphics level "Low" it is meant for older laptops with integrated Intel graphics; "Automatic" measures and chooses.
 

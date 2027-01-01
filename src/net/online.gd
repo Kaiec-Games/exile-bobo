@@ -185,7 +185,7 @@ func _physics_process(_dt: float) -> void:
 			if role == JOINING:
 				meeting.shut()
 				_since = now
-				to_host(Msg.HELLO, _hello())
+				_greet()
 		if l.is_gone():
 			_broken(l, Why.LEFT if l.greeted else Why.SILENT)
 		elif l.greeted and now - l.heard > (SILENCE if session else SILENCE_LOBBY):

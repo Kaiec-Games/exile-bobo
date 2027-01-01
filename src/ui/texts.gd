@@ -16,6 +16,19 @@ const DE := {
 	"Match is running": "Runde läuft", "Different version": "Andere Version", "Connecting": "Verbinde", "People": "Mitspieler", "Host": "Gastgeber",
 	"Computer opponents": "Computergegner", "None": "Keine", "Fill up to 8": "Bis 8 auffüllen", "Start match": "Runde starten",
 	"Waiting for others. They choose this game under Local network.": "Warte auf andere. Sie wählen dieses Spiel unter „Lokales Netz“.",
+	# maps
+	"Choose a map": "Karte wählen", "Map: %s": "Karte: %s", "Done": "Fertig",
+	"Everything under water after": "Alles unter Wasser nach", "Usual": "Normal", "Flood": "Flut", "Time limit": "Zeitlimit", "No limit": "Ohne", "Time left": "Restzeit", "In steps": "In Schritten", "Without a break": "Ohne Pause",
+	"Island": "Insel", "Labyrinth": "Labyrinth", "Town": "Stadt", "Fortress": "Festung", "Gorge": "Schlucht", "Atoll": "Atoll", "Building yard": "Bauplatz",
+	"Wide and open, with villages, a lighthouse and a wreck. Different every time.": "Weit und offen, mit Dörfern, Leuchtturm und Wrack. Jedes Mal anders.",
+	"High walls around an arena. The ways are different every time.": "Hohe Mauern rund um eine Arena. Die Wege sind jedes Mal anders.",
+	"Houses with up to five storeys, open roofs and footbridges.": "Häuser mit bis zu fünf Stockwerken, offenen Dächern und Stegen.",
+	"A castle with towers, galleries and a keep.": "Eine Burg mit Türmen, Wehrgängen und Bergfried.",
+	"Three ways between two ends. The middle one floods first.": "Drei Wege zwischen zwei Seiten. Der mittlere läuft zuerst voll.",
+	"Nine small islands joined by footbridges.": "Neun kleine Inseln, durch Stege verbunden.",
+	"Small and flat, and everybody starts with plenty of timber.": "Klein und flach, und alle fangen mit viel Holz an.",
+	"Another map each time.": "Jedes Mal eine andere Karte.",
+	"Somebody here has an older version that only knows the island.": "Jemand hier hat eine ältere Version, die nur die Insel kennt.",
 	# with others and a code
 	"Connection": "Verbindung", "With a code": "Mit Code",
 	"Play together": "Zusammen spielen", "Allow": "Erlauben", "Code of the host": "Code des Gastgebers", "Code: %s": "Code: %s",
@@ -130,7 +143,7 @@ const DE := {
 	# profiles
 	"Player %d": "Spieler %d", "Profile": "Profil", "Profiles": "Profile", "Who is playing?": "Wer spielt?", "New profile": "Neues Profil",
 	"Name, look, results and controls belong to the profile.": "Name, Aussehen, Siege und Steuerung gehören zum Profil.",
-	"Done": "Fertig", "Random": "Zufall", "Delete": "Löschen", "Really?": "Wirklich?", "Name": "Name", "Colour": "Farbe", "Second colour": "Zweite Farbe", "Pattern": "Muster",
+	"Random": "Zufall", "Delete": "Löschen", "Really?": "Wirklich?", "Name": "Name", "Colour": "Farbe", "Second colour": "Zweite Farbe", "Pattern": "Muster",
 	"Hat": "Hut", "Above": "Über dem Kopf", "Shoes": "Schuhe",
 	"Orange": "Orange", "Yellow": "Gelb", "Red": "Rot", "Pink": "Pink", "Purple": "Lila", "Dark blue": "Dunkelblau", "Blue": "Blau", "Turquoise": "Türkis",
 	"Poison green": "Giftgrün", "Green": "Grün", "Dark green": "Dunkelgrün", "Red brown": "Rotbraun", "White": "Weiß", "Black": "Schwarz",

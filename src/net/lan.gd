@@ -12,7 +12,7 @@ const PROTO := 4                # other versions are listed but cannot be joined
 const MOST := 8
 
 enum { OFF, HOST, JOINING, GUEST }
-enum Msg { HELLO, LOBBY, START, READY, EVENTS, STATE, COMMANDS, PING, BYE } # the last two: only Online
+enum Msg { HELLO, LOBBY, START, READY, EVENTS, STATE, COMMANDS, PING, BYE, MAPS } # PING, BYE: only Online. Versions before 0.12 ignore MAPS.
 enum Why { LEFT, FULL, VERSION, SILENT }
 const RELIABLE := 0             # channels
 const LATEST := 1
@@ -24,6 +24,7 @@ var busy := false               # a match is running
 var session: Node               # HostSession or GuestSession
 var finder := Finder.new()
 var round_no := 0
+var map := 0                    # what the host has chosen, see Maps
 var _net: ENetConnection
 var _door: Door                 # host: where guests come in
 var _host: ENetPacketPeer       # guest: the way to the host
@@ -90,8 +91,26 @@ func _tell_lobby() -> void:
 	for p in people:
 		if p.peer:
 			_send(p.peer, Msg.LOBBY, var_to_bytes([names, busy]))
+	_tell_map()
 	_announce({"id": _id, "name": people[0].name, "port": _port, "people": people.size(), "most": MOST, "busy": busy})
 	changed.emit()
+
+## Maps that everybody here can play. Guests say how many they know; older versions say nothing and only have the island.
+func maps_known() -> int:
+	var n := Maps.LIST.size()
+	for p in people:
+		n = mini(n, p.get("maps", 1) if p.get("peer") else n)
+	return n
+
+func choose_map(choice: int) -> void:
+	map = choice
+	if role == HOST:
+		_tell_map()
+
+func _tell_map() -> void:
+	for p in people:
+		if p.peer:
+			_send(p.peer, Msg.MAPS, PackedByteArray([map + 1, 0]))
 
 ## Everybody who is here now plays; bots: fill up with computer opponents.
 func begin(map_seed: int, bots: bool, level: int) -> void:
@@ -165,6 +184,11 @@ func join(address: String, port := PORT) -> void:
 	role = JOINING
 	_patience = 6.0
 	changed.emit()
+
+func _greet() -> void:
+	map = 0
+	to_host(Msg.HELLO, _hello())
+	to_host(Msg.MAPS, PackedByteArray([Maps.LIST.size(), 0]))
 
 ## The first thing a guest says.
 func _hello() -> PackedByteArray:
@@ -242,7 +266,7 @@ func _physics_process(dt: float) -> void:
 				# loading the island may keep a phone busy for some seconds
 				(e[1] as ENetPacketPeer).set_timeout(32, 10000, 20000)
 				if role == JOINING:
-					to_host(Msg.HELLO, _hello())
+					_greet()
 			ENetConnection.EVENT_DISCONNECT:
 				_lost(e[1], e[2])
 			ENetConnection.EVENT_RECEIVE:
@@ -283,6 +307,10 @@ func _receive(peer: Object, kind: int, b: PackedByteArray) -> void:
 			_joined(peer, b)
 			return
 		var p := _person(peer)
+		if p and kind == Msg.MAPS:
+			p.maps = maxi(b[0], 1)
+			changed.emit()
+			return
 		if p and session and p.actor >= 0 and b[0] == round_no:
 			match kind:
 				Msg.READY: session.ready_now(p.actor)
@@ -298,9 +326,13 @@ func _receive(peer: Object, kind: int, b: PackedByteArray) -> void:
 				busy = v[1]
 				role = GUEST
 				changed.emit()
+		Msg.MAPS:
+			map = b[0] - 1
+			if role == GUEST:
+				changed.emit()
 		Msg.START:
 			var v: Variant = bytes_to_var(b)
-			if v is Dictionary and v.get("titles") is PackedStringArray and v.titles.size() in range(2, MOST + 1) and v.get("you") is int and v.you in range(v.titles.size()):
+			if v is Dictionary and v.get("titles") is PackedStringArray and v.titles.size() in range(2, MOST + 1) and v.get("you") is int and v.you in range(v.titles.size()) and v.get("seed") is int:
 				v.looks = Outfit.cast(v.looks if v.get("looks") is Array else [], v.titles.size())
 				round_no = v.round
 				started.emit(v)
