@@ -9,15 +9,6 @@ WOOD, WOOD_DARK, WOOD_LIGHT = "#a5653b", "#6e3f35", "#d99a5b"
 INK, CLOTH, CORAL, FOAM = "#14233f", "#fff0cf", "#ff6b57", "#eafcff"
 SKIN, SKIN_LOW = mix(CLOTH, WOOD_LIGHT, 0.35), mix(CLOTH, WOOD, 0.6)
 
-EYE = (0.15, 0.15, 1.755)
-BONES = [("hips", None, (0, 0, 0.62)), ("spine", "hips", (0, 0, 0.78)), ("chest", "spine", (0, 0, 0.92)),
-    ("head", "chest", (0, 0.03, 1.36)), ("tail1", "hips", (0, -0.40, 0.86)), ("tail2", "tail1", (0, -0.56, 1.0))]
-for s, k in (("L", -1), ("R", 1)):
-    BONES += [("upper_arm_" + s, "chest", (0.35 * k, 0.02, 1.13)), ("lower_arm_" + s, "upper_arm_" + s, (0.52 * k, 0, 0.90)),
-        ("hand_" + s, "lower_arm_" + s, (0.60 * k, 0.03, 0.62)),
-        ("upper_leg_" + s, "hips", (0.2 * k, 0, 0.55)), ("lower_leg_" + s, "upper_leg_" + s, (0.21 * k, 0.03, 0.34)),
-        ("foot_" + s, "lower_leg_" + s, (0.22 * k, 0, 0.10))]
-BONES += [("lids", "head", (0, EYE[1], EYE[2])), ("jaw", "head", (0, 0.12, 1.53))]
 B = {n: Vector(h) for n, _, h in BONES}
 parts = []
 

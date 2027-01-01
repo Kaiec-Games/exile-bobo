@@ -33,7 +33,7 @@ func go() -> void:
 	check("with the usual buttons and a colour of its own", Bindings.code("keys", "jump") == KEY_SPACE * 8 and Profiles.outfit()[0] != Profiles.outfit(1)[0])
 	check("sound is shared", Prefs.value("music", 60) == 20)
 	Prefs.put("mouse", 0.5)
-	var look := [13, 3, 6, 6, 1, 1]
+	var look := [13, 3, 6, 6, 1, 1, 2, 1]
 	Prefs.put("outfit", look)
 	again()
 	check("all of it is still there after a restart", Profiles.current() == 2 and Profiles.outfit() == look and Menus.setting("mouse") == 0.5)
@@ -60,6 +60,7 @@ func go() -> void:
 	var luck := range(400).map(func(_i): return Outfit.random()[Outfit.PATTERN])
 	check("chance never gives it to others", luck.max() == Outfit.GLOW - 1 and luck.min() == 0)
 	# outfits
+	check("a look from before glasses and capes stays", Outfit.clean([3, 1, 2, 11, 1, 1]) == [3, 1, 2, 11, 1, 1, 0, 0])
 	check("nonsense becomes the usual look", Outfit.clean("x") == Outfit.DEFAULT and Outfit.clean([99, -1, "a", null, 2.5]) == Outfit.DEFAULT and Outfit.clean([5]).slice(1) == Outfit.DEFAULT.slice(1))
 	for n in 9:
 		var people := range(n).map(func(i): return [(i * 3) % 14, 1, 2, 3, 1, 1])

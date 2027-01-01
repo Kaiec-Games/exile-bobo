@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the fighters. MODE=lineup|back|outfits|poses|weapons|timing, LEVEL, OUT=/abs/x.png
+## Pictures of the fighters. MODE=lineup|back|outfits|extras|faces|poses|weapons|timing, LEVEL, OUT=/abs/x.png
 ##   tests/run.sh --resolution 1280x720 -s tests/actors.gd
 
 var views: Array[ActorView] = []
@@ -92,10 +92,29 @@ func go() -> void:
 	elif mode == "outfits": # every colour, pattern, hat; the lower row runs
 		for i in 14:
 			var k := fighter(i % 8, Vector3((i % 7) * 1.5 - 4.5, 0, (i / 7) * -2.6), 0.4 if i % 3 else PI - 0.5)
-			views[k].dress([i, (i + 5) % 14, i % 7, i % Outfit.HATS.size(), i % 3, int(i % 4 != 0)])
+			views[k].dress([i, (i + 5) % 14, i % 7, i % Outfit.HATS.size(), i % 3, int(i % 4 != 0), i % 3, i % 2])
 			actors[k].weapon = [1, 2, 3, 0][i % 4]
 			run(k, 0.7, Vector3.ZERO if i < 7 else Vector3(0, 0, -7.2))
 		look(Vector3(0, 3.6, -13.5), Vector3(0, 0.95, -1.0), 31.0)
+	elif mode == "extras": # horns, glasses and the cape from the front, the side, behind, running, ducking and as a chick
+		var looks := [[0, 12, 0, 12, 0, 0, 0, 0], [6, 12, 0, 13, 0, 0, 0, 0], [9, 12, 0, 0, 0, 0, 1, 0], [3, 12, 0, 0, 0, 0, 2, 0], [5, 12, 1, 0, 0, 0, 0, 1]]
+		for i in 10:
+			var k := fighter(i % 8, Vector3((i % 5) * 1.9 - 3.8, 0, (i / 5) * 3.0), [0.5, -0.4, -0.35, 0.35, 0.7][i % 5] if i < 5 else PI + [0.5, 0.0, 0.3, -PI / 2, -0.4][i % 5])
+			views[k].dress(looks[i % 5] if i < 5 else looks[4])
+			actors[k].weapon = 1
+			if i == 6: actors[k].low = 1.0
+			run(k, 1.0, Vector3(0, 0, -7.2) if i in [7, 8] else Vector3.ZERO)
+		look(Vector3(0, 3.4, -11.0), Vector3(0, 1.1, 0.8), 36.0)
+	elif mode == "faces": # the same from close by, the last two as chicks
+		for i in 6:
+			var k := fighter(i, Vector3((i % 3) * 1.7 - 1.7, 0, (i / 3) * 1.5), [0.45, -0.3, -0.5, 0.5, 0.4, PI + 0.4][i])
+			views[k].dress([[11, 12, 0, 12, 1, 0, 1, 0], [13, 12, 0, 13, 2, 0, 1, 1], [9, 12, 0, 9, 0, 0, 2, 1], [1, 12, 0, 11, 0, 0, 1, 1], [3, 12, 0, 12, 0, 0, 2, 1], [6, 12, 0, 13, 0, 0, 0, 1]][i])
+			actors[k].weapon = 1
+			actors[k].size = Rules.CHICK_SIZE if i > 3 else 1.0
+			if i > 2:
+				actors[k].position.y = 1.0
+			run(k, 1.0)
+		look(Vector3(0, 2.3, -7.0), Vector3(0, 1.75, 0), 36.0)
 	elif mode == "close":
 		for i in 3:
 			var k := fighter(i, Vector3(i * 1.7 - 1.7, 0, 0), [-0.4, PI - 0.5, PI / 2][i])

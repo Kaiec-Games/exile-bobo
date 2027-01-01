@@ -405,8 +405,9 @@ func _profile() -> Control:
 	column.add_child(sides)
 	var left := _box(true, 10)
 	sides.add_child(left)
+	_field(left, "name", Profiles.title(id), 16)
 	var doll := Doll.new()
-	doll.custom_minimum_size = Vector2(380, 400)
+	doll.custom_minimum_size = Vector2(380, 380)
 	left.add_child(doll)
 	doll.wear(Profiles.outfit())
 	_tried = false
@@ -428,15 +429,16 @@ func _profile() -> Control:
 		var gone := _button(below, tr("Delete"), _delete.bind(id), "PlainButton", 20, Vector2(0, 50))
 		gone.name = "Delete"
 		gone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rows := _box(true, 8)
+	var rows := _box(true, 4)
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sides.add_child(rows)
-	_field(_short_row(rows, "Name"), "name", Profiles.title(id), 16)
 	_swatches(rows, "Colour", Outfit.COLOUR, doll)
 	_stepper(rows, "Pattern", Outfit.PATTERN, doll)
 	_swatches(rows, "Second colour", Outfit.SECOND, doll)
 	_stepper(rows, "Hat", Outfit.HAT, doll)
+	_stepper(rows, "Glasses", Outfit.GLASSES, doll)
 	_stepper(rows, "Above", Outfit.ABOVE, doll)
+	_stepper(rows, "Cape", Outfit.CAPE, doll)
 	_stepper(rows, "Shoes", Outfit.SHOES, doll)
 	_need_second()
 	return column.find_child("Back", true, false)

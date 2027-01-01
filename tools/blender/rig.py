@@ -9,6 +9,18 @@ ACCENT, ACCENT_LOW = "#ff0000", "#c00000"  # belly, tail, wing tips
 GLASS, GLASS_LOW = "#0000ff", "#0000b0"    # glows
 
 
+# joints of the fighter, also for what is skinned to it
+EYE = (0.15, 0.15, 1.755)
+BONES = [("hips", None, (0, 0, 0.62)), ("spine", "hips", (0, 0, 0.78)), ("chest", "spine", (0, 0, 0.92)),
+    ("head", "chest", (0, 0.03, 1.36)), ("tail1", "hips", (0, -0.40, 0.86)), ("tail2", "tail1", (0, -0.56, 1.0))]
+for s, k in (("L", -1), ("R", 1)):
+    BONES += [("upper_arm_" + s, "chest", (0.35 * k, 0.02, 1.13)), ("lower_arm_" + s, "upper_arm_" + s, (0.52 * k, 0, 0.90)),
+        ("hand_" + s, "lower_arm_" + s, (0.60 * k, 0.03, 0.62)),
+        ("upper_leg_" + s, "hips", (0.2 * k, 0, 0.55)), ("lower_leg_" + s, "upper_leg_" + s, (0.21 * k, 0.03, 0.34)),
+        ("foot_" + s, "lower_leg_" + s, (0.22 * k, 0, 0.10))]
+BONES += [("lids", "head", (0, EYE[1], EYE[2])), ("jaw", "head", (0, 0.12, 1.53))]
+
+
 def _object(verts, faces):
     me = bpy.data.meshes.new("m"); me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
     o = bpy.data.objects.new("m", me); bpy.context.collection.objects.link(o)

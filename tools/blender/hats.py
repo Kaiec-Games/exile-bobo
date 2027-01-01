@@ -76,12 +76,39 @@ def witch():
         soft((0.13, 0.035, 0.1), at(0, 0.272, 0.088), (TILT[0] + 0.25, 0, 0), color=BRASS, color2=BRASS_LOW, bevel=0.012),
         soft((0.07, 0.035, 0.045), at(0, 0.282, 0.088), (TILT[0] + 0.25, 0, 0), color=INK, bevel=0.006)]
 
-for i, make in enumerate((steel, captain, bandana, pilot, pot, horns, crest, straw, top, crown, witch)):
-    reset()
-    o = join("hat", make(), auto_smooth=50)
+def unicorn():
+    foot, tip = Vector((0, 0.09, 1.84)), Vector((0, 0.37, 2.36))
+    along = (tip - foot).normalized(); side = Vector((1, 0, 0)); up = along.cross(side)
+    r = lambda t: 0.082 * (1 - t) + 0.006
+    turns = [0.05 + 0.87 * i / 48 for i in range(49)]
+    wind = [foot.lerp(tip, t) + (side * math.cos(t * 30) + up * math.sin(t * 30)) * r(t) * 0.93 for t in turns]
+    return [aimed(foot, tip, [(r(t) if t < 1 else 0.004, t) for t in (-0.05, 0.25, 0.5, 0.75, 1.0)], seg=14, color="#fffaf0", color2="#ffd9ec"),
+        tube(wind, 0, 6, color="#ffe08a", color2="#f2a5cf", radii=[0.010 + 0.016 * (1 - t) for t in turns])]
+def devil():
+    return [tube([(0.13 * k, 0.0, 1.79), (0.215 * k, 0.005, 1.875), (0.285 * k, 0.01, 1.965), (0.305 * k, 0.02, 2.07), (0.275 * k, 0.035, 2.19)], 0, 12,
+        color="#ff4a3d", color2="#a81c2c", radii=[0.088, 0.085, 0.068, 0.042, 0.006]) for k in (-1, 1)]
+
+def on_head(path, parts):
+    o = join("hat", parts, auto_smooth=50)
     occlude(o, rays=24, reach=0.25, strength=0.7, ground=False)
     for v in o.data.vertices: v.co -= JOINT
-    export([o], "assets/actors/hat_%d.glb" % i)
+    export([o], path)
+
+for i, make in enumerate((steel, captain, bandana, pilot, pot, horns, crest, straw, top, crown, witch, unicorn, devil)):
+    reset()
+    on_head("assets/actors/hat_%d.glb" % i, make())
+
+# ---- in front of the eyes, moves with the head like a hat ----
+def rim(k, r, thick, color, low): return ring(r, thick, (0.162 * k, 0.272, 1.757), "y", seg=24, side=7, color=color, color2=low)
+def monocle():
+    path = [Vector(p) for p in ((0.295, 0.268, 1.73), (0.325, 0.25, 1.66), (0.325, 0.23, 1.58), (0.305, 0.215, 1.50), (0.275, 0.225, 1.43), (0.25, 0.25, 1.37))]
+    return [rim(1, 0.128, 0.021, BRASS, BRASS_LOW)] + [ball(0.019, tuple(path[int(q)].lerp(path[min(int(q) + 1, 5)], q % 1)), color=BRASS, color2=BRASS_LOW, detail=1) for q in (i * 5 / 11 for i in range(12))]
+def glasses():
+    p = [rim(k, 0.122, 0.02, INK, INK) for k in (-1, 1)] + [tube([(-0.055, 0.277, 1.805), (0, 0.296, 1.825), (0.055, 0.277, 1.805)], 0.017, 7, color=INK)]
+    return p + [tube([(0.282 * k, 0.268, 1.775), (0.293 * k, 0.17, 1.78), (0.272 * k, 0.03, 1.785), (0.235 * k, -0.08, 1.755)], 0.016, 6, color=INK) for k in (-1, 1)]
+for name, make in (("monocle", monocle), ("glasses", glasses)):
+    reset()
+    on_head("assets/actors/%s.glb" % name, make())
 
 # ---- above the head, origin in its middle ----
 def star(at, r, turn):

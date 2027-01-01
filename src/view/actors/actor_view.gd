@@ -9,10 +9,13 @@ const AURA := preload("res://src/view/shaders/aura.gdshader")
 const BLOB := preload("res://src/view/shaders/blob.gdshader")
 const HATS := [preload("res://assets/actors/hat_0.glb"), preload("res://assets/actors/hat_1.glb"), preload("res://assets/actors/hat_2.glb"), preload("res://assets/actors/hat_3.glb"),
 	preload("res://assets/actors/hat_4.glb"), preload("res://assets/actors/hat_5.glb"), preload("res://assets/actors/hat_6.glb"), preload("res://assets/actors/hat_7.glb"),
-	preload("res://assets/actors/hat_8.glb"), preload("res://assets/actors/hat_9.glb"), preload("res://assets/actors/hat_10.glb")]
+	preload("res://assets/actors/hat_8.glb"), preload("res://assets/actors/hat_9.glb"), preload("res://assets/actors/hat_10.glb"), preload("res://assets/actors/hat_11.glb"),
+	preload("res://assets/actors/hat_12.glb")]
 const ABOVES := [preload("res://assets/actors/halo.glb"), preload("res://assets/actors/stars.glb")]
+const GLASSES := [preload("res://assets/actors/monocle.glb"), preload("res://assets/actors/glasses.glb")]
+const CAPE := preload("res://assets/actors/cape.glb") # has the joints of the fighter
 const SHOE := preload("res://assets/actors/shoe.glb")
-const HAT_TOPS := [0.0, 0.0, 0.05, 0.0, 0.0, 0.05, 0.1, 0.2, 0.03, 0.27, 0.1, 0.5] # room between head and what floats above
+const HAT_TOPS := [0.0, 0.0, 0.05, 0.0, 0.0, 0.05, 0.1, 0.2, 0.03, 0.27, 0.1, 0.5, 0.2, 0.05] # room between head and what floats above
 const WEAPONS := [preload("res://assets/actors/hook.glb"), preload("res://assets/actors/rattler.glb"), preload("res://assets/actors/horn.glb"), preload("res://assets/actors/glass.glb"),
 	preload("res://assets/actors/bomb.glb")]
 ## Barrel tip and left-hand grip in weapon space, as modelled by tools/blender/weapons.py.
@@ -101,6 +104,8 @@ var _probe := SphereShape3D.new()
 var _hidden := false
 var _hat: MeshInstance3D
 var _above: MeshInstance3D
+var _glasses: MeshInstance3D
+var _cape: MeshInstance3D
 var _shoes: Array[MeshInstance3D] = []
 var _lift_above := 0.0
 var _aura: MeshInstance3D    # only while it glows
@@ -123,7 +128,7 @@ func setup(actor_id: int) -> void:
 	_mesh.material_override = _body_mat
 	# the bent and fallen poses reach outside the rest box
 	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.6, -1.4), Vector3(2.8, 3.2, 2.8))
-	for i in 4:
+	for i in 5:
 		var m := MeshInstance3D.new()
 		m.material_override = Look.solid()
 		_model.add_child(m)
@@ -131,8 +136,16 @@ func setup(actor_id: int) -> void:
 			_hat = m
 		elif i == 1:
 			_above = m
+		elif i == 2:
+			_glasses = m
 		else:
 			_shoes.append(m)
+	_cape = MeshInstance3D.new()
+	_cape.material_override = Look.solid()
+	_cape.custom_aabb = _mesh.custom_aabb
+	_mesh.get_parent().add_child(_cape)
+	_cape.skin = _mesh.skin
+	_cape.skeleton = _cape.get_path_to(_skeleton)
 	_weapon_mat = ShaderMaterial.new()
 	_weapon_mat.shader = SHADER
 	_weapon_mat.set_shader_parameter("lamp", Look.FOAM)
@@ -172,6 +185,8 @@ func dress(o: Array) -> void:
 	_glow(o[Outfit.PATTERN] == Outfit.GLOW, colour.lerp(second, 0.3))
 	_hat.mesh = _part(HATS[o[Outfit.HAT] - 1]) if o[Outfit.HAT] > 0 else null
 	_above.mesh = _part(ABOVES[o[Outfit.ABOVE] - 1]) if o[Outfit.ABOVE] > 0 else null
+	_glasses.mesh = _part(GLASSES[o[Outfit.GLASSES] - 1]) if o[Outfit.GLASSES] > 0 else null
+	_cape.mesh = _part(CAPE) if o[Outfit.CAPE] > 0 else null
 	_lift_above = HAT_TOPS[o[Outfit.HAT]]
 	for s in _shoes:
 		s.mesh = _part(SHOE) if o[Outfit.SHOES] > 0 else null
@@ -228,7 +243,7 @@ func apply_quality() -> void:
 	var shadows: bool = Quality.now.shadows > 0
 	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh.cast_shadow = cast
-	for m: MeshInstance3D in [_hat, _above] + _shoes:
+	for m: MeshInstance3D in [_hat, _above, _glasses, _cape] + _shoes:
 		m.cast_shadow = cast
 	for w in _weapons:
 		w.cast_shadow = cast
@@ -695,6 +710,7 @@ func _pose_arms(dt: float, run: float, walk: float, breath: float, limp: float, 
 func _apply() -> void:
 	# a chick wears a hat that is far too big for it
 	_hat.transform = Transform3D(Basis(_g[B.HEAD]).scaled_local(Vector3.ONE * (1.65 if _size < 1.0 else 1.0)), _p[B.HEAD] - _g[B.HEAD] * Vector3(0, 0.1 if _size < 1.0 else 0.0, 0))
+	_glasses.transform = _hat.transform
 	if _above.mesh:
 		var over := Vector3(0, 0.84 + _lift_above + sin(_time * 2.2 + id) * 0.02, 0) * (1.4 if _size < 1.0 else 1.0)
 		_above.transform = Transform3D(Basis(_g[B.HEAD] * _q(Vector3.UP, _time * 1.6)), _p[B.HEAD] + _g[B.HEAD] * over)

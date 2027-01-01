@@ -27,7 +27,7 @@ func shot(n: String) -> void:
 	RenderingServer.force_draw()
 	if out: root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, who, n])
 
-const LOOKS := [[4, 1, 6, 6, 1, 1], [13, 2, 4, 9, 2, 0]]
+const LOOKS := [[4, 1, 6, 12, 1, 1, 1, 1], [13, 2, 4, 9, 2, 0, 2, 0]]
 
 func press(name_: String) -> void:
 	var b := m.menus.find_child(name_, true, false) as Button
