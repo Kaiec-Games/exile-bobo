@@ -13,8 +13,19 @@ static func title(id: int) -> String:
 	var n: String = Prefs.value_of(id, "name", "")
 	return n if n.strip_edges() != "" else TranslationServer.translate("Player %d") % id
 
+## The glowing pattern is for those who win more than this share of their matches. Below it is gone, and back again above.
+const GLOW_PERCENT := 70
+const GLOW_MATCHES := 5        # at least, or a single lucky win would do
+
+static func glows(id := current()) -> bool:
+	var n: int = Prefs.value_of(id, "matches", 0)
+	return n >= GLOW_MATCHES and Prefs.value_of(id, "wins", 0) * 100 > n * GLOW_PERCENT
+
 static func outfit(id := current()) -> Array:
-	return Outfit.clean(Prefs.value_of(id, "outfit", Outfit.DEFAULT))
+	var o := Outfit.clean(Prefs.value_of(id, "outfit", Outfit.DEFAULT))
+	if o[Outfit.PATTERN] == Outfit.GLOW and not glows(id):
+		o[Outfit.PATTERN] = 0
+	return o
 
 static func choose(id: int) -> void:
 	Prefs.use(id)

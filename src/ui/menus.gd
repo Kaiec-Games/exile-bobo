@@ -36,6 +36,7 @@ var tab := 0
 var license := 0
 var pad_page := false      # buttons page: controller instead of keyboard
 var _then := Callable()    # who page: what starts once somebody was chosen
+var _tried := false        # the glowing pattern is only looked at, not earned
 var _sure := false         # the profile is deleted when pressed once more
 var _asking := ""          # the action that waits for its new button
 var _root := "home"        # where Back ends up: home, pause or result
@@ -403,10 +404,17 @@ func _profile() -> Control:
 	doll.custom_minimum_size = Vector2(380, 400)
 	left.add_child(doll)
 	doll.wear(Profiles.outfit())
+	_tried = false
+	var why := _label("", 16, UiTheme.MUTED)
+	why.name = "Why"
+	why.custom_minimum_size = Vector2(380, 44)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(why)
 	var below := _box(false, 10)
 	left.add_child(below)
 	var dice := _button(below, tr("Random"), func():
-		_put_outfit(Outfit.random())
+		_put_outfit(Outfit.random(Profiles.glows()))
 		_build()
 		(_body.find_child("Random", true, false) as Control).grab_focus(Bindings.device != "pad"), "PlainButton", 20, Vector2(0, 50))
 	dice.name = "Random"
@@ -438,8 +446,14 @@ func _put_outfit(o: Array) -> void:
 
 func _wear(slot: int, v: int, doll: Doll) -> void:
 	var o := Profiles.outfit()
-	o[slot] = v
-	_put_outfit(o)
+	if slot == Outfit.PATTERN:
+		_tried = v == Outfit.GLOW and not Profiles.glows()
+		(_body.find_child("Why", true, false) as Label).text = tr("For everyone who wins more than %d %% of at least %d matches. So far: %d of %d") % [Profiles.GLOW_PERCENT, Profiles.GLOW_MATCHES, Prefs.value("wins", 0), Prefs.value("matches", 0)] if _tried else ""
+	if slot != Outfit.PATTERN or not _tried:
+		o[slot] = v
+		_put_outfit(o)
+	if _tried:
+		o[Outfit.PATTERN] = Outfit.GLOW
 	doll.wear(o)
 	_need_second()
 
@@ -447,7 +461,7 @@ func _wear(slot: int, v: int, doll: Doll) -> void:
 func _need_second() -> void:
 	var row := _body.find_child("swatches_%d" % Outfit.SECOND, true, false) as Control
 	if row:
-		row.get_parent().modulate.a = 1.0 if Profiles.outfit()[Outfit.PATTERN] > 0 else 0.35
+		row.get_parent().modulate.a = 1.0 if _tried or Profiles.outfit()[Outfit.PATTERN] > 0 else 0.35
 
 func _swatches(to: Node, label: String, slot: int, doll: Doll) -> void:
 	var row := _short_row(to, label)
@@ -488,9 +502,10 @@ func _stepper(to: Node, label: String, slot: int, doll: Doll) -> void:
 	now.name = "now_%d" % slot
 	for way: int in [-1, 1]:
 		var b := _button(row, "<" if way < 0 else ">", func():
-			var v := posmod(Profiles.outfit()[slot] + way, names.size())
+			var v := posmod((Outfit.GLOW if _tried and slot == Outfit.PATTERN else Profiles.outfit()[slot]) + way, names.size())
 			now.text = tr(names[v])
-			_wear(slot, v, doll), "PlainButton", 24, Vector2(70, 48))
+			_wear(slot, v, doll)
+			now.modulate.a = 0.5 if _tried and slot == Outfit.PATTERN else 1.0, "PlainButton", 24, Vector2(70, 48))
 		b.name = "step_%d_%d" % [slot, way]
 		if way < 0:
 			now.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -46,6 +46,16 @@ func go() -> void:
 	Profiles.remove(1)
 	check("the last one stays", Profiles.list() == [1] and Profiles.title(1) == "Kai")
 	check("the number is free again, without leftovers", Profiles.add() == 2 and Menus.setting("mouse") == 1.0)
+	# the glowing pattern
+	Prefs.put("outfit", [4, 1, Outfit.GLOW, 2, 0, 0])
+	var got := []
+	for q in [[1, 1], [4, 4], [3, 5], [4, 5], [7, 10], [8, 11], [8, 12], [9, 12]]: # won, played
+		Prefs.put("wins", q[0])
+		Prefs.put("matches", q[1])
+		got.append(Profiles.outfit()[Outfit.PATTERN] == Outfit.GLOW)
+	check("glows above 70 %% of at least 5 matches, gone below, back above: %s" % [got], got == [false, false, false, true, false, true, false, true])
+	var luck := range(400).map(func(_i): return Outfit.random()[Outfit.PATTERN])
+	check("chance never gives it to others", luck.max() == Outfit.GLOW - 1 and luck.min() == 0)
 	# outfits
 	check("nonsense becomes the usual look", Outfit.clean("x") == Outfit.DEFAULT and Outfit.clean([99, -1, "a", null, 2.5]) == Outfit.DEFAULT and Outfit.clean([5]).slice(1) == Outfit.DEFAULT.slice(1))
 	for n in 9:

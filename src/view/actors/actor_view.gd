@@ -5,6 +5,7 @@ extends Node3D
 
 const FIGHTER := preload("res://assets/actors/fighter.glb")
 const SHADER := preload("res://src/view/shaders/fighter.gdshader")
+const AURA := preload("res://src/view/shaders/aura.gdshader")
 const BLOB := preload("res://src/view/shaders/blob.gdshader")
 const HATS := [preload("res://assets/actors/hat_0.glb"), preload("res://assets/actors/hat_1.glb"), preload("res://assets/actors/hat_2.glb"), preload("res://assets/actors/hat_3.glb"),
 	preload("res://assets/actors/hat_4.glb"), preload("res://assets/actors/hat_5.glb"), preload("res://assets/actors/hat_6.glb"), preload("res://assets/actors/hat_7.glb"),
@@ -101,6 +102,7 @@ var _hat: MeshInstance3D
 var _above: MeshInstance3D
 var _shoes: Array[MeshInstance3D] = []
 var _lift_above := 0.0
+var _aura: MeshInstance3D    # only while it glows
 var _beak := 0.0             # how far it is open
 var _blink := 1.0            # seconds until the next one
 
@@ -166,6 +168,7 @@ func dress(o: Array) -> void:
 	_body_mat.set_shader_parameter("second", second)
 	_body_mat.set_shader_parameter("accent", second if belly else colour.lerp(Look.CLOTH, 0.82))
 	_body_mat.set_shader_parameter("pattern", o[Outfit.PATTERN])
+	_glow(o[Outfit.PATTERN] == Outfit.GLOW, colour.lerp(second, 0.3))
 	_hat.mesh = _part(HATS[o[Outfit.HAT] - 1]) if o[Outfit.HAT] > 0 else null
 	_above.mesh = _part(ABOVES[o[Outfit.ABOVE] - 1]) if o[Outfit.ABOVE] > 0 else null
 	_lift_above = HAT_TOPS[o[Outfit.HAT]]
@@ -173,6 +176,22 @@ func dress(o: Array) -> void:
 		s.mesh = _part(SHOE) if o[Outfit.SHOES] > 0 else null
 	for b: int in [B.FOOT_L, B.FOOT_R]: # the shoes are not made for toes
 		_skeleton.set_bone_pose_scale(_index[b], Vector3.ONE * (0.01 if o[Outfit.SHOES] > 0 else 1.0))
+
+func _glow(on: bool, colour: Color) -> void:
+	if on and _aura == null:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(3.4, 3.4)
+		_aura = MeshInstance3D.new()
+		_aura.mesh = quad
+		_aura.material_override = ShaderMaterial.new()
+		(_aura.material_override as ShaderMaterial).shader = AURA
+		_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_aura.custom_aabb = AABB(Vector3.ONE * -1.8, Vector3.ONE * 3.6) # it turns towards the camera
+		_aura.position.y = 0.95
+		_model.add_child(_aura)
+	if _aura:
+		_aura.visible = on
+		(_aura.material_override as ShaderMaterial).set_shader_parameter("tint", colour.lightened(0.3))
 
 static func _part(scene: PackedScene) -> Mesh:
 	var n: Node = scene.instantiate()

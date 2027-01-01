@@ -8,7 +8,8 @@ const COLOURS := [
 	["Orange", Color("ff7a45")], ["Yellow", Color("ffc93c")], ["Red", Color("e8443f")], ["Pink", Color("ff7cc4")], ["Purple", Color("9a55e6")],
 	["Dark blue", Color("2f4aa8")], ["Blue", Color("33a8e8")], ["Turquoise", Color("2cc6b4")], ["Poison green", Color("b2f22a")], ["Green", Color("6cc84a")],
 	["Dark green", Color("2b7a45")], ["Red brown", Color("9a4a30")], ["White", Color("f6f3ea")], ["Black", Color("30344a")]]
-const PATTERNS := ["One colour", "Belly", "Halves", "Trousers", "Stripes", "Spots", "Flowers"] # also the numbers in fighter.gdshader
+const PATTERNS := ["One colour", "Belly", "Halves", "Trousers", "Stripes", "Spots", "Flowers", "Glowing"] # also the numbers in fighter.gdshader
+const GLOW := 7              # has to be earned, see Profiles.glows
 const HATS := ["Without", "Steel helmet", "Captain's cap", "Headscarf", "Pilot's cap", "Cooking pot", "Viking helmet", "Feathers", "Straw hat", "Top hat", "Crown", "Witch hat"]
 const ABOVES := ["Without", "Halo", "Stars"]
 const SHOE_NAMES := ["Without", "Big shoes"]
@@ -37,8 +38,11 @@ static func cast(people: Array, total: int) -> Array:
 			out.append([q[0], 12, 0, q[1], 0, 0])
 	return out
 
-static func random() -> Array:
-	return LISTS.map(func(l: Array) -> int: return randi() % l.size())
+static func random(glow := false) -> Array:
+	var o := LISTS.map(func(l: Array) -> int: return randi() % l.size())
+	if not glow:
+		o[PATTERN] = randi() % GLOW
+	return o
 
 static func of(id: int) -> Array:
 	return worn[id] if id < worn.size() else [BOTS[id % BOTS.size()][0], 12, 0, BOTS[id % BOTS.size()][1], 0, 0]

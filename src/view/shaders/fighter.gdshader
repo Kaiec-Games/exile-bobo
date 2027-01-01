@@ -48,7 +48,13 @@ float painted(vec3 p, out float middle) {
 		middle = edge(0.1 - r);
 		return edge(0.27 + 0.12 * cos(atan(d.y, d.x) * 5.0 + turn) - r);
 	}
+	if (pattern == 7) return 0.5 + 0.5 * sin(p.y * 6.0 + p.x * 2.0 + p.z * 2.0 - TIME * 1.2); // glowing: slow waves
 	return 0.0;
+}
+
+// The same hue at full strength; even black gives some light.
+vec3 neon(vec3 c) {
+	return c / max(max(c.r, max(c.g, c.b)), 0.3);
 }
 
 void fragment() {
@@ -63,8 +69,10 @@ void fragment() {
 		coat = mix(coat, second, painted(vec3(UV, UV2.x), middle));
 		coat = mix(coat, vec3(1.0, 0.82, 0.25), middle);
 	}
+	float shine = pattern == 7 ? 1.0 : 0.0;
+	coat = mix(coat, neon(coat), shine);
 	vec3 base = mix(c, coat * c.g, is_suit);
-	base = mix(base, accent * c.r, is_accent);
+	base = mix(base, mix(accent, mix(neon(suit), vec3(1.0), 0.45), shine) * c.r, is_accent);
 	base = mix(base, mix(vec3(0.13, 0.16, 0.24), lamp * 0.4, glow), is_glass);
 	float ao = max(mix(0.45, 1.0, COLOR.a), is_glass);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -77,6 +85,7 @@ void fragment() {
 	// hot middle, coloured edge
 	float core = facing * facing * facing;
 	e += mix(lamp, vec3(1.0, 0.95, 0.75), core * 0.45) * is_glass * glow * (0.72 + 0.4 * core);
+	e += albedo_of(base) * shine * (is_suit * (0.55 + 0.45 * facing) + is_accent * 0.7);
 	EMISSION = e + vec3(1.0, 0.85, 0.7) * flash * 0.4;
 }
 
