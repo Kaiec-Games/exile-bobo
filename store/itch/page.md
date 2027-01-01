@@ -7,7 +7,7 @@ Files are uploaded with `./itch.sh`, see `AGENTS.md`. Everything below is set by
 - Short description: Be the last dodo on a sinking island. Guard your egg.
 - Classification: Games. Kind of project: HTML. Pricing: $0 or donate
 - Upload `html5`: "This file will be played in the browser". Others: tick their system
-- Embed: 1280 x 720, fullscreen button on, mobile friendly on (landscape), SharedArrayBuffer off
+- Embed: 1280 x 720, fullscreen button on, mobile friendly on (orientation default, which means landscape for this size), SharedArrayBuffer off
 - Genre: Action. Tags: third-person-shooter, singleplayer, multiplayer, 3d, low-poly, birds
 - Generative AI: yes, for graphics, sound, text and code
 - Visibility: restricted with a password until release
