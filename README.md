@@ -17,7 +17,7 @@ Open the folder in Godot 4.7 and press F5, or run `godot --path .`
 | 1-5 or mouse wheel, R | weapon, reload |
 | Esc, F11 | pause, full screen |
 
-Controllers work too. Every key and button can be changed under Settings > Controls, where there are also presets for keyboard and controller and button names for Switch, Xbox and PlayStation.
+Controllers work too. Every key and button can be changed under Settings > Controls, where there are also presets for keyboard and controller and button names for Switch, Xbox and PlayStation. On touch screens the stick and all buttons can be moved and the sides swapped.
 
 ### Playing together
 Up to eight devices in the same Wi-Fi or local network, in any mix of computers, Steam Decks and Android phones: one opens a game under "Play together" > "Local network", the others see it there and join. The host chooses whether computer opponents fill up the island. All need the same version. No internet, no account.

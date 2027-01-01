@@ -51,7 +51,7 @@ func _draw() -> void:
 	var free := _id == "free"
 	p.panel(Rect2(4, 4, 612, 78), Color(UiTheme.PANEL_TOP.lerp(Look.LOOT.health, _shine * 0.7), 0.93), Color(UiTheme.PANEL_LOW.lerp(Look.LOOT.health, _shine * 0.5), 0.95), 16, 9, 4)
 	p.flush(self)
-	var line: String = tr(TEXTS[_id][2 if fingers else 1])
+	var line: String = tr("Right thumb: move, left thumb: look around" if fingers and _id == "walk" and TouchPlaces.left() else TEXTS[_id][2 if fingers else 1])
 	if not fingers:
 		# without a button of its own a weapon is reached with next and previous
 		var own := Bindings.code(Bindings.device, _id) != 0 if _id in Bindings.WEAPONS else false

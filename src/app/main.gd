@@ -48,6 +48,12 @@ func _ready() -> void:
 		if not on and Bindings.device == "pad" and id == Bindings.pad_id:
 			pause())
 	Bindings.menu_buttons()
+	Bindings.ask_steam()
+	var often := Timer.new()
+	often.wait_time = 2.0
+	often.autostart = true
+	often.timeout.connect(Bindings.ask_steam)
+	add_child(often)
 	add_child(input)
 	add_child(governor)
 	governor.level_changed.connect(_apply_graphics)
@@ -530,6 +536,8 @@ func _apply_graphics() -> void:
 
 func _setting(key: String) -> void:
 	match key:
+		"touch_places", "touch_side":
+			_arrange()
 		"outfit":
 			_dress()
 		"graphics":

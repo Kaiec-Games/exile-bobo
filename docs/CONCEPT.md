@@ -68,7 +68,9 @@ It comes from what happens: eggs rolling away, bombs going off at the wrong mome
 ## Moving
 Walking, running (forwards only; not while shooting, aiming or carrying), ducking (half speed, lower, more exact), jumping. Under something low a dodo stays down.
 
-On a controller running lasts until the stick is let go, ducking until the button is pressed again. The preset "Builder" has a building mode: triggers and left shoulder then place wall, ramp and floor.
+On a controller running lasts until the stick is let go, ducking until the button is pressed again. The preset "Builder" has a building mode: triggers and right shoulder then place wall, ramp and floor.
+
+With fingers every button and the stick can be dragged elsewhere, and the side for looking around can be swapped (Settings > Controls > Touch controls). The stick stays on the other side. A button on the side for looking also looks while it is held.
 
 Falling hurts after about two storeys and a jump (8 m) and is deadly from six (18 m), whatever the armor. Water breaks the fall.
 

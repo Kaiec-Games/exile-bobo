@@ -44,12 +44,14 @@ const DE := {
 	"Show frame rate": "Bildrate anzeigen", "Off": "Aus", "On": "An",
 	"Effects volume": "Geräusche", "Music volume": "Musik",
 	"Loading": "Lädt …", "Look speed": "Umsehen: Tempo", "Turn the device sideways": "Bitte das Gerät quer halten", "Tap here or turn the device sideways": "Hier tippen oder das Gerät quer halten",
-	"Left thumb: move": "Linker Daumen: gehen", "Right thumb: look around": "Rechter Daumen: umsehen", "Tap a weapon to choose it": "Waffe antippen: wählen",
+	"Right thumb: move": "Rechter Daumen: gehen", "Left thumb: look around": "Linker Daumen: umsehen", "Left thumb: move": "Linker Daumen: gehen", "Right thumb: look around": "Rechter Daumen: umsehen", "Tap a weapon to choose it": "Waffe antippen: wählen",
 	"Mouse speed": "Mausempfindlichkeit", "Invert vertical look": "Blick vertikal umkehren",
 	"Opponents": "Gegner", "Easy": "Leicht", "Normal": "Normal", "Hard": "Schwer",
 	"Language": "Sprache", "Automatic": "Automatisch",
 	"Opponent strength counts from the next match.": "Die Gegnerstärke gilt ab der nächsten Runde.",
 	# buttons and keys
+	"Touch controls": "Touch-Steuerung", "Arrange": "Anordnen", "Swap sides": "Seiten tauschen",
+	"Drag the stick and the buttons. On the bright side you can look around while holding a button.": "Stick und Knöpfe verschieben. Auf der hellen Seite kannst du dich umsehen, während du einen Knopf hältst.",
 	"Buttons and keys": "Tasten und Knöpfe", "Change": "Ändern", "Keyboard and mouse": "Tastatur und Maus", "Controller": "Controller", "Preset": "Vorlage",
 	"Standard": "Standard", "Builder": "Baumeister", "Direct": "Direkt", "Own": "Eigene",
 	"Forward": "Vorwärts", "Backward": "Rückwärts", "Left": "Links", "Right": "Rechts", "Previous weapon": "Vorige Waffe", "Next weapon": "Nächste Waffe",
@@ -80,6 +82,7 @@ const DE := {
 	# practice island
 	"Practice": "Üben", "End practice": "Üben beenden", "{skip}: skip": "{skip}: weiter", "Tap: skip": "Antippen: weiter",
 	"Walk to the ring": "Geh zum Ring", "{move}: move. {look}: look around": "{move}: gehen. {look}: umsehen",
+	"Right thumb: move, left thumb: look around": "Rechter Daumen: gehen, linker Daumen: umsehen",
 	"Left thumb: move, right thumb: look around": "Linker Daumen: gehen, rechter Daumen: umsehen",
 	"Run to the next ring": "Renn zum nächsten Ring", "{run} while you walk forwards": "{run}, während du vorwärts gehst",
 	"Tap the double arrow, then walk forwards": "Doppelpfeil antippen, dann vorwärts gehen",

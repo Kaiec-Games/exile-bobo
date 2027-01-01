@@ -3,7 +3,7 @@ extends SceneTree
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
 ## With --deck as on a Steam Deck. Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
-const PAGES := ["home", "who", "profile", "lan", "lobby", "ask", "code", "codelobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
+const PAGES := ["home", "who", "profile", "lan", "lobby", "ask", "code", "codelobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "touch", "settings2t", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
 
 var fails := 0
@@ -120,8 +120,9 @@ func menus() -> void:
 				far.people.append({"name": "WWWWWWWWWWWWWWWW"})
 				lan.finder.games[i] = {"name": "WWWWWWWWWWWWWWWW", "address": "192.168.100.100", "port": 1, "people": i, "most": 8, "busy": i == 0, "proto": Lan.PROTO + int(i == 2), "age": 0.0}
 			for p in PAGES:
+				Device.touch = p in ["touch", "settings2t"]
 				if p.begins_with("settings"):
-					m.tab = int(p.right(1))
+					m.tab = int(p[8])
 					m.open("settings")
 				elif p.begins_with("buttons"):
 					m.pad_page = p.ends_with("1")

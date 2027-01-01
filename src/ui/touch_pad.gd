@@ -1,7 +1,7 @@
 class_name TouchPad
 extends Control
-## Controls for fingers, made of ordinary parts that know nothing of each other: the joystick of the engine at the left,
-## an area for looking at the right, and buttons. Every part follows one finger, from touching it to letting go.
+## Controls for fingers, made of ordinary parts that know nothing of each other: the joystick of the engine on one side,
+## an area for looking on the other, and buttons. TouchPlaces knows where they are. Every part follows one finger, from touching it to letting go.
 ## Only collects what the fingers do; PlayerInput turns it into a Command.
 
 signal looked(by: Vector2)         # interface units
@@ -16,17 +16,9 @@ signal pause
 signal other(way: int)
 
 const BUILDS := {"wall": Rules.Kind.WALL, "ramp": Rules.Kind.RAMP, "deck": Rules.Kind.DECK}
-## name -> [distance from the bottom right corner, radius]; pause counts from the top right, egg from the
-## bottom left: far from everything that is pressed in a fight
-const BUTTONS := {
-	"fire": [Vector2(129, 235), 64.0], "jump": [Vector2(79, 90), 48.0], "aim": [Vector2(265, 218), 42.0], "reload": [Vector2(236, 322), 34.0],
-	"ramp": [Vector2(194, 78), 48.0], "wall": [Vector2(304, 78), 48.0], "deck": [Vector2(414, 78), 48.0], "egg": [Vector2(74, 372), 40.0],
-	"duck": [Vector2(362, 192), 36.0], "run": [Vector2(448, 246), 36.0], "pause": [Vector2(232, 44), 26.0]}
 const WATCH := {"prev": -1, "next": 1} # beside the name of the one who is watched
-const LOOKS := ["fire", "aim", "jump"] # the thumb may look on while it holds these
 const STICK_SIZE := 180.0
-const STICK_PLACE := Vector2(165, 165) # resting place, from the bottom left corner
-const STICK_AREA := Vector2(0.4, 0.62) # share of the screen in which the thumb may land
+const STICK_HEIGHT := 0.62     # share of the screen in which the thumb may land, more if the stick rests higher
 const ACTIONS := ["touch_left", "touch_right", "touch_forward", "touch_back"]
 
 ## A part of the screen that belongs to the first finger that lands on it.
@@ -98,7 +90,7 @@ func _init() -> void:
 	add_child(_slots)
 	_slots.reach = func(at: Vector2) -> bool: return slot_at.is_valid() and slot_at.call(at) >= 0
 	_slots.pressed.connect(func(at: Vector2): weapon.emit(slot_at.call(at)))
-	for b: String in BUTTONS.keys() + WATCH.keys():
+	for b: String in TouchPlaces.USUAL.keys().filter(func(k: String) -> bool: return k != TouchPlaces.STICK) + WATCH.keys():
 		_add_button(b)
 	resized.connect(arrange.bind(Vector2.ZERO))
 	_show_parts()
@@ -136,11 +128,14 @@ func _add_button(b: String) -> void:
 	p.draw.connect(_draw_button.bind(b, p))
 	p.pressed.connect(func(_at: Vector2): _press(b))
 	p.released.connect(_release.bind(b))
-	if b in LOOKS:
-		p.dragged.connect(looked.emit)
+	p.dragged.connect(func(by: Vector2): if _looks(b): looked.emit(by))
 
 func _radius(b: String) -> float:
-	return 42.0 if WATCH.has(b) else BUTTONS[b][1]
+	return 42.0 if WATCH.has(b) else TouchPlaces.RADIUS[b]
+
+## The thumb may look on while it holds a button on the side for looking.
+func _looks(b: String) -> bool:
+	return b != "pause" and not WATCH.has(b) and _view.get_rect().has_point(centre(b))
 
 func _room(b: String) -> Vector2:
 	return Vector2.ONE * _radius(b) * 2.4 # a little larger than the picture
@@ -153,13 +148,15 @@ func _show_parts() -> void:
 
 func arrange(inset: Vector2) -> void:
 	_inset = inset if inset != Vector2.ZERO else Device.insets(get_viewport()) if is_inside_tree() else Vector2.ZERO
-	var left := Vector2(size.x * STICK_AREA.x, size.y * STICK_AREA.y)
-	_joystick.position = Vector2(0, size.y - left.y)
-	_joystick.size = left
-	if left.x > 0 and left.y > 0:
-		_joystick.initial_offset_ratio = Vector2(STICK_PLACE.x + _inset.x, left.y - STICK_PLACE.y) / left
-	_view.position = Vector2(left.x, 0)
-	_view.size = Vector2(size.x - left.x, size.y)
+	var look := TouchPlaces.view(size)
+	_view.position = look.position
+	_view.size = look.size
+	var rest := TouchPlaces.at(TouchPlaces.STICK, size, _inset)
+	var top := clampf(rest.y - STICK_SIZE * 0.6, 0.0, size.y * (1.0 - STICK_HEIGHT))
+	_joystick.position = Vector2(look.end.x if TouchPlaces.left() else 0.0, top)
+	_joystick.size = Vector2(size.x - look.size.x, size.y - top)
+	if _joystick.size.x > 0 and _joystick.size.y > 0:
+		_joystick.initial_offset_ratio = (rest - _joystick.position) / _joystick.size
 	_slots.size = size
 	for b: String in _buttons:
 		_buttons[b].size = _room(b) # again: a window without height or width takes it away
@@ -168,6 +165,7 @@ func arrange(inset: Vector2) -> void:
 
 func show_pad(on: bool) -> void:
 	visible = on
+	arrange(Vector2.ZERO) # another profile may have other places
 	release_all()
 
 ## As if every finger had been lifted.
@@ -192,10 +190,7 @@ func held(b: String) -> bool:
 func centre(b: String) -> Vector2:
 	if WATCH.has(b):
 		return Vector2(size.x * 0.5 + WATCH[b] * 250.0, size.y - 84)
-	var d: Vector2 = BUTTONS[b][0]
-	if b == "egg":
-		return Vector2(_inset.x + d.x, size.y - d.y)
-	return Vector2(size.x - _inset.y - d.x, d.y if b == "pause" else size.y - d.y)
+	return TouchPlaces.at(b, size, _inset)
 
 func _press(b: String) -> void:
 	match b:

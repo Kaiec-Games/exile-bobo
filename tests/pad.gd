@@ -70,6 +70,7 @@ func go() -> void:
 		if a != m.session.me: a.position += Vector3(0, 0, 0); a.bot = null # nobody disturbs
 	await play()
 	await menu()
+	await rows()
 	await keys()
 	print("FAILED" if fails else "ALL OK")
 	quit(fails)
@@ -167,11 +168,11 @@ func play() -> void:
 	check("the other one a ramp and does not aim", m.session.sim.grid.pieces.size() == had + 2 and not me.aiming)
 	m.input.yaw += PI * 0.5
 	await wait(0.3)
-	await tap(JOY_BUTTON_LEFT_SHOULDER)
-	await wait(0.1)
-	check("left shoulder a floor", m.session.sim.grid.pieces.size() == had + 3 and me.weapon == Rules.Weapon.RATTLER)
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
-	check("next weapon ends the building mode", not m.input.build_mode)
+	await wait(0.1)
+	check("right shoulder a floor", m.session.sim.grid.pieces.size() == had + 3 and me.weapon == Rules.Weapon.RATTLER)
+	await tap(JOY_BUTTON_LEFT_SHOULDER)
+	check("previous weapon ends the building mode", not m.input.build_mode)
 	await tap(JOY_BUTTON_DPAD_DOWN)
 	await wait(0.3)
 	check("cross down lays the egg", me.laying > 0 or me.egg != null)
@@ -218,6 +219,52 @@ func menu() -> void:
 	await press(KEY_J)
 	check("a key can be changed", Bindings.code("keys", "jump") == KEY_J * 8)
 	Bindings.use_preset("keys", "builder")
+	m.menus.open("pause")
+	m.resume()
+	await wait(0.2)
+
+## Everything on the pages made of rows is reached with the cross, one step at a time.
+func rows() -> void:
+	for q in [["buttons", 0], ["settings", 0], ["settings", 1], ["settings", 2], ["settings", 3]]:
+		m.menus.pad_page = true
+		m.menus.tab = q[1]
+		m.menus.open(q[0])
+		await wait(0.1)
+		var all: Array = m.menus.find_children("*", "Control", true, false).filter(func(c): return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree())
+		m.menus._link_rows()
+		var seen := [root.gui_get_focus_owner()]
+		for c: Control in seen: # grows
+			for side in 4:
+				var n: Control = c.find_valid_focus_neighbor(side as Side)
+				if n and n not in seen: seen.append(n)
+		check("%s %d: all %d reached" % [q[0], q[1], all.size()], seen.size() == all.size() and all.size() > 5)
+	m.menus.open("buttons")
+	Prefs.put("pad_names", "xbox")
+	Bindings.menu_buttons()
+	m.menus.open("buttons")
+	await wait(0.1)
+	(m.menus.find_child("pad_names_xbox", true, false) as Control).grab_focus()
+	await tap(JOY_BUTTON_DPAD_LEFT)
+	check("left of Xbox is Switch", root.gui_get_focus_owner().name == "pad_names_switch")
+	await tap(JOY_BUTTON_A)
+	check("chosen, and the controller stays there", Prefs.value("pad_names", "") == "switch" and root.gui_get_focus_owner().name == "pad_names_switch")
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	await tap(JOY_BUTTON_B) # says A now
+	check("PlayStation with the button that says A", Prefs.value("pad_names", "") == "playstation")
+	var list := "[slot 0]\nname=x\nVID=0x28de\ntype=steam\n[slot 1]\nname=Pro\ntype=switchpro\n[slot 2]\ntype=ps5\n"
+	check("Steam's list tells what a controller is", [0, 1, 2, 3].map(func(i): return Bindings.steam_style(list, i)) == ["", "switch", "playstation", ""])
+	Prefs.put("pad_names", "auto")
+	var f := FileAccess.open("user://pads.txt", FileAccess.WRITE)
+	f.store_string("[slot 0]\ntype=switchpro\n")
+	f.close()
+	OS.set_environment("SteamVirtualGamepadInfo", ProjectSettings.globalize_path("user://pads.txt"))
+	await wait(2.2)
+	check("noticed while running, A and B are where they say", Bindings.style() == "switch" and InputMap.action_get_events("ui_accept").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B))
+	OS.unset_environment("SteamVirtualGamepadInfo")
+	Bindings.ask_steam()
+	Prefs.put("pad_names", "switch")
+	Bindings.menu_buttons()
 	m.menus.open("pause")
 	m.resume()
 	await wait(0.2)

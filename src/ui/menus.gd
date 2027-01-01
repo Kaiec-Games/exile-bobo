@@ -15,9 +15,10 @@ signal settings_changed(key: String)
 ## Every setting and its default, stored with Prefs. scale 0 = from the graphics level, fps 0 = display, -1 = unlimited.
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
-	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
+	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "touch_side": "right", "touch_places": {}, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
 	"name": "", "way": "near", "lan_bots": false, "online": false, "lan_address": ""}
 
+const ROWS := ["settings", "buttons", "touch"] # pages made of rows, see _link_rows
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
 	["Exile Dodo", "GPL 3.0", "res://licenses/gpl3.txt"],
@@ -40,6 +41,7 @@ var _asking := ""          # the action that waits for its new button
 var _root := "home"        # where Back ends up: home, pause or result
 var _result := {}
 var _body: Control
+var _built := ""           # the page that _body shows
 
 static func setting(key: String) -> Variant:
 	return Prefs.value(key, Device.default(key, DEFAULTS[key]))
@@ -89,7 +91,7 @@ func back() -> void:
 			leave.emit()
 		"profile":
 			open("who")
-		"licenses", "buttons":
+		"licenses", "buttons", "touch":
 			open("settings")
 		_:
 			open(_root)
@@ -112,6 +114,8 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		resume.emit()
 		return
+	if visible and page in ROWS and ["ui_left", "ui_right", "ui_up", "ui_down"].any(func(a: String) -> bool: return ev.is_action_pressed(a, true)):
+		_link_rows()
 	if visible and ev.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()
@@ -124,6 +128,10 @@ func _clear() -> void:
 		_body = null
 
 func _build() -> void:
+	# a choice that builds the same page again must not move a controller back to its start
+	var had := get_viewport().gui_get_focus_owner()
+	var kept := str(had.name) if had and _body and _body.is_ancestor_of(had) and _built == page and page in ROWS else ""
+	_built = page
 	_clear()
 	_body = Control.new()
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,9 +150,43 @@ func _build() -> void:
 		"settings": first = _settings()
 		"licenses": first = _licenses()
 		"buttons": first = _buttons()
+		"touch": first = _touch()
 	queue_redraw()
+	if kept != "":
+		var same := _body.find_child(kept, true, false) as Control
+		first = same if same else first
 	if first and first.is_inside_tree():
 		first.grab_focus(Bindings.device != "pad") # with a mouse the ring shows as soon as a key is used
+
+## Left and right stay in a row, up and down go to the next one. The engine looks for whatever is nearest by itself and then
+## jumps over neighbours where rows are divided differently. Done at the moment of a step: right after building a page
+## its parts are not in their places yet.
+func _link_rows() -> void:
+	var all := _body.find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree())
+	var middle := func(c: Control) -> Vector2: return c.get_global_rect().get_center()
+	all.sort_custom(func(a: Control, b: Control) -> bool: return middle.call(a).y < middle.call(b).y)
+	var rows := []
+	for c: Control in all:
+		if rows.is_empty() or middle.call(c).y - middle.call(rows[-1][0]).y > 20.0:
+			rows.append([])
+		rows[-1].append(c)
+	for row: Array in rows:
+		row.sort_custom(func(a: Control, b: Control) -> bool: return middle.call(a).x < middle.call(b).x)
+	for i in rows.size():
+		for k in rows[i].size():
+			var c: Control = rows[i][k]
+			c.focus_neighbor_left = c.get_path_to(rows[i][maxi(k - 1, 0)])
+			c.focus_neighbor_right = c.get_path_to(rows[i][mini(k + 1, rows[i].size() - 1)])
+			c.focus_neighbor_top = c.get_path_to(_nearest(c, rows[maxi(i - 1, 0)] if i > 0 else [c]))
+			c.focus_neighbor_bottom = c.get_path_to(_nearest(c, rows[i + 1] if i + 1 < rows.size() else [c]))
+
+func _nearest(c: Control, row: Array) -> Control:
+	var x := c.get_global_rect().get_center().x
+	var best: Control = row[0]
+	for o: Control in row:
+		if absf(o.get_global_rect().get_center().x - x) < absf(best.get_global_rect().get_center().x - x):
+			best = o
+	return best
 
 ## Darkens the world behind: only the left third on the home page, everything elsewhere.
 func _draw() -> void:
@@ -811,6 +853,7 @@ func _settings() -> Control:
 	var first: Control
 	for i in TABS.size():
 		var b := UiButton.make(tr(TABS[i]), "PlainButton", 23)
+		b.name = "Tab%d" % i
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == tab
@@ -844,7 +887,9 @@ func _settings() -> Control:
 				_slider(rows, "mouse", "Mouse speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
 			_slider(rows, "stick", "Stick speed", 0.2, 3.0, 0.1, func(v): return "%.1f" % v)
 			_choice(rows, "invert_y", "Invert vertical look", [[false, tr("Off")], [true, tr("On")]])
-			_button(_row(rows, "Buttons and keys"), tr("Change"), _open_buttons, "", 21, Vector2(260, 0))
+			if Device.touch:
+				_button(_row(rows, "Touch controls"), tr("Arrange"), open.bind("touch"), "", 21, Vector2(260, 0)).name = "Arrange"
+			_button(_row(rows, "Buttons and keys"), tr("Change"), _open_buttons, "", 21, Vector2(260, 0)).name = "Change"
 		"Game":
 			_choice(rows, "bots", "Opponents", [[0, tr("Easy")], [1, tr("Normal")], [2, tr("Hard")]])
 			_choice(rows, "language", "Language", [["auto", tr("Automatic")], ["en", "English"], ["de", "Deutsch"]])
@@ -932,6 +977,38 @@ func _choose(key: String, v: Variant) -> void:
 	if key == "language":
 		apply_language()
 		_build()
+
+## ---- touch controls ----
+func _touch() -> Control:
+	var editor := TouchEditor.new()
+	_body.add_child(editor)
+	editor.changed.connect(func(): settings_changed.emit("touch_places"))
+	var bar := _box(true, 8)
+	bar.name = "Bar"
+	_body.add_child(bar)
+	var row := _box(false, 14)
+	bar.add_child(row)
+	var first := _button(row, tr("Back"), back, "PlainButton", 21, Vector2(130, 0))
+	first.name = "Back"
+	_button(row, tr("Swap sides"), func():
+		TouchPlaces.swap()
+		settings_changed.emit("touch_side")
+		editor.queue_redraw(), "PlainButton", 21, Vector2(200, 0)).name = "Swap"
+	_button(row, tr("Standard"), func():
+		TouchPlaces.reset()
+		settings_changed.emit("touch_places")
+		editor.queue_redraw(), "PlainButton", 21, Vector2(150, 0)).name = "Reset"
+	var note := _label(tr("Drag the stick and the buttons. On the bright side you can look around while holding a button."), 18)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(note)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 0)
+	bar.position.y = 76
+	bar.minimum_size_changed.connect(bar.reset_size) # the text needs less height as soon as its width is known
+	editor.bar = bar
+	return first
 
 ## ---- buttons and keys ----
 func _open_buttons() -> void:
@@ -1113,7 +1190,7 @@ func _help() -> Control:
 
 ## The touch controls with the pictures on their buttons.
 func _fingers(to: Node) -> void:
-	for t in ["Left thumb: move", "Right thumb: look around", "Tap a weapon to choose it"]:
+	for t in (["Right thumb: move", "Left thumb: look around"] if TouchPlaces.left() else ["Left thumb: move", "Right thumb: look around"]) + ["Tap a weapon to choose it"]:
 		to.add_child(_label(tr(t), 19))
 	for k in [["fire", "Shoot or strike"], ["aim", "Aim, set off bombs"], ["jump", "Jump"], ["run", "Run"], ["duck", "Duck"], ["reload", "Reload"], ["wall", "Sail (wall)"], ["ramp", "Gangway (ramp)"], ["deck", "Raft (floor)"], ["egg", "Egg: lay, pick up, put down"], ["pause", "Pause"]]:
 		var row := _box(false, 14)

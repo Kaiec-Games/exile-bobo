@@ -32,11 +32,11 @@ const PRESETS := {
 			"hook": KEY_F * 8, "rattler": KEY_1 * 8, "horn": KEY_2 * 8, "glass": KEY_3 * 8, "bomb": KEY_4 * 8, "prev": MOUSE_BUTTON_WHEEL_UP * 8 + M, "next": MOUSE_BUTTON_WHEEL_DOWN * 8 + M,
 			"wall": KEY_Z * 8, "ramp": KEY_C * 8, "deck": KEY_X * 8, "build": KEY_Q * 8, "pause": KEY_P * 8, "skip": KEY_N * 8}},
 	"pad": {
-		# the triggers and shoulder buttons build while the building mode is on
+		# the triggers and the right shoulder button build while the building mode is on
 		"builder": {"jump": JOY_BUTTON_A * 8 + B, "run": JOY_BUTTON_LEFT_STICK * 8 + B, "duck": JOY_BUTTON_RIGHT_STICK * 8 + B,
 			"fire": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "aim": JOY_AXIS_TRIGGER_LEFT * 8 + T, "reload": JOY_BUTTON_X * 8 + B, "egg": JOY_BUTTON_DPAD_DOWN * 8 + B,
 			"hook": JOY_BUTTON_Y * 8 + B, "rattler": 0, "horn": 0, "glass": 0, "bomb": 0, "prev": JOY_BUTTON_LEFT_SHOULDER * 8 + B, "next": JOY_BUTTON_RIGHT_SHOULDER * 8 + B,
-			"wall": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "ramp": JOY_AXIS_TRIGGER_LEFT * 8 + T, "deck": JOY_BUTTON_LEFT_SHOULDER * 8 + B,
+			"wall": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "ramp": JOY_AXIS_TRIGGER_LEFT * 8 + T, "deck": JOY_BUTTON_RIGHT_SHOULDER * 8 + B,
 			"build": JOY_BUTTON_B * 8 + B, "pause": JOY_BUTTON_START * 8 + B, "skip": JOY_BUTTON_BACK * 8 + B},
 		"direct": {"jump": JOY_BUTTON_A * 8 + B, "run": JOY_BUTTON_LEFT_STICK * 8 + B, "duck": JOY_BUTTON_B * 8 + B,
 			"fire": JOY_AXIS_TRIGGER_RIGHT * 8 + T, "aim": JOY_AXIS_TRIGGER_LEFT * 8 + T, "reload": JOY_BUTTON_X * 8 + B, "egg": JOY_BUTTON_DPAD_DOWN * 8 + B,
@@ -151,10 +151,42 @@ static func use(dev: String, id := 0) -> void:
 		version += 1
 
 ## ---- names ----
+## Steam shows every controller as the same one, but keeps a list of what they really are; it changes while the game runs.
+static var _steam := ""
+
+static func ask_steam() -> void:
+	var path := OS.get_environment("SteamVirtualGamepadInfo")
+	var now := FileAccess.get_file_as_string(path) if path != "" and FileAccess.file_exists(path) else ""
+	if now != _steam:
+		_steam = now
+		version += 1
+		menu_buttons()
+
+## The names for the controller in this slot of Steam's list, or "" if it says nothing of use.
+static func steam_style(list: String, slot: int) -> String:
+	var here := false
+	for line in list.split("\n"):
+		line = line.strip_edges()
+		if line.begins_with("["):
+			here = line == "[slot %d]" % slot
+		elif here and line.begins_with("type="):
+			var t := line.trim_prefix("type=")
+			if t.begins_with("switch") or t.begins_with("joycon"): return "switch"
+			if t.begins_with("ps"): return "playstation"
+			if t.begins_with("xbox"): return "xbox"
+	return ""
+
 static func style() -> String:
 	var s: String = Prefs.value("pad_names", "auto")
 	if s != "auto":
 		return s
+	s = steam_style(_steam, maxi(Input.get_connected_joypads().find(pad_id), 0))
+	if s != "":
+		return s
+	var info := Input.get_joy_info(pad_id) if pad_id in Input.get_connected_joypads() else {}
+	match str(info.get("vendor_id", "")).to_int():
+		0x057e: return "switch"
+		0x054c: return "playstation"
 	var n := Input.get_joy_name(pad_id).to_lower()
 	for w in ["nintendo", "switch", "joy-con", "joycon"]:
 		if n.contains(w):
