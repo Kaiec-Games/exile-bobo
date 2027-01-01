@@ -74,6 +74,7 @@ If only the browser version has changed, `./build.sh Web` and `./itch.sh web` ar
 
 ## Website and Google Play
 - Public page: https://kaiec-games.github.io/exile-dodo/ with the browser version under `play/`, in the repository `kaiec-games.github.io`. Downloads are the files of the latest GitHub release, under names without a version. Only when asked to: `./site.sh` after a build of all systems, then commit and push the website.
+- The page starts the game like itch.io does: in a frame with a button for full screen, on phones in full screen at once. So the game itself has no such button, only the setting.
 - Every update adds about 17 MB to the history of the website, so not for every small version.
 - If the game sends anything new anywhere, change the privacy page `exile-dodo/privacy/` in both languages and the data safety answers in `store/listing.md` first.
 - `store/listing.md` holds everything for the Play Console. Presets `Android` (APK) and `Play` (bundle) must have the same version code; raise both.

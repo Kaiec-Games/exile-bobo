@@ -303,8 +303,6 @@ func _home() -> Control:
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	version.position -= Vector2(16, 10)
 	_body.add_child(version)
-	if Device.web and Device.can_fullscreen():
-		_full_button()
 	# who plays and how well, top right
 	var won := Profiles.recent()
 	var results := "\n" + tr("Wins %d/%d, last %d: %d") % [Prefs.value("wins", 0), Prefs.value("matches", 0), won[1], won[0]] if won[1] > 0 else ""
@@ -321,25 +319,6 @@ func _home() -> Control:
 	who.offset_bottom = 24 + who.custom_minimum_size.y
 	who.set_meta("side", 1)
 	return first
-
-## Not every page around the game has a button for full screen. Bottom right, says what a press does.
-func _full_button() -> void:
-	var full := func() -> bool: return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-	var b := _button(_body, "", func(): _choose("window", "window" if full.call() else "fullscreen"), "PlainButton", 21, Vector2(200, 54))
-	b.name = "Full"
-	b.set_meta("side", 1)
-	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	b.offset_left = -228
-	b.offset_right = -28
-	b.offset_top = -98
-	b.offset_bottom = -44
-	var tell := func() -> void: b.text = tr("Window") if full.call() else tr("Full screen")
-	tell.call()
-	var often := Timer.new() # it can also be left with a key of the browser, which tells nobody
-	often.wait_time = 0.25
-	often.autostart = true
-	often.timeout.connect(tell)
-	b.add_child(often)
 
 ## ---- profiles ----
 ## With several people on this device it asks before every start who is playing.
