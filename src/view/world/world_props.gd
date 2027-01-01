@@ -51,6 +51,10 @@ func setup(island: Island) -> void:
 		_groups.append(node)
 	set_process(false)
 
+## Everything that is drawn with the shared material: no trees and bushes.
+func solid_nodes() -> Array:
+	return _groups.filter(func(n: Node) -> bool: return not SWAY.has(n.get_meta("kind")))
+
 func _material(kind: String) -> ShaderMaterial:
 	if not SWAY.has(kind):
 		return Look.solid()

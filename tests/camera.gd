@@ -58,7 +58,7 @@ func go() -> void:
 	await houses()
 	# a floor high above the island
 	var s := StaticBody3D.new()
-	s.collision_layer = Rules.L_WORLD | Rules.L_SOLID
+	s.collision_layer = Rules.L_WORLD | Rules.L_GROUND
 	var c := CollisionShape3D.new()
 	c.shape = BoxShape3D.new()
 	c.shape.size = Vector3(60, 2, 60)
@@ -73,7 +73,7 @@ func go() -> void:
 	sim.add_child(s)
 	var mid := Vector3(2, 60.1, 2)
 	await stand(mid, 0.0, -0.1)
-	check("nothing is cut in the open", not m.camera.blocked and m.builds._open == 0.0)
+	check("nothing is cut in the open", not m.camera.blocked and m.sight.open == 0.0)
 	# a narrow room, walls stand in the middle of their cells
 	for z in [-1, 0]:
 		part(Rules.Kind.WALL, 0, z, 0)
@@ -82,18 +82,25 @@ func go() -> void:
 	for v in [["room", 0.0, -0.1], ["room_up", 0.8, 0.7], ["room_down", 2.4, -0.8]]:
 		await stand(Vector3(2, 60.1, 0), v[1], v[2])
 		await shot(v[0])
-		check("%s: %.1f m away, cut %s" % [v[0], m.camera.global_position.distance_to(m.camera.focus), m.camera.blocked], m.camera.global_position.distance_to(m.camera.focus) > 2.0 and not inside(Rules.L_SOLID))
+		check("%s: %.1f m away, cut %s" % [v[0], m.camera.global_position.distance_to(m.camera.focus), m.camera.blocked], m.camera.global_position.distance_to(m.camera.focus) > 2.0 and not inside(Rules.L_GROUND))
 	await clear()
 	# under, on and behind ramps
 	for z in 3: part(Rules.Kind.RAMP, 0, -z, z * 3.0)
 	for v in [["ramp_under", Vector3(2, 60.1, -3.5), 0.0, 0.0], ["ramp_side", Vector3(-1, 60.1, 0.5), PI / 2, 0.1], ["ramp_on", Vector3(2, 64.8, -2.0), 0.0, 0.5], ["ramp_back", Vector3(2, 64.8, -2.0), PI, -0.2]]:
 		await stand(v[1], v[2], v[3])
 		await shot(v[0])
-		check("%s: %.1f m away" % [v[0], m.camera.global_position.distance_to(m.camera.focus)], m.camera.global_position.distance_to(m.camera.focus) > 1.8 and not inside(Rules.L_SOLID))
-		if v[0] == "ramp_side": check("the posts below a ramp are cut", m.builds._open == 1.0)
+		check("%s: %.1f m away" % [v[0], m.camera.global_position.distance_to(m.camera.focus)], m.camera.global_position.distance_to(m.camera.focus) > 1.8 and not inside(Rules.L_GROUND))
+		if v[0] == "ramp_side": check("the posts below a ramp are cut", m.sight.open == 1.0)
+	await clear()
+	# the back right at a built wall, straight and at an angle
+	part(Rules.Kind.WALL, 0, 0, 0)
+	for v in [["back", 0.0, 0.0], ["back_angle", 0.5, -0.3], ["back_up", -0.4, 0.5]]:
+		await stand(Vector3(2, 60.1, 1.4), v[1], v[2])
+		await shot(v[0])
+		check("%s at a wall: %.1f m away, cut %.0f" % [v[0], m.camera.global_position.distance_to(m.camera.focus), m.sight.open], m.sight.open == 1.0 and m.camera.global_position.distance_to(m.camera.focus) > 2.0)
 	await clear()
 	await frames(30)
-	check("whole again", m.builds._open == 0.0)
+	check("whole again", m.sight.open == 0.0)
 	print("FAILED" if fails else "ALL OK")
 	quit(int(fails > 0))
 
@@ -117,8 +124,11 @@ func houses() -> void:
 		q.collision_mask = Rules.L_SOLID
 		if space.intersect_shape(q, 1).is_empty(): continue
 		places.append(p)
-	var bad := 0
+	var low := 0
+	var near := 0
+	var hidden := 0
 	var n := 0
+	var shots := 0
 	for p in places:
 		me.position = p; me.last_pos = p
 		me.hp = 100.0
@@ -128,5 +138,14 @@ func houses() -> void:
 			m.input.pitch = sin(k * 0.35) * 0.9
 			await process_frame
 			n += 1
-			bad += int(inside(Rules.L_SOLID, 0.1))
-	check("turning at %d walls: camera inside in %d of %d frames" % [places.size(), bad, n], places.size() > 20 and bad == 0)
+			var eye: Vector3 = m.camera.global_position
+			var middle := me.position + Vector3(0, 1.2, 0)
+			low += int(eye.y < sim.island.height(eye.x, eye.z) + 0.1)
+			near += int(eye.distance_to(middle) < 1.4)
+			if k == 20 and shots < 8:
+				await shot("place_%d" % shots)
+				shots += 1
+			var q := PhysicsRayQueryParameters3D.create(eye, middle, Rules.L_SOLID)
+			q.hit_from_inside = true
+			hidden += int(not space.intersect_ray(q).is_empty() and m.sight.open < 0.3)
+	check("turning at %d walls, %d frames: below the ground %d, inside the dodo %d, hidden %d" % [places.size(), n, low, near, hidden], places.size() > 20 and low == 0 and near == 0 and hidden < n * 0.03)

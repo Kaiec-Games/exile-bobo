@@ -285,7 +285,7 @@ func strike(by: Actor, hit: Dictionary, w: Dictionary) -> void:
 	var what := "ground"
 	if o is Piece:
 		what = "piece"
-		grid.hurt(o as Piece, dmg * (2.6 if by.weapon == 0 else (0.3 if by.weapon == Rules.Weapon.GLASS else 1.0)))
+		grid.hurt(o as Piece, dmg * (Rules.HOOK_ON_PARTS if by.weapon == 0 else (0.3 if by.weapon == Rules.Weapon.GLASS else 1.0)))
 	elif o.has_meta("prop"):
 		what = "prop"
 		if by.weapon == 0:
@@ -574,7 +574,7 @@ func _make_ground() -> void:
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(f)
 	var s := StaticBody3D.new()
-	s.collision_layer = Rules.L_WORLD | Rules.L_SOLID
+	s.collision_layer = Rules.L_WORLD | Rules.L_GROUND
 	s.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	cs.shape = shape

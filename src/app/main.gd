@@ -4,6 +4,7 @@ extends Node
 var session: Session
 var world: WorldView
 var builds: BuildView
+var sight: SeeThrough
 var eggs: EggView
 var bombs: BombView
 var marks: PracticeView      # practice island only
@@ -107,7 +108,7 @@ var _chosen := 0            # the choice the present island was made for
 
 func _new_island(practice := false, net := {}) -> void:
 	if session:
-		for n: Node in [session, world, builds, eggs, bombs, fx, hud]:
+		for n: Node in [session, world, builds, sight, eggs, bombs, fx, hud]:
 			n.queue_free()
 		if marks:
 			marks.queue_free()
@@ -131,6 +132,10 @@ func _new_island(practice := false, net := {}) -> void:
 	world.setup(session.sim.island)
 	builds = BuildView.new()
 	add_child(builds)
+	sight = SeeThrough.new()
+	sight.add(builds.nodes(), builds.material, preload("res://src/view/shaders/piece_cut.gdshader"))
+	sight.add(world.props.solid_nodes(), Look.solid(), preload("res://src/view/shaders/stylized_cut.gdshader"))
+	add_child(sight)
 	eggs = EggView.new()
 	add_child(eggs)
 	eggs.setup(session.sim)
@@ -380,7 +385,7 @@ func _process(dt: float) -> void:
 		input.zoom = camera.fov / ChaseCamera.FOV
 	else:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt, instead)
-	builds.see_through(camera.global_position, camera.focus, playing and camera.blocked, dt)
+	sight.update(camera.global_position, camera.focus, playing and (camera.blocked or builds.behind_posts(camera.global_position, camera.focus)), dt)
 	hud.building = input.preview()
 	hud.choosing = input.watching
 	if input.active and Bindings.device == "pad":
