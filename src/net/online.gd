@@ -1,6 +1,7 @@
 class_name Online
 extends Lan
-## The same for browsers, which cannot search a network: the host gets a code, others enter it. They find each other at a
+## The same with a code: the host gets one, others enter it. The only way for browsers, which cannot search a network, and
+## between them and installed versions. Devices find each other at a
 ## MeetingPoint and then talk directly (DirectLine), in the same Wi-Fi without a detour through the internet.
 ## Nothing is sent before the player has allowed it (setting "online") and opens or joins a game.
 
@@ -21,13 +22,23 @@ var _ping := 0
 var _awake := 0
 
 static func possible() -> bool:
-	return Device.web or OS.get_cmdline_user_args().has("--online")
+	return Device.web or ClassDB.class_exists("WebRTCLibPeerConnection") # see webrtc.sh; there is none for old 32-bit phones
 
 func _init() -> void:
 	super()
 	add_child(meeting)
 	meeting.heard.connect(_heard)
 	meeting.changed.connect(func(): changed.emit())
+
+## The extension still tidies up on its own for a moment; the game must not be gone by then.
+func _exit_tree() -> void:
+	super()
+	if _ending and not Device.web:
+		OS.delay_msec(150) # the last words
+		for l in _ending:
+			l.drop()
+		_ending.clear()
+		OS.delay_msec(250)
 
 func host() -> bool:
 	leave()
@@ -65,7 +76,7 @@ func latency() -> int:
 	return _lines[0].delay if role == GUEST and _lines else 0
 
 func flush() -> void:
-	pass # browsers send at once
+	pass # everything is sent at once
 
 func _announce(_what: Dictionary) -> void:
 	pass
@@ -121,7 +132,7 @@ func _heard(box: String, b: PackedByteArray) -> void:
 	if role == JOINING:
 		if what.get("t") == "offer" and _lines.is_empty():
 			if _new_line(_own) == null:
-				_give_up("This browser cannot connect to others directly")
+				_give_up("This device cannot connect to others directly")
 				return
 			changed.emit()
 		if _lines:

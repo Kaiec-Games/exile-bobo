@@ -3,7 +3,7 @@ extends SceneTree
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
 ## With --deck as on a Steam Deck. Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
-const PAGES := ["home", "who", "profile", "lan", "lobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
+const PAGES := ["home", "who", "profile", "lan", "lobby", "ask", "code", "codelobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
 
 var fails := 0
@@ -109,9 +109,15 @@ func menus() -> void:
 			v.add_child(m)
 			var lan := Lan.new() # never opened: only its lists are shown
 			m.use(lan)
+			var far := Online.new()
+			m.use(far)
+			far.role = Lan.HOST
+			far.code = "WWWWWWWW"
+			far.meeting.reachable = true
 			lan.role = Lan.HOST
 			for i in 8:
 				lan.people.append({"name": "WWWWWWWWWWWWWWWW"})
+				far.people.append({"name": "WWWWWWWWWWWWWWWW"})
 				lan.finder.games[i] = {"name": "WWWWWWWWWWWWWWWW", "address": "192.168.100.100", "port": 1, "people": i, "most": 8, "busy": i == 0, "proto": Lan.PROTO + int(i == 2), "age": 0.0}
 			for p in PAGES:
 				if p.begins_with("settings"):
@@ -120,6 +126,14 @@ func menus() -> void:
 				elif p.begins_with("buttons"):
 					m.pad_page = p.ends_with("1")
 					m.open("buttons")
+				elif p in ["ask", "code", "codelobby"]:
+					Prefs.put("way", "code")
+					Prefs.put("online", p != "ask")
+					m._pick_way()
+					m.message = "The meeting point on the internet cannot be reached" if p == "code" else ""
+					m.open("lobby" if p == "codelobby" else "lan")
+					Prefs.put("way", "near")
+					m._pick_way()
 				elif p == "lan":
 					m.message = "The other device has a different version"
 					m.open(p)
@@ -139,6 +153,7 @@ func menus() -> void:
 			lan.role = Lan.OFF
 			v.queue_free()
 			lan.free()
+			far.free()
 			await frames(2)
 	await choices()
 	sim.queue_free()

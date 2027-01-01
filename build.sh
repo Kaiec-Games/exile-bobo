@@ -3,6 +3,7 @@
 # Android is signed with the key named by TIDEWRIGHT_UPLOAD_* in ~/.gradle/gradle.properties.
 set -e
 cd "$(dirname "$0")"
+./webrtc.sh
 version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 mkdir -p dist; touch dist/.gdignore
 prop() { sed -n "s/^TIDEWRIGHT_UPLOAD_$1=//p" "$HOME/.gradle/gradle.properties"; }

@@ -1,6 +1,6 @@
 class_name DirectLine
 extends RefCounted
-## The direct connection between two browsers (WebRTC). What has to be said to set it up goes through `say`.
+## The direct connection between two devices (WebRTC). What has to be said to set it up goes through `say`.
 
 signal say(what: Dictionary)
 
@@ -117,3 +117,7 @@ func end() -> void:
 
 func drop() -> void:
 	_pc.close()
+	for s: Signal in [_pc.session_description_created, _pc.ice_candidate_created, say]: # or they hold each other
+		for c in s.get_connections():
+			s.disconnect(c.callable)
+	_ways.clear()

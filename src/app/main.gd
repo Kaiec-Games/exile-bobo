@@ -13,7 +13,8 @@ var hud: Hud
 var menus: Menus
 var input := PlayerInput.new()
 var governor := Governor.new()
-var lan: Lan                # games with others, in the local network or from browser to browser
+var lan: Lan:               # games with others, in the local network or with a code, as chosen in the menu
+	get: return menus.lan if menus else null
 var camera := ChaseCamera.new()
 var fighters: Array[ActorView] = []
 var footwork: Footwork
@@ -61,11 +62,11 @@ func _ready() -> void:
 	add_child(top)
 	menus = Menus.new()
 	top.add_child(menus)
-	lan = Online.new() if Online.possible() else Lan.new()
-	add_child(lan)
-	menus.use(lan)
-	lan.started.connect(_play_together)
-	lan.closed.connect(_cut_off)
+	for way: Lan in ([] if Device.web else [Lan.new()]) + ([Online.new()] if Online.possible() else []):
+		add_child(way)
+		menus.use(way)
+		way.started.connect(_play_together)
+		way.closed.connect(_cut_off)
 	menus.lobby.connect(func(): menus.open("lobby"))
 	_fps.position = Vector2(12, 8)
 	top.add_child(_fps)

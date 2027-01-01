@@ -16,17 +16,19 @@ signal settings_changed(key: String)
 const DEFAULTS := {
 	"graphics": "auto", "scale": 0, "window": "window", "fps": 0, "show_fps": false,
 	"sound": 80, "music": 60, "mouse": 1.0, "touch": 1.0, "stick": 1.0, "sticks": "normal", "pad_names": "auto", "duck": "hold", "invert_y": false, "bots": 1, "language": "auto",
-	"name": "", "lan_bots": false, "online": false, "lan_address": ""}
+	"name": "", "way": "near", "lan_bots": false, "online": false, "lan_address": ""}
 
 const TABS := ["Graphics", "Sound", "Controls", "Game"]
 const LICENSES := [
 	["Exile Dodo", "GPL 3.0", "res://licenses/gpl3.txt"],
 	["Godot Engine", "MIT", ""],
 	["Fredoka", "OFL 1.1", "res://licenses/fredoka-ofl.txt"],
-	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"]]
+	["Luckiest Guy", "Apache 2.0", "res://licenses/luckiest-guy-apache2.txt"],
+	["webrtc-native", "MIT, MPL 2.0", "res://licenses/webrtc-native.txt"]]
 
 var page := ""
 var lan: Lan               # games with others; null in picture tests
+var _ways: Array[Lan] = []  # local network, with a code; browsers only know the second
 var message := ""          # why the last connection ended, in English
 var practising := false    # the pause page belongs to the practice island
 var tab := 0
@@ -526,19 +528,32 @@ func _show() -> Control:
 	return first
 
 ## ---- with others ----
-## Browsers: with a code instead of a list.
+## With a code instead of a list. Browsers can do nothing else.
 func online() -> bool:
 	return lan is Online
 
 func _together() -> String:
-	return tr("Play together") if online() else tr("Local network")
+	return tr("Play together") if online() or _ways.size() > 1 else tr("Local network")
+
+func _pick_way() -> void:
+	for l in _ways:
+		if lan == null or (l is Online) == (setting("way") == "code"):
+			lan = l
+
+func _show_ways(column: Control) -> void:
+	if _ways.size() > 1:
+		_choice(column, "way", "Connection", [["near", tr("Local network")], ["code", tr("With a code")]])
+		(column.get_child(-1).get_child(0) as Label).custom_minimum_size.x = 210
 
 func use(l: Lan) -> void:
-	lan = l
-	lan.finder.changed.connect(func():
-		if page == "lan":
+	_ways.append(l)
+	_pick_way()
+	l.finder.changed.connect(func():
+		if l == lan and page == "lan" and not online():
 			_list_games())
-	lan.changed.connect(func():
+	l.changed.connect(func():
+		if l != lan:
+			return
 		if page == "lobby" or (page == "lan" and lan.on()):
 			var had := get_viewport().gui_get_focus_owner()
 			var name_ := str(had.name) if had and is_ancestor_of(had) else ""
@@ -575,7 +590,8 @@ var _code := ""              # what has been entered so far
 ## The first time it says what happens, and nothing does before it is allowed.
 func _ask_online() -> Control:
 	var column := _card(tr("Play together"), 860, 18, true)
-	for t in ["Here you play with others, each in their own browser: in the same Wi-Fi or over the internet.",
+	_show_ways(column)
+	for t in ["Here you play with others, in the browser or in the installed game: in the same Wi-Fi or over the internet.",
 			"To find each other, the devices use two public services. test.mosquitto.org passes on the first greeting, which is encrypted. stun.cloudflare.com tells each device its internet address. After that the devices talk to each other directly.",
 			"These services can see your internet address, and so can the host or the guests of your game. Nothing is sent unless you open or join a game here."]:
 		var l := _label(tr(t), 21)
@@ -590,6 +606,7 @@ func _ask_online() -> Control:
 
 func _online() -> Control:
 	var column := _card(tr("Play together"), 900, 10, true)
+	_show_ways(column)
 	if message != "":
 		column.add_child(_label(tr(message), 20, Look.CORAL.lightened(0.3)))
 	var top := _row(column, "Your name")
@@ -632,7 +649,7 @@ func _online() -> Control:
 	keys.add_theme_constant_override("v_separation", 8)
 	column.add_child(keys)
 	for c in RoomCode.LETTERS:
-		var b := _button(keys, c, func(): enter.call(_code + c), "PlainButton", 23, Vector2(0, 52))
+		var b := _button(keys, c, func(): enter.call(_code + c), "PlainButton", 23, Vector2(0, 52 if _ways.size() < 2 else 44))
 		b.name = "key_" + c
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return first
@@ -640,7 +657,8 @@ func _online() -> Control:
 func _lan() -> Control:
 	if online():
 		return _online() if setting("online") else _ask_online()
-	var column := _card(tr("Local network"), 860, 12, true)
+	var column := _card(_together(), 860, 12, true)
+	_show_ways(column)
 	var top := _row(column, "Your name")
 	(top.get_child(0) as Label).custom_minimum_size.x = 210
 	_field(top, "name", Lan.own_name(), 16)
@@ -724,7 +742,7 @@ func _lobby() -> Control:
 		if lan.busy:
 			note = tr("Match is running")
 		elif online():
-			note = tr("Others choose Play together in their browser and enter the code. Keep this page in front while you play.")
+			note = tr("Others choose Play together, with a code, and enter it. Keep the game in front while you play.")
 		elif lan.people.size() < 2:
 			note = tr("Waiting for others. They choose this game under Local network.")
 		var line := _label(note, 19, UiTheme.MUTED)
@@ -805,7 +823,7 @@ func _settings() -> Control:
 		"Game":
 			_choice(rows, "bots", "Opponents", [[0, tr("Easy")], [1, tr("Normal")], [2, tr("Hard")]])
 			_choice(rows, "language", "Language", [["auto", tr("Automatic")], ["en", "English"], ["de", "Deutsch"]])
-			if online() and not lan.on():
+			if _ways.any(func(l: Lan) -> bool: return l is Online) and not lan.on():
 				_choice(rows, "online", "Play together over the internet", [[false, tr("Off")], [true, tr("On")]])
 			var note := _label(tr("Opponent strength counts from the next match."), 18, UiTheme.MUTED)
 			rows.add_child(note)
@@ -878,6 +896,12 @@ func _choose(key: String, v: Variant) -> void:
 		Bindings.version += 1
 		Bindings.menu_buttons()
 		_build()
+	if key == "way":
+		message = ""
+		lan.search(false)
+		_pick_way()
+		open("lan")
+		(_body.find_child("way_" + v, true, false) as Control).grab_focus(Bindings.device != "pad")
 	if key == "lan_bots":
 		_allow(_body.find_child("Start", true, false))
 	if key == "language":

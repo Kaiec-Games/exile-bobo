@@ -1,6 +1,6 @@
 extends Node
-## Steers the exported game in a browser for tests/online/run.sh. Added there as an autoload; never part of a real build.
-## The page says who it is with ?host or ?guest=CODE; results go to the console as "ONLINE ...".
+## Steers the exported game for tests/online/run.sh and apps.sh. Added there as an autoload; never part of a real build.
+## The page says who it is with ?host or ?guest=CODE, an installed version with --who=host or --who=guest=CODE; results go to the console as "ONLINE ...".
 var m: Node
 var who := "host"
 var bad := 0
@@ -28,7 +28,9 @@ func press(name_: String) -> void:
 	if b: b.pressed.emit()
 
 func go() -> void:
-	var q := str(JavaScriptBridge.eval("location.search"))
+	var q := str(JavaScriptBridge.eval("location.search")) if Device.web else ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--who="): q = "?" + a.trim_prefix("--who=")
 	if q == "": return
 	if q.begins_with("?guest"): who = "guest"
 	var code := q.get_slice("=", 1) if "=" in q else ""
@@ -40,7 +42,11 @@ func go() -> void:
 	var t := Time.get_ticks_msec()
 	RoomCode.new("ABCDEFGH")
 	say("key takes %d ms" % (Time.get_ticks_msec() - t))
+	Prefs.put("way", "near")
+	Prefs.put("online", false)
+	m.menus._pick_way()
 	m.menus._open_lan()
+	if not Device.web: press("way_code")
 	press("Allow")
 	if who == "host":
 		press("Host")
@@ -98,3 +104,5 @@ func go() -> void:
 	else:
 		check("told why it ended: %s" % m.menus.message, await until(func(): return m.menus.page == "lan" and m.menus.message != "", 40.0))
 	say("FAILED" if bad else "ALL OK")
+	await wait(1.5)
+	if not Device.web: get_tree().quit()
