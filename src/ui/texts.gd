@@ -16,6 +16,7 @@ const DE := {
 	"Match is running": "Runde läuft", "Different version": "Andere Version", "Connecting": "Verbinde", "People": "Mitspieler", "Host": "Gastgeber",
 	"Computer opponents": "Computergegner", "None": "Keine", "Fill up to 8": "Bis 8 auffüllen", "Start match": "Runde starten",
 	"Waiting for others. They choose this game under Local network.": "Warte auf andere. Sie wählen dieses Spiel unter „Lokales Netz“.",
+	"Wins %d/%d, last %d: %d": "Siege %d/%d, letzte %d: %d",
 	"No matches played yet": "Noch keine Runde gespielt", "Of the last %d: %d": "Von den letzten %d: %d",
 	# maps
 	"Choose a map": "Karte wählen", "Map: %s": "Karte: %s", "Done": "Fertig",

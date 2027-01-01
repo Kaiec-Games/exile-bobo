@@ -300,27 +300,26 @@ func _home() -> Control:
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(330, 62))
 	if Device.can_quit():
 		_button(column, tr("Quit"), func(): quit.emit(), "PlainButton", 23, Vector2(330, 54))
-	var n: int = Prefs.value("matches", 0)
-	if n > 0:
-		column.add_child(_label(tr("Matches won: %d of %d") % [Prefs.value("wins", 0), n], 19, UiTheme.MUTED, false, 5))
 	var version := _label(str(ProjectSettings.get_setting("application/config/version")), 15, Color(UiTheme.MUTED, 0.8), false, 4)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	version.position -= Vector2(16, 10)
 	_body.add_child(version)
-	# who plays, top right
-	var who := _button(_body, Profiles.title(Profiles.current()), func():
+	# who plays and how well, top right
+	var won := Profiles.recent()
+	var results := "\n" + tr("Wins %d/%d, last %d: %d") % [Prefs.value("wins", 0), Prefs.value("matches", 0), won[1], won[0]] if won[1] > 0 else ""
+	var who := _button(_body, Profiles.title(Profiles.current()) + results, func():
 		_then = Callable()
-		open("who"), "", 24, Vector2(250, 66))
+		open("who"), "", 19 if results else 24, Vector2(330, 84) if results else Vector2(250, 66))
 	who.name = "Profiles"
 	who.icon = _egg_icon(Profiles.current())
 	who.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	who.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	who.offset_left = -278
+	who.offset_left = -28 - who.custom_minimum_size.x
 	who.offset_right = -28
 	who.offset_top = 24
-	who.offset_bottom = 90
+	who.offset_bottom = 24 + who.custom_minimum_size.y
 	who.focus_neighbor_bottom = who.get_path_to(first)
 	who.focus_neighbor_left = who.get_path_to(first)
 	first.focus_neighbor_right = first.get_path_to(who)
