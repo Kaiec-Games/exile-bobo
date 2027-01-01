@@ -43,9 +43,10 @@ var bombs := false:                # in hand: the button for aiming is the trigg
 			_buttons.queue_redraw()
 var running := false
 var slot_at := Callable()          # position -> weapon slot or -1, from the HUD
-var _roles := {}                   # finger -> button name, "stick" or "look"
+var _roles := {}                   # finger -> button name, "stick", "spare" or "look"
 var _last := {}                    # finger -> where it was
 var _origin := Vector2.ZERO
+var _walked := 0                   # when the finger on the stick last moved, in ms
 var _inset := Vector2.ZERO
 var _buttons := Part.new()
 var _base := Part.new()
@@ -142,8 +143,13 @@ func _press(finger: int, at: Vector2) -> void:
 		_buttons.queue_redraw()
 	elif slot >= 0:
 		weapon.emit(slot)
-	elif at.x < size.x * 0.42 and not held("stick"):
+	elif at.x < size.x * 0.42:
+		# a flat thumb can count as two fingers: the second one waits, it must never move the camera
+		if held("stick"):
+			_roles[finger] = "spare"
+			return
 		_roles[finger] = "stick"
+		_walked = Time.get_ticks_msec()
 		_origin = at
 		_place()
 	else:
@@ -155,15 +161,34 @@ func _release(finger: int) -> void:
 		return
 	_roles.erase(finger)
 	if r == "stick":
-		_rest()
+		var spare: Variant = _roles.find_key("spare")
+		if spare == null:
+			_rest()
+		else:
+			_take_over(spare, _last[spare])
 	elif BUILDS.has(r):
 		build.emit(BUILDS[r], false)
 	_buttons.queue_redraw()
 
+## Another finger has the stick now, which stays where it is.
+func _take_over(finger: int, at: Vector2) -> void:
+	_roles[finger] = "stick"
+	_walked = Time.get_ticks_msec()
+	_origin = at - Vector2(stick.x, -stick.y) * REACH
+	_place()
+
 func _drag(finger: int, at: Vector2, by: Vector2) -> void:
 	match _roles.get(finger, ""):
 		"", "egg": pass # the egg button is under the thumb that walks
+		"spare":
+			# the one on the stick is silent while this one moves: its lifting was never reported
+			if by != Vector2.ZERO and Time.get_ticks_msec() - _walked > 250:
+				_roles.erase(_roles.find_key("stick"))
+				_take_over(finger, at - by)
+				_drag(finger, at, by)
 		"stick":
+			if by != Vector2.ZERO:
+				_walked = Time.get_ticks_msec()
 			var v := (at - _origin) / REACH
 			if v.length() > 1.0: # the stick follows a thumb that wanders off
 				v = v.normalized()
