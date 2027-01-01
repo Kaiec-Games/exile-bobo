@@ -33,6 +33,7 @@ tests/run.sh --headless --fixed-fps 60 -s tests/bomb.gd              # putting d
 TW_HOME=$(mktemp -d) tests/run.sh --resolution 1600x720 -s tests/type.gd -- --touch --level=low  # own keys for text, buttons stay on phones
 TW_HOME=$(mktemp -d) tests/run.sh --resolution 1600x720 -s tests/arrange.gd -- --touch --level=low --seed=7  # moving the touch controls, swapping sides
 tests/run.sh --resolution 1600x720 -s tests/thumb.gd -- --touch --level=low --seed=7  # the left thumb never moves the camera
+TW_HOME=$(mktemp -d) tests/run.sh --resolution 1600x720 --fixed-fps 60 -s tests/camera.gd -- --level=low --seed=7  # never inside rock, built parts in the way are cut
 tests/run.sh --headless --fixed-fps 60 -s tests/hurt.gd              # falling, sniper, timber limit
 TW_HOME=$(mktemp -d) tests/run.sh --headless -s tests/profiles.gd    # profiles and outfits
 TW_HOME=$(mktemp -d) tests/run.sh -s tests/wardrobe.gd -- --level=low --seed=7      # choosing a profile and a look

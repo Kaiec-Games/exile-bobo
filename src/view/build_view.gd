@@ -8,6 +8,7 @@ const BUOY := preload("res://assets/props/crate.glb")
 const SIGNS := {"armor": preload("res://assets/props/shield.glb"), "health": preload("res://assets/props/cross.glb"), "timber": preload("res://assets/props/log.glb"),
 	"weapon1": preload("res://assets/actors/rattler.glb"), "weapon2": preload("res://assets/actors/horn.glb"), "weapon3": preload("res://assets/actors/glass.glb"), "weapon4": preload("res://assets/actors/bomb.glb")}
 const PIECE_SHADER := preload("res://src/view/shaders/piece.gdshader")
+const CUT_SHADER := preload("res://src/view/shaders/piece_cut.gdshader")
 const GHOST_SHADER := preload("res://src/view/shaders/ghost.gdshader")
 const SIGN_SHADER := preload("res://src/view/shaders/sign.gdshader")
 
@@ -63,17 +64,20 @@ var _built := {}             # piece id -> Item
 var _where := {}             # piece id -> position, kept for late askers
 var _crates := {}            # crate id -> [buoy Item, sign Item]
 var _moving := {}            # Item -> true
+var _whole := ShaderMaterial.new()
+var _cut := ShaderMaterial.new()
+var _open := 0.0             # how far what blocks the view is dissolved
 var _ghost: MeshInstance3D
 var _ghost_mat: ShaderMaterial
 var _ghost_meshes := {}
 
 func _init() -> void:
-	var piece_mat := ShaderMaterial.new()
-	piece_mat.shader = PIECE_SHADER
+	_whole.shader = PIECE_SHADER
+	_cut.shader = CUT_SHADER
 	for kind in PIECES:
 		var mesh := _mesh_in(PIECES[kind])
 		_ghost_meshes[kind] = mesh
-		_pieces[kind] = _pool(mesh, piece_mat, Rules.MAX_PIECES + SPARE)
+		_pieces[kind] = _pool(mesh, _whole, Rules.MAX_PIECES + SPARE)
 	_buoys = _pool(_mesh_in(BUOY), Look.solid(), CRATES)
 	var sign_mat := ShaderMaterial.new()
 	sign_mat.shader = SIGN_SHADER
@@ -107,7 +111,10 @@ func _warm_up() -> void:
 	_ghost.transform = tiny
 	_ghost.visible = true
 	for i in 6:
+		if i == 3:
+			_wear(_cut)
 		await get_tree().process_frame
+	_wear(_whole)
 	for p: Pool in pools:
 		p.swarm.show(p.items.size())
 		p.node.visible = not p.items.is_empty()
@@ -251,6 +258,35 @@ func _process(dt: float) -> void:
 				continue
 		if _place(it):
 			_moving.erase(it)
+
+func _wear(mat: ShaderMaterial) -> void:
+	for p: Pool in _pieces.values():
+		p.node.material_override = mat
+
+## Dissolves built parts between the camera and the fighter it follows while `blocked`.
+func see_through(eye: Vector3, focus: Vector3, blocked: bool, dt: float) -> void:
+	blocked = blocked or _behind_posts(eye, focus)
+	var was := _open
+	_open = move_toward(_open, 1.0 if blocked else 0.0, dt * (25.0 if blocked else 5.0))
+	if _open > 0.0:
+		_cut.set_shader_parameter("eye", eye)
+		_cut.set_shader_parameter("focus", focus)
+		_cut.set_shader_parameter("open", _open)
+	if (_open > 0.0) != (was > 0.0):
+		_wear(_cut if _open > 0.0 else _whole)
+
+## The posts and beams below a ramp stop nobody, so the camera does not feel them.
+func _behind_posts(eye: Vector3, focus: Vector3) -> bool:
+	for it in (_pieces[Rules.Kind.RAMP] as Pool).items:
+		if it.xf.origin.distance_squared_to(focus) > 64.0:
+			continue
+		var a := it.xf.affine_inverse() * eye
+		var b := it.xf.affine_inverse() * focus
+		for side: Plane in [Plane(Vector3.RIGHT, 1.9), Plane(Vector3.LEFT, 1.9), Plane(Vector3.FORWARD, 1.9)]:
+			var hit: Variant = side.intersects_segment(a, b)
+			if hit != null and absf(hit.x) < 2.2 and absf(hit.z) < 2.2 and hit.y > -0.2 and hit.y < 1.8 - hit.z * 0.75:
+				return true
+	return false
 
 func show_ghost(kind: int, xf: Transform3D, affordable: bool) -> void:
 	_ghost.mesh = _ghost_meshes[kind]

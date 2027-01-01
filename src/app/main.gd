@@ -380,6 +380,7 @@ func _process(dt: float) -> void:
 		input.zoom = camera.fov / ChaseCamera.FOV
 	else:
 		camera.follow(watched, lerp_angle(watched.last_yaw, watched.yaw, alpha), lerpf(watched.last_pitch, watched.pitch, alpha), alpha, dt, instead)
+	builds.see_through(camera.global_position, camera.focus, playing and camera.blocked, dt)
 	hud.building = input.preview()
 	hud.choosing = input.watching
 	if input.active and Bindings.device == "pad":
