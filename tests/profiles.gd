@@ -49,11 +49,14 @@ func go() -> void:
 	# the glowing pattern
 	Prefs.put("outfit", [4, 1, Outfit.GLOW, 2, 0, 0])
 	var got := []
-	for q in [[1, 1], [4, 4], [3, 5], [4, 5], [7, 10], [8, 11], [8, 12], [9, 12]]: # won, played
-		Prefs.put("wins", q[0])
-		Prefs.put("matches", q[1])
+	for won in [true, true, true, true, false, false, true, true, true, true, true, true, false, false, false]:
+		Profiles.count(won)
 		got.append(Profiles.outfit()[Outfit.PATTERN] == Outfit.GLOW)
-	check("glows above 70 %% of at least 5 matches, gone below, back above: %s" % [got], got == [false, false, false, true, false, true, false, true])
+	#            1      2      3      4      5     6      7     8     9     10    11    12    13    14     15
+	check("glows above 70 %% of the last 10, at least 5: %s" % [got], got == [false, false, false, false, true, false, true, true, true, true, true, true, false, false, false])
+	check("only the last 10 are kept, the totals go on", Profiles.recent() == [6, 10] and Prefs.value("matches", 0) == 15 and Prefs.value("wins", 0) == 10)
+	again()
+	check("also after a restart", Profiles.recent() == [6, 10])
 	var luck := range(400).map(func(_i): return Outfit.random()[Outfit.PATTERN])
 	check("chance never gives it to others", luck.max() == Outfit.GLOW - 1 and luck.min() == 0)
 	# outfits

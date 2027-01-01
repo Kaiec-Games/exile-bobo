@@ -70,7 +70,7 @@ Walking, running (forwards only; not while shooting, aiming or carrying), duckin
 
 On a controller running lasts until the stick is let go, ducking until the button is pressed again. The preset "Builder" has a building mode: triggers and right shoulder then place wall, ramp and floor.
 
-The pattern "Glowing" has to be earned: more than 70 % of at least 5 matches won (`Profiles.glows`). Below that the dodo is plain again, above it glows again. It is easy to see from afar on purpose. Everyone can look at it in the profile.
+The pattern "Glowing" has to be earned: more than 70 % of the last 10 matches won, at least 5 played (`Profiles.glows`). Leaving a match before the end counts as lost, a broken connection does not count. Below that the dodo is plain again, above it glows again. It is easy to see from afar on purpose. Everyone can look at it in the profile.
 
 With fingers every button and the stick can be dragged elsewhere, and the side for looking around can be swapped (Settings > Controls > Touch controls). The stick stays on the other side. A button on the side for looking also looks while it is held.
 

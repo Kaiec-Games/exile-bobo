@@ -31,6 +31,7 @@ var page := ""
 var lan: Lan               # games with others; null in picture tests
 var _ways: Array[Lan] = []  # local network, with a code; browsers only know the second
 var message := ""          # why the last connection ended, in English
+var at_stake := false      # a match is running that still counts as won or lost
 var practising := false    # the pause page belongs to the practice island
 var tab := 0
 var license := 0
@@ -448,7 +449,7 @@ func _wear(slot: int, v: int, doll: Doll) -> void:
 	var o := Profiles.outfit()
 	if slot == Outfit.PATTERN:
 		_tried = v == Outfit.GLOW and not Profiles.glows()
-		(_body.find_child("Why", true, false) as Label).text = tr("For everyone who wins more than %d %% of at least %d matches. So far: %d of %d") % [Profiles.GLOW_PERCENT, Profiles.GLOW_MATCHES, Prefs.value("wins", 0), Prefs.value("matches", 0)] if _tried else ""
+		(_body.find_child("Why", true, false) as Label).text = tr("For more than %d %% wins in the last %d matches, at least %d played. So far: %d of %d") % ([Profiles.GLOW_PERCENT, Profiles.RECENT, Profiles.GLOW_MATCHES] + Profiles.recent()) if _tried else ""
 	if slot != Outfit.PATTERN or not _tried:
 		o[slot] = v
 		_put_outfit(o)
@@ -553,6 +554,10 @@ func _pause() -> Control:
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(0, 60))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(0, 60))
 	_button(column, tr("Leave the game") if others else (tr("End practice") if practising else tr("End match")), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	if at_stake:
+		var note := _label(tr("Leaving now counts as lost."), 17, UiTheme.MUTED)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(note)
 	return first
 
 func _show() -> Control:

@@ -13,13 +13,26 @@ static func title(id: int) -> String:
 	var n: String = Prefs.value_of(id, "name", "")
 	return n if n.strip_edges() != "" else TranslationServer.translate("Player %d") % id
 
-## The glowing pattern is for those who win more than this share of their matches. Below it is gone, and back again above.
+## The glowing pattern is for those who won more than this share of their last matches. Below it is gone, and back again above.
 const GLOW_PERCENT := 70
 const GLOW_MATCHES := 5        # at least, or a single lucky win would do
+const RECENT := 10             # only so many of the last matches count
+
+## A match of the profile in use has ended, or was left.
+static func count(won: bool) -> void:
+	Prefs.put("matches", Prefs.value("matches", 0) + 1)
+	if won:
+		Prefs.put("wins", Prefs.value("wins", 0) + 1)
+	Prefs.put("recent", (Prefs.value("recent", []) + [won]).slice(-RECENT))
+
+## [won, played] of the last matches.
+static func recent(id := current()) -> Array[int]:
+	var all: Array = Prefs.value_of(id, "recent", []).slice(-RECENT)
+	return [all.count(true), all.size()]
 
 static func glows(id := current()) -> bool:
-	var n: int = Prefs.value_of(id, "matches", 0)
-	return n >= GLOW_MATCHES and Prefs.value_of(id, "wins", 0) * 100 > n * GLOW_PERCENT
+	var r := recent(id)
+	return r[1] >= GLOW_MATCHES and r[0] * 100 > r[1] * GLOW_PERCENT
 
 static func outfit(id := current()) -> Array:
 	var o := Outfit.clean(Prefs.value_of(id, "outfit", Outfit.DEFAULT))

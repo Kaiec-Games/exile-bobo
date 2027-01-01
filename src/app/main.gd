@@ -122,6 +122,7 @@ func _new_island(practice := false, net := {}) -> void:
 		add_child(session)
 		session.open(_seed(), "" if _bots_only else tr("You"), Menus.setting("bots"), practice)
 	menus.practising = practice
+	menus.at_stake = false
 	Outfit.worn = net.looks if net else Outfit.cast([] if _bots_only else [Profiles.outfit()], session.sim.actors.size())
 	world = WorldView.new()
 	add_child(world)
@@ -212,6 +213,7 @@ func _begin() -> void:
 	if not _together():
 		session.sim.bot_level = Menus.setting("bots")
 	playing = true
+	menus.at_stake = not _bots_only and not menus.practising
 	_settling = 5
 	watched = session.me
 	hud.visible = true
@@ -237,6 +239,7 @@ func resume() -> void:
 	input.set_active(true)
 
 func leave() -> void:
+	_count(false) # whoever leaves before the end has lost
 	if lan:
 		lan.leave()
 	if playing or session.sim.tick > 0:
@@ -244,10 +247,11 @@ func leave() -> void:
 	input.set_active(false)
 	menus.open("home")
 
+## Once for each match. Practice does not count, nor does a match that a broken connection has ended.
 func _count(won: bool) -> void:
-	Prefs.put("matches", Prefs.value("matches", 0) + 1)
-	if won:
-		Prefs.put("wins", Prefs.value("wins", 0) + 1)
+	if menus.at_stake:
+		menus.at_stake = false
+		Profiles.count(won)
 
 func _finish() -> void:
 	input.set_active(false)
@@ -507,6 +511,8 @@ func _notification(what: int) -> void:
 			get_tree().quit()
 		elif menus.visible:
 			menus.back()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and menus:
+		_count(false)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and playing and pause_unfocused:
 		pause()
 

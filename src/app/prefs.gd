@@ -3,7 +3,7 @@ class_name Prefs
 
 const PATH := "user://settings.cfg"
 ## What belongs to the profile in use, see Profiles. Everything else belongs to the device.
-const PERSONAL := ["name", "outfit", "matches", "wins", "bots", "mouse", "touch", "touch_side", "touch_places", "stick", "sticks", "pad_names", "duck", "invert_y", "bindings_keys", "bindings_pad"]
+const PERSONAL := ["name", "outfit", "matches", "wins", "recent", "bots", "mouse", "touch", "touch_side", "touch_places", "stick", "sticks", "pad_names", "duck", "invert_y", "bindings_keys", "bindings_pad"]
 
 static var profile := 1
 static var _file: ConfigFile
