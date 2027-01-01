@@ -225,7 +225,7 @@ func step(dt: float) -> void:
 	_build(dt)
 
 func _fill() -> void:
-	var need: int = Rules.WEAPONS[weapon].mag - ammo[weapon]
+	var need := maxi(Rules.WEAPONS[weapon].mag - ammo[weapon], 0)
 	if weapon == Rules.Weapon.GLASS:
 		need = mini(need, spare)
 		spare -= need
@@ -386,14 +386,13 @@ func _attack() -> void:
 		spread = w.spread + Rules.GLASS_WALK * Vector2(velocity.x, velocity.z).length() / Rules.SPEED if aiming else Rules.GLASS_LOOSE
 	var ends := PackedVector3Array()
 	var hits := []
+	var late := sim.rewind != null and cmd.seen >= 0
 	for i in w.pellets:
 		var d := (dir + Vector3(sim.rng.randfn(0, spread), sim.rng.randfn(0, spread), sim.rng.randfn(0, spread))).normalized()
 		var to: Vector3 = from + d * w.range
-		var late := sim.rewind != null and cmd.seen >= 0
-		var hit := sim.ray(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_EGG | Rules.L_BOMB | (0 if late else Rules.L_ACTOR), self)
-		if late:
-			var body := sim.rewind.ray(self, sim.actors, from, hit.position if hit else to)
-			hit = body if body else hit
+		var hit := _first(from, to, Rules.L_WORLD | Rules.L_PIECE | Rules.L_EGG | Rules.L_BOMB, late)
+		if weapon == Rules.Weapon.HOOK:
+			hit = _swing(w.range, hit, late)
 		ends.append(hit.position if hit else to)
 		if hit:
 			hits.append(hit)
@@ -402,6 +401,36 @@ func _attack() -> void:
 		sim.strike(self, h, w)
 	if weapon > 0 and ammo[weapon] <= 0:
 		_reload()
+
+## What a line hits first. late: others stand where a player on another device saw them.
+func _first(from: Vector3, to: Vector3, mask: int, late: bool) -> Dictionary:
+	var hit := sim.ray(from, to, mask | (0 if late else Rules.L_ACTOR), self)
+	if late:
+		var body := sim.rewind.ray(self, sim.actors, from, hit.position if hit else to)
+		hit = body if body else hit
+	return hit
+
+## The hook swings wide: a fighter beside the crosshair is hit, too, then something to harvest. Parts, eggs and bombs have
+## to be aimed at, so that nobody breaks the own ones by accident.
+func _swing(reach: float, straight: Dictionary, late: bool) -> Dictionary:
+	var tree: bool = straight and straight.collider.has_meta("prop")
+	if straight and not tree and not _is_ground(straight):
+		return straight
+	var timber_at := straight if tree else {}
+	var from := eye() # from the middle, so that both sides reach equally far
+	for side: float in [0.0] + Rules.HOOK_WIDE:
+		for turn: float in ([0.0] if side == 0.0 else [side, -side]):
+			for up: float in [-0.3, 0.0, 0.3, -0.65]:
+				var d := -Rules.look_basis(yaw + turn, clampf(pitch + up, -1.5, 1.5)).z
+				var hit := _first(from, from + d * reach, Rules.L_WORLD | Rules.L_PIECE, late)
+				if hit and hit.collider is Actor:
+					return hit
+				if timber_at.is_empty() and hit and hit.collider.has_meta("prop"):
+					timber_at = hit
+	return timber_at if timber_at else straight
+
+static func _is_ground(hit: Dictionary) -> bool:
+	return not (hit.collider is Actor or hit.collider is Egg or hit.collider is Bomb or hit.collider is Piece or hit.collider.has_meta("prop"))
 
 func _build(dt: float) -> void:
 	if sim.guest:
@@ -434,9 +463,17 @@ func take(l: Dictionary) -> Dictionary:
 				tiers[l.id] = 1
 				ammo[l.id] = mini(ammo[l.id] + Rules.WEAPONS[l.id].mag, Rules.BOMB_MOST)
 				return l
+			if l.id == Rules.Weapon.HORN and tiers[l.id] > 0 and ammo[l.id] < Rules.HORN_MOST:
+				var was: int = ammo[l.id]
+				ammo[l.id] = mini(was + Rules.WEAPONS[l.id].mag, Rules.HORN_MOST)
+				var got := l.duplicate()
+				if l.tier <= tiers[l.id]:
+					got.more = ammo[l.id] - was
+				tiers[l.id] = maxi(tiers[l.id], l.tier)
+				return got
 			if l.tier > tiers[l.id]:
 				tiers[l.id] = l.tier
-				ammo[l.id] = Rules.WEAPONS[l.id].mag
+				ammo[l.id] = maxi(ammo[l.id], Rules.WEAPONS[l.id].mag)
 				if l.id == Rules.Weapon.GLASS:
 					spare = Rules.GLASS_SHOTS - ammo[l.id]
 				return l

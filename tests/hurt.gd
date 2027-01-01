@@ -83,5 +83,48 @@ func go() -> void:
 	a.timber = 190
 	var got: Dictionary = a.take({"type": "timber"})
 	check("timber stops at %d" % Rules.MAX_TIMBER, a.timber == Rules.MAX_TIMBER and got.amount == 10 and a.take({"type": "timber"}).amount == 0)
+	await close_by()
 	print("FAILED" if fails else "ALL OK")
 	quit(fails)
+
+## The hook swings wide, and every further pump gun brings shells.
+func close_by() -> void:
+	var a := sim.actors[2]
+	var b := sim.actors[3]
+	for o in [0, 1]: sim.actors[o].restore(Vector3(8, 80.1, 4 + o * 3)) # out of the way
+	for side: float in [0.0, 0.5, -0.5, 1.2]:
+		a.restore(Vector3(0, 80.1, 0))
+		b.restore(Basis(Vector3.UP, side) * Vector3(0, 0, -2.4) + Vector3(0, 80.1, 0))
+		a.cmd = Command.new()
+		a.tiers[0] = 1
+		a.weapon = Rules.Weapon.HOOK
+		await ticks(20)
+		a.cmd.buttons = Command.FIRE
+		await ticks(3)
+		a.cmd.buttons = 0
+		print("      %.0f degrees aside: %.0f health left" % [rad_to_deg(side), b.hp])
+		check("hit beside the crosshair" if absf(side) < 1.0 else "not all around", (b.hp < 100.0) == (absf(side) < 1.0))
+		await ticks(30)
+	b.restore(Vector3(0, 80.1, -2.2))
+	a.restore(Vector3(0, 80.1, 0))
+	a.cmd.buttons = Command.FIRE
+	var n := 0
+	while b.alive and n < 300:
+		n += 1
+		await ticks(1)
+	a.cmd.buttons = 0
+	check("knocked out with the hook after %.1f s" % (n / 60.0), n > 40 and n < 120)
+	const H := Rules.Weapon.HORN
+	a.tiers[H] = 0
+	a.ammo[H] = 0
+	var got := []
+	for tier in [1, 1, 2, 1, 1, 1]:
+		var l := a.take({"type": "weapon", "id": H, "tier": tier})
+		got.append([a.ammo[H], l.type])
+	check("pump gun fills up: %s" % [got], got.map(func(g): return g[0]) == [5, 10, 15, 20, 20, 20] and got[3][1] == "weapon" and got[4][1] == "timber" and a.tiers[H] == 2)
+	a.weapon = H
+	a.reloading = 0.0
+	a._reload()
+	check("nothing to reload then", a.reloading == 0.0)
+	a._fill()
+	check("and reloading takes nothing away", a.ammo[H] == 20)

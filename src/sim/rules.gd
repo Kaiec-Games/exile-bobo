@@ -56,11 +56,14 @@ enum Kind { NONE, WALL, RAMP, DECK }
 enum Weapon { HOOK, RATTLER, HORN, GLASS, BOMB }
 
 const WEAPONS := [
-	{"name": "Hook", "dmg": 18.0, "rate": 2.2, "mag": 0, "pellets": 1, "spread": 0.0, "range": 3.6, "reload": 0.0},
+	{"name": "Hook", "dmg": 28.0, "rate": 2.2, "mag": 0, "pellets": 1, "spread": 0.0, "range": 3.6, "reload": 0.0},
 	{"name": "Rattler", "dmg": 10.0, "rate": 8.0, "mag": 28, "pellets": 1, "spread": 0.018, "range": 110.0, "reload": 1.7},
 	{"name": "Blunderhorn", "dmg": 9.0, "rate": 1.15, "mag": 5, "pellets": 9, "spread": 0.075, "range": 26.0, "reload": 2.3},
 	{"name": "Longglass", "dmg": 65.0, "rate": 0.75, "mag": 4, "pellets": 1, "spread": 0.002, "range": 220.0, "reload": 2.4},
 	{"name": "Bombs", "dmg": 90.0, "rate": 1.6, "mag": 3, "pellets": 0, "spread": 0.0, "range": 0.0, "reload": 0.0}]
+const HORN_MOST := 20       # shells loaded at once: every further find adds a magazine
+const HOOK_ON_PARTS := 1.67 # times the damage against built parts: three blows for one
+const HOOK_WIDE := [0.2, 0.4, 0.6, 0.75] # radians to either side that a swing still reaches
 ## A head hit with the sniper knocks out a healthy dodo without armor, a hit on the body never does.
 ## Better finds reload faster instead of hitting harder, it is exact only when aiming and standing still, and its ammunition is limited.
 const GLASS_HEAD := 1.6     # instead of HEAD_FACTOR
@@ -90,7 +93,8 @@ const L_PIECE := 2
 const L_ACTOR := 4
 const L_EGG := 16
 const L_BOMB := 32
-const L_SOLID := 8          # big enough to stop the camera; trunks are not
+const L_SOLID := 8          # houses, walls, boulders: big enough to hide a fighter from the camera; trunks are not
+const L_GROUND := 64        # the island itself
 
 ## Share of its full health a dodo loses when it lands at this speed.
 static func fall_share(speed: float) -> float:

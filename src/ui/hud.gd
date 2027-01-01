@@ -181,7 +181,7 @@ func _on_pickup(l: Dictionary) -> void:
 	match l.type:
 		"weapon":
 			var w: String = tr(Rules.WEAPONS[l.id].name)
-			_notes.pickup("+%d %s" % [Rules.WEAPONS[l.id].mag, w] if l.id == Rules.Weapon.BOMB else tr("%s (%s)") % [w, tr(Rules.TIER_NAMES[l.tier])], Look.TIERS[l.tier - 1].lightened(0.25))
+			_notes.pickup("+%d %s" % [Rules.WEAPONS[l.id].mag, w] if l.id == Rules.Weapon.BOMB else "+%d %s" % [l.more, w] if l.has("more") else tr("%s (%s)") % [w, tr(Rules.TIER_NAMES[l.tier])], Look.TIERS[l.tier - 1].lightened(0.25))
 		"armor":
 			_notes.pickup(tr("+%d armor") % l.amount, Look.LOOT.armor.lightened(0.25))
 		"health":

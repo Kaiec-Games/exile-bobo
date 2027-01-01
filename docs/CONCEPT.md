@@ -62,6 +62,9 @@ It should be the best choice at long range and a poor one everywhere else.
 
 Measure it: in bot matches and test rounds the sniper should not cause clearly more knockouts per find than machine gun or pump gun.
 
+## Hook and pump gun
+The hook is a real choice close by: it swings about 40 degrees to either side and knocks out a healthy dodo with four blows, fewer to the head. Own parts, eggs and bombs are only hit when aimed at. Every further pump gun brings five shells, up to 20 loaded at once; after that the usual five are reloaded, without end.
+
 ## Humour
 It comes from what happens: eggs rolling away, bombs going off at the wrong moment, tiny birds with huge guns. Texts stay plain and serious ("Brindle is extinct."). No joke texts, no catchphrases.
 

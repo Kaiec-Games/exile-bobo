@@ -63,7 +63,7 @@ func _draw() -> void:
 			texts.append([r.position + Vector2(4 + wide * 0.5, 6), key, UiTheme.PAPER if has else UiTheme.MUTED, false])
 		if has and i > 0:
 			var empty: bool = me.ammo[i] == 0
-			texts.append([r.position + Vector2(46, 64), str(me.ammo[i]) if i == Rules.Weapon.BOMB else "%d/%d" % [me.ammo[i], me.spare if i == Rules.Weapon.GLASS else Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
+			texts.append([r.position + Vector2(46, 64), str(me.ammo[i]) if i == Rules.Weapon.BOMB or me.ammo[i] > Rules.WEAPONS[i].mag else "%d/%d" % [me.ammo[i], me.spare if i == Rules.Weapon.GLASS else Rules.WEAPONS[i].mag], Look.CORAL.lightened(0.2) if empty else UiTheme.PAPER, true])
 		if on and me.reloading > 0:
 			p.poly(UiPaint.outline(Rect2(r.position + Vector2(4, 3), Vector2(r.size.x - 8, (r.size.y - 11) * (1.0 - _reload_share()))), 10, 2), Color(0.04, 0.07, 0.16, 0.66))
 			var bar := Rect2(r.position + Vector2(6, SLOT.y - 9), Vector2(SLOT.x - 12, 7))
