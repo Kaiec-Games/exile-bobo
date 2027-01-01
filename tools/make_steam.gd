@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures for the Steam library (writes store/steam/): godot --path . -s tools/make_steam.gd
+## Pictures for the Steam library and the feature graphic for Google Play (writes store/steam/ and store/): godot --path . -s tools/make_steam.gd
 ## Real island behind, dodos and an egg in front, the title drawn as in the menu.
 func _initialize() -> void: go()
 
@@ -14,6 +14,8 @@ func go() -> void:
 		[[0, 0.0, 0.0, 0.5, 1], [1, 1.25, 1.5, 0.75, 2], [6, -1.3, 1.6, -0.45, 3]], Vector3(-0.85, 0, -0.1), [1.9, 8.6, 1.8, 32.0], [Vector2(300, 150), 150])
 	await make("wide", Vector2i(920, 430), 42.0,
 		[[0, -1.3, 0.0, 0.5, 1], [1, -0.05, 1.5, 0.5, 2], [6, -2.75, 1.5, -0.3, 3]], Vector3(-2.15, 0, 0.0), [1.6, 8.0, 1.12, 20.0], [Vector2(240, 205), 130])
+	await make("../feature-1024x500", Vector2i(1024, 500), 42.0, # Google Play
+		[[0, -1.5, 0.0, 0.5, 1], [1, -0.2, 1.5, 0.5, 2], [6, -3.0, 1.5, -0.3, 3]], Vector3(-2.4, 0, 0.0), [1.6, 8.0, 1.12, 21.0], [Vector2(270, 240), 140])
 	await make("hero", Vector2i(1920, 620), 40.0,
 		[[0, -1.7, 0.0, 0.5, 1], [1, -0.4, 1.4, 0.5, 2], [6, -3.2, 1.4, -0.3, 3], [2, -4.7, 2.0, -0.2, 1]], Vector3(-2.55, 0, 0.0), [1.6, 8.0, 1.12, 20.0], [])
 	await make("logo", Vector2i(900, 520), 0.0, [], Vector3.ZERO, [], [Vector2(450, 260), 220])
@@ -81,7 +83,7 @@ func dodos(size: Vector2i, birds: Array, egg: Vector3, c: Array) -> SubViewport:
 	beach.position = Vector3(-1, -0.15, -5.2)
 	vp.add_child(beach)
 	var m := MeshInstance3D.new()
-	m.mesh = EggView._mesh(Look.ACTORS[0], 0)
+	m.mesh = EggView._mesh(Outfit.colour(0), 0)
 	m.material_override = Look.solid()
 	m.position = egg + Vector3(0, 0.44, 0)
 	m.rotation.z = 0.16
