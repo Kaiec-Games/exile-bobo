@@ -1,6 +1,6 @@
 # Concept: Exile Dodo
 
-Status: the egg prototype (step 1) is built; stomping and the limits on the sniper are in it as well. The dodo model and the chick from step 4 are built too. The rest of steps 2 to 6 is open. Test it before going on. The trademark check for the name is still open and must be done before publishing. The package ID never changes.
+Status: the egg prototype (step 1) is built; stomping and the limits on the sniper are in it as well. The dodo model and the chick from step 4 are built too. The rest of steps 2 to 6 is open. Test it before going on. The name was checked in TMview on 1 January 2027: no entry for "Exile Dodo", and none of the entries for "dodo" or "exile" alone (EU, Germany, USA, WIPO, classes 9, 41, 42) is for a similar game as far as they can be seen there. The package ID never changes.
 
 Points marked **(proposal)** are not decided yet. All numbers are starting values for testing.
 
@@ -127,6 +127,6 @@ A map of its own, laid out by hand in `Island`: no opponents, no tide, no end. S
 3. Shrink gun and stomping.
 4. Dodo model, chick and voices (done).
 5. Machine gun and pump gun remodelled, ship's cannon.
-6. Trademark check, before anything is published under the name.
+6. Trademark check (done).
 
 **Test after step 1:** play ten matches. Did chasing the egg make you laugh, and were "now or higher up?" and "leave it or hide it?" real decisions? If not, change the egg before building anything on top of it.

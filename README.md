@@ -4,6 +4,10 @@ Third-person action on an island that sinks: collect, build upwards, guard your 
 
 Runs on ordinary computers. On the graphics level "Low" it is meant for older laptops with integrated Intel graphics; "Automatic" measures and chooses.
 
+**[Play in the browser or download](https://kaiec-games.github.io/exile-dodo/)**
+
+![Dodos on the island](store/feature-1024x500.png)
+
 ## Play from source
 Open the folder in Godot 4.7 and press F5, or run `godot --path .`
 

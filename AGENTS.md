@@ -53,6 +53,9 @@ TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=l
 TW_HOME=/tmp/tw tests/run.sh --resolution 960x540 -s tests/flicker.gd -- --level=low   # pixels that jump back and forth
 ./build.sh [Windows|Linux|macOS]                                     # dist/
 ./deck.sh [copy]                                                     # build Linux and copy it to the Steam Deck (SSH host "deck"); copy: last build again
+./build.sh Play                                                      # the bundle (.aab) for Google Play, through Gradle, 3 min the first time
+store/make.sh                                                        # all pictures for Google Play, then checks store/listing.md
+./site.sh                                                            # release on GitHub, browser version into the folder of the website
 ./itch.sh [copy|web|dry|status]                                      # build and upload to itch.io; copy: last build again; web: of that only the browser version; dry: only check
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/<script>.py
 godot --path . -- --watch --level=low --fps --seed=7                 # bots only, for looking and measuring
@@ -61,13 +64,19 @@ godot --path . -- --watch --level=low --fps --seed=7                 # bots only
 
 ## Publishing on itch.io
 Page: https://kaiec.itch.io/exile-dodo, restricted with a password until the release. Upload only when asked to: whoever has access gets the files at once.
-1. Raise `config/version` in `project.godot` and `version/code` in `export_presets.cfg`, run the tests, commit.
+1. Raise `config/version` in `project.godot` and both `version/code` in `export_presets.cfg`, run the tests, commit.
 2. `./itch.sh`, then `./itch.sh status`: all five channels (`html5`, `windows`, `linux`, `mac`, `android`) must show the new version. A new upload keeps the settings of its channel, such as "played in the browser".
 3. Start the browser version on the page once.
 
 butler only uploads files. Texts, pictures, colours and visibility are changed on the website; `store/itch/page.md` holds what is set there, keep it up to date. Never make the page public without being asked. AI use is declared there, keep the wording.
 
 If only the browser version has changed, `./build.sh Web` and `./itch.sh web` are enough; the others then keep their older version.
+
+## Website and Google Play
+- Public page: https://kaiec-games.github.io/exile-dodo/ with the browser version under `play/`, in the repository `kaiec-games.github.io`. Downloads are the files of the latest GitHub release, under names without a version. Only when asked to: `./site.sh` after a build of all systems, then commit and push the website.
+- Every update adds about 17 MB to the history of the website, so not for every small version.
+- If the game sends anything new anywhere, change the privacy page `exile-dodo/privacy/` in both languages and the data safety answers in `store/listing.md` first.
+- `store/listing.md` holds everything for the Play Console. Presets `Android` (APK) and `Play` (bundle) must have the same version code; raise both.
 
 ## Renderer pitfalls
 - The first use of a material costs up to 0.1 s. Draw it once unseen at the start (`BuildView._warm_up`, `EggView._warm`, `Fx.setup`).
