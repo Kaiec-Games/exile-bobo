@@ -1,7 +1,7 @@
 class_name Share
 ## Handing a text on: to the clipboard, or to another app through the sheet phones have for that.
 
-const PAGE := "https://kaiec.itch.io/exile-dodo"
+const PAGE := "https://kaiec-games.github.io/exile-dodo/"
 ## Browsers allow both only right after a tap. The old way of copying also works inside a frame that may not use the new one.
 const COPY := """(function(text, done) {
 	let ok = false

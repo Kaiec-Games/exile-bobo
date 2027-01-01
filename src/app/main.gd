@@ -194,12 +194,14 @@ func play() -> void:
 		if menus.can_start():
 			lan.begin(_seed(lan.maps_known()), Menus.setting("lan_bots"), Menus.setting("bots"))
 		return
+	_ask_browser()
 	if session.sim.tick > 0 or session.sim is Practice or _together() or _chosen != Menus.setting("map"):
 		_new_island()
 	_begin()
 
 ## The practice island: every move, every weapon and the egg, one step after the other.
 func practice() -> void:
+	_ask_browser()
 	_new_island(true)
 	_begin()
 
@@ -219,9 +221,14 @@ func _cut_off(why: String) -> void:
 func _together() -> bool:
 	return session is HostSession or session is GuestSession
 
-func _begin() -> void:
+## Browsers allow full screen only right after a click, so ask before the island is made: that can take a slow phone too long.
+func _ask_browser() -> void:
 	if Device.web:
-		_setting("window") # browsers allow it only right after a click
+		_setting("window")
+
+func _begin() -> void:
+	if _together():
+		_ask_browser()
 	# opponents may have been changed in the menu after the island was made
 	if not _together():
 		session.sim.bot_level = Menus.setting("bots")

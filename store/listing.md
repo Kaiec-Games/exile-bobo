@@ -1,8 +1,8 @@
 # Exile Dodo – Store listing
 
 - Package name: `com.kaiec.islandshooter` (never change)
-- Version: **0.14.0** (version code 24)
-- File to upload: `dist/Exile-Dodo-0.14.0.aab`, built with `./build.sh Play`
+- Version: **0.14.1** (version code 25)
+- File to upload: `dist/Exile-Dodo-0.14.1.aab`, built with `./build.sh Play`
 - Default language: en-US, translation: de-DE
 
 Lengths and picture sizes are checked by `store/check.py`.
@@ -112,7 +112,7 @@ The headings are for reference only, the Console has no field for them. The same
 - Privacy policy: https://kaiec-games.github.io/exile-dodo/privacy/
 - Icon: `icon-512.png`
 
-## Release notes 0.14.0 (max 500 per language)
+## Release notes 0.14.1 (max 500 per language)
 
 ```
 <en-US>
@@ -131,7 +131,7 @@ Klappt etwas nicht oder ist schwer zu finden? Schreibt an kaiec.games@gmail.com,
 </de-DE>
 ```
 
-## Console steps for 0.14.0
+## Console steps for 0.14.1
 
 The app is not in the Console yet.
 
