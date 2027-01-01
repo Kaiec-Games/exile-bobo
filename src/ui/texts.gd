@@ -48,6 +48,7 @@ const DE := {
 	"The meeting point on the internet cannot be reached": "Der Vermittler im Internet ist nicht erreichbar",
 	"The two devices cannot reach each other directly": "Die beiden Geräte erreichen sich nicht direkt", "This device cannot connect to others directly": "Dieses Gerät kann sich nicht direkt mit anderen verbinden",
 	"Address of this device: %s": "Adresse dieses Geräts: %s", "no network": "kein Netz", "The host starts the match.": "Der Gastgeber startet die Runde.",
+	"Close the game?": "Spiel schließen?", "You are the host. The game ends for everybody.": "Du bist Gastgeber. Das Spiel endet für alle.", "Stay": "Bleiben", "Close the game": "Spiel schließen",
 	"Leave the game": "Spiel verlassen", "The match goes on": "Die Runde läuft weiter", "%s has left": "%s ist gegangen",
 	"Waiting for the others": "Warte auf die anderen", "No connection": "Keine Verbindung",
 	"This address does not work": "Diese Adresse funktioniert nicht", "No answer": "Keine Antwort", "This game is full": "Dieses Spiel ist voll",

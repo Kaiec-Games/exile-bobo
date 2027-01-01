@@ -40,6 +40,7 @@ var _then := Callable()    # who page: what starts once somebody was chosen
 var _goes := Callable()    # maps page: starts the match; not valid in a lobby
 var _tried := false        # the glowing pattern is only looked at, not earned
 var _sure := false         # the profile is deleted when pressed once more
+var _stay := "lobby"        # sure page: where it goes back to
 var _asking := ""          # the action that waits for its new button
 var _root := "home"        # where Back ends up: home, pause or result
 var _result := {}
@@ -91,7 +92,9 @@ func back() -> void:
 		"pause":
 			resume.emit()
 		"result", "lobby":
-			leave.emit()
+			_go()
+		"sure":
+			open(_stay)
 		"profile":
 			open("who")
 		"maps":
@@ -100,6 +103,14 @@ func back() -> void:
 			open("settings")
 		_:
 			open(_root)
+
+## Leaves the match or the lobby. A host is asked first, as the game ends for all the others, too.
+func _go() -> void:
+	if lan and lan.role == Lan.HOST:
+		_stay = page
+		open("sure")
+	else:
+		leave.emit()
 
 ## Keeps what the result page shows; `sim` may be freed afterwards.
 func show_result(sim: MatchSim, me: Actor) -> void:
@@ -151,6 +162,7 @@ func _build() -> void:
 		"lobby": first = _lobby()
 		"maps": first = _maps()
 		"pause": first = _pause()
+		"sure": first = _ask_sure()
 		"result": first = _show()
 		"help": first = _help()
 		"settings": first = _settings()
@@ -567,11 +579,26 @@ func _pause() -> Control:
 	var first := _button(column, tr("Continue"), func(): resume.emit(), "PrimaryButton", 34, Vector2(0, 80))
 	_button(column, tr("Settings"), open.bind("settings"), "", 26, Vector2(0, 60))
 	_button(column, tr("How to play"), open.bind("help"), "", 26, Vector2(0, 60))
-	_button(column, tr("Leave the game") if others else (tr("End practice") if practising else tr("End match")), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	_button(column, tr("Leave the game") if others else (tr("End practice") if practising else tr("End match")), _go, "PlainButton", 23, Vector2(0, 54))
 	if at_stake:
 		var note := _label(tr("Leaving now counts as lost."), 17, UiTheme.MUTED)
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(note)
+	return first
+
+func _ask_sure() -> Control:
+	var column := _card(tr("Close the game?"), 560)
+	var note := _label(tr("You are the host. The game ends for everybody."), 21)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(note)
+	if at_stake:
+		var lost := _label(tr("Leaving now counts as lost."), 17, UiTheme.MUTED)
+		lost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(lost)
+	var first := _button(column, tr("Stay"), back, "PrimaryButton", 32, Vector2(0, 78))
+	first.name = "Stay"
+	_button(column, tr("Close the game"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54)).name = "CloseGame"
 	return first
 
 func _show() -> Control:
@@ -601,10 +628,10 @@ func _show() -> Control:
 	column.add_child(_gap(2))
 	if lan and lan.on():
 		var on := _button(column, tr("Continue"), func(): lobby.emit(), "PrimaryButton", 34, Vector2(0, 80))
-		_button(column, tr("Leave the game"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+		_button(column, tr("Leave the game"), _go, "PlainButton", 23, Vector2(0, 54))
 		return on
 	var first := _button(column, tr("Play again"), func(): play.emit(), "PrimaryButton", 34, Vector2(0, 80))
-	_button(column, tr("Menu"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	_button(column, tr("Menu"), _go, "PlainButton", 23, Vector2(0, 54))
 	return first
 
 ## ---- maps ----
@@ -923,7 +950,7 @@ func _lobby() -> Control:
 			column.add_child(_label(tr("Address of this device: %s") % (own[0] if own else tr("no network")), 19, UiTheme.MUTED))
 	elif lan.role == Lan.GUEST:
 		column.add_child(_label(tr("Match is running") if lan.busy else tr("The host starts the match."), 21, UiTheme.MUTED))
-	var out := _button(column, tr("Leave the game"), func(): leave.emit(), "PlainButton", 23, Vector2(0, 54))
+	var out := _button(column, tr("Leave the game"), _go, "PlainButton", 23, Vector2(0, 54))
 	out.name = "Leave"
 	return first if first and not (first as Button).disabled else out
 

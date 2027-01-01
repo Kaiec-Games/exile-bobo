@@ -3,7 +3,7 @@ extends SceneTree
 ##   TW_HOME=/tmp/x OUT=/abs/folder tests/run.sh --resolution 1280x720 -s tests/ui.gd -- [menus] [hud]
 ## With --deck as on a Steam Deck. Without a window (--headless) only the checks run. Settings are changed: always use a scratch TW_HOME.
 
-const PAGES := ["home", "who", "profile", "lan", "lobby", "maps", "ask", "code", "codelobby", "pause", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "touch", "settings2t", "licenses"]
+const PAGES := ["home", "who", "profile", "lan", "lobby", "maps", "ask", "code", "codelobby", "pause", "sure", "result", "help", "settings0", "settings1", "settings2", "settings3", "buttons0", "buttons1", "touch", "settings2t", "licenses"]
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1080)]
 
 var fails := 0
@@ -157,8 +157,43 @@ func menus() -> void:
 			lan.free()
 			far.free()
 			await frames(2)
+	await closing()
 	await choices()
 	sim.queue_free()
+
+func closing() -> void:
+	var v := view(SIZES[0])
+	var m := Menus.new()
+	v.add_child(m)
+	var lan := Lan.new()
+	m.use(lan)
+	var left := [0]
+	m.leave.connect(func(): left[0] += 1)
+	lan.role = Lan.HOST
+	lan.people.append({"name": "a"})
+	for p in ["lobby", "result"]:
+		m.open(p)
+		for i in 5:
+			m.back()
+		check("host in %s: Back again and again closes nothing" % p, left[0] == 0 and m.page == "sure")
+		m.back()
+		check("and returns", m.page == p)
+	for p in ["lobby", "pause", "result"]:
+		m.open(p)
+		for b in m.find_children("*", "Button", true, false):
+			if b.text in [m.tr("Leave the game"), m.tr("Menu")]:
+				b.pressed.emit()
+				break
+		check("the button in %s asks" % p, m.page == "sure" and left[0] == 0)
+	(m.find_child("CloseGame", true, false) as Button).pressed.emit()
+	check("then it closes", left[0] == 1)
+	lan.role = Lan.GUEST
+	m.open("lobby")
+	m.back()
+	check("a guest is not asked", left[0] == 2)
+	lan.role = Lan.OFF
+	v.queue_free()
+	lan.free()
 
 func choices() -> void:
 	Prefs.put("language", "en")
