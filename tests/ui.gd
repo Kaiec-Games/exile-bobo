@@ -97,6 +97,7 @@ func menus() -> void:
 	sim.actors[1].place = 1
 	Prefs.put("matches", 12)
 	Prefs.put("wins", 3)
+	Prefs.put("recent", [true, false, false, true, false, false, false, false, true, false])
 	while Profiles.list().size() < Profiles.MOST:
 		Profiles.add()
 		Prefs.put("name", "WWWWWWWWWWWWWWWW")

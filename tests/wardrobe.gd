@@ -113,6 +113,8 @@ func go() -> void:
 	await wait(0.4)
 	check("alone nobody is asked", m.playing)
 	m.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	m.menus.open("profile")
+	check("the profile shows the results", (m.menus.find_child("Why", true, false) as Label).text.split("\n").size() == 2)
 	check("closing the window counts as lost, too", Profiles.recent() == [0, 1])
 	print("FAILED" if fails else "ALL OK")
 	quit(fails)

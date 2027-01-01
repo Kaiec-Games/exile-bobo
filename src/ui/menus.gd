@@ -411,7 +411,7 @@ func _profile() -> Control:
 	left.add_child(doll)
 	doll.wear(Profiles.outfit())
 	_tried = false
-	var why := _label("", 16, UiTheme.MUTED)
+	var why := _label(_results(), 17, UiTheme.MUTED)
 	why.name = "Why"
 	why.custom_minimum_size = Vector2(380, 44)
 	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -442,6 +442,14 @@ func _profile() -> Control:
 	_need_second()
 	return column.find_child("Back", true, false)
 
+func _results() -> String:
+	var n: int = Prefs.value("matches", 0)
+	if n == 0:
+		return tr("No matches played yet")
+	var r := Profiles.recent()
+	var text := tr("Matches won: %d of %d") % [Prefs.value("wins", 0), n]
+	return text + ("\n" + tr("Of the last %d: %d") % [r[1], r[0]] if r[1] > 0 else "")
+
 func _short_row(to: Node, label: String) -> HBoxContainer:
 	var row := _row(to, label)
 	(row.get_child(0) as Label).custom_minimum_size.x = 170
@@ -454,7 +462,7 @@ func _wear(slot: int, v: int, doll: Doll) -> void:
 	var o := Profiles.outfit()
 	if slot == Outfit.PATTERN:
 		_tried = v == Outfit.GLOW and not Profiles.glows()
-		(_body.find_child("Why", true, false) as Label).text = tr("For more than %d %% wins in the last %d matches, at least %d played. So far: %d of %d") % ([Profiles.GLOW_PERCENT, Profiles.RECENT, Profiles.GLOW_MATCHES] + Profiles.recent()) if _tried else ""
+		(_body.find_child("Why", true, false) as Label).text = tr("For more than %d %% wins in the last %d matches, at least %d played. So far: %d of %d") % ([Profiles.GLOW_PERCENT, Profiles.RECENT, Profiles.GLOW_MATCHES] + Profiles.recent()) if _tried else _results()
 	if slot != Outfit.PATTERN or not _tried:
 		o[slot] = v
 		_put_outfit(o)
