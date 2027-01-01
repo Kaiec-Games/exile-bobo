@@ -19,7 +19,7 @@ var _armor := {}            # id -> armour left, followed through the events
 
 class Bucket:
 	var node: MultiMeshInstance3D
-	var mm: MultiMesh
+	var swarm: Swarm
 	var mat: ShaderMaterial
 	var cap := 0
 	var head := 0
@@ -28,18 +28,11 @@ class Bucket:
 
 	func _init(owner_node: Node, mesh: Mesh, shader: Shader, count: int) -> void:
 		cap = count
-		mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.use_custom_data = true
-		mm.mesh = mesh
-		mm.instance_count = cap
-		mm.visible_instance_count = 0
+		swarm = Swarm.new(mesh, cap, 0, true, true)
 		mat = ShaderMaterial.new()
 		mat.shader = shader
 		mat.set_shader_parameter("sun_dir", Basis.from_euler(Look.SUN_ANGLES).z)
-		node = MultiMeshInstance3D.new()
-		node.multimesh = mm
+		node = swarm.node
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# the matrices hold data, not places, so the engine must not cull by them
@@ -53,10 +46,10 @@ class Bucket:
 		head = (head + 1) % cap
 		used = mini(maxi(used, i + 1), cap)
 		ends = maxf(ends, birth + life)
-		mm.set_instance_transform(i, Transform3D(Basis(vel, Vector3(birth, life, gravity), size), pos))
-		mm.set_instance_color(i, color)
-		mm.set_instance_custom_data(i, custom)
-		mm.visible_instance_count = used
+		swarm.place(i, Transform3D(Basis(vel, Vector3(birth, life, gravity), size), pos))
+		swarm.paint(i, color)
+		swarm.custom(i, custom)
+		swarm.show(used)
 		node.visible = true
 
 	func tick(now: float) -> void:
@@ -71,7 +64,7 @@ class Bucket:
 		head = 0
 		used = 0
 		ends = 0.0
-		mm.visible_instance_count = 0
+		swarm.show(0)
 		node.visible = false
 
 func setup(muzzle: Callable) -> void:

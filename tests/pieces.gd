@@ -77,10 +77,10 @@ func go() -> void:
 		var bad := 0
 		var shown := 0
 		for pool in view._pieces.values():
-			shown += pool.mm.visible_instance_count
+			shown += pool.swarm.mm.visible_instance_count
 		for id in live:
 			var it = view._built[id]
-			var t: Transform3D = it.pool.mm.get_instance_transform(it.slot)
+			var t: Transform3D = it.pool.swarm.mm.get_instance_transform(it.slot)
 			bad += int(not t.is_equal_approx(it.xf))
 		print("churn: %d standing, %d drawn, %d wrong, %d still moving" % [live.size(), shown, bad, view._moving.size()])
 	elif mode == "stress":

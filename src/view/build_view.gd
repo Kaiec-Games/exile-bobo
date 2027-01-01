@@ -32,19 +32,19 @@ class Item:
 ## Instances of one mesh, kept densely packed.
 class Pool:
 	var node: MultiMeshInstance3D
-	var mm: MultiMesh
+	var swarm: Swarm
 	var items: Array[Item] = []
 
 	func add(it: Item) -> bool:
-		if items.size() >= mm.instance_count:
+		if items.size() >= swarm.mm.instance_count:
 			return false
 		it.pool = self
 		it.slot = items.size()
 		items.append(it)
-		mm.visible_instance_count = items.size()
+		swarm.show(items.size())
 		node.visible = true
-		mm.set_instance_color(it.slot, Color.WHITE)
-		mm.set_instance_custom_data(it.slot, it.custom)
+		swarm.paint(it.slot, Color.WHITE)
+		swarm.custom(it.slot, it.custom)
 		return true
 
 	func remove(it: Item) -> void:
@@ -52,9 +52,8 @@ class Pool:
 		if last != it:
 			items[it.slot] = last
 			last.slot = it.slot
-			mm.set_instance_transform(last.slot, mm.get_instance_transform(items.size()))
-			mm.set_instance_custom_data(last.slot, last.custom)
-		mm.visible_instance_count = items.size()
+			swarm.copy(items.size(), last.slot)
+		swarm.show(items.size())
 		node.visible = not items.is_empty()
 
 var _pieces := {}            # kind -> Pool
@@ -101,8 +100,8 @@ func _warm_up() -> void:
 	var pools: Array = _pieces.values() + _signs.values() + [_buoys]
 	for p: Pool in pools:
 		if p.items.is_empty():
-			p.mm.set_instance_transform(0, tiny)
-			p.mm.visible_instance_count = 1
+			p.swarm.place(0, tiny)
+			p.swarm.show(1)
 			p.node.visible = true
 	_ghost.mesh = _ghost_meshes.values()[0]
 	_ghost.transform = tiny
@@ -110,7 +109,7 @@ func _warm_up() -> void:
 	for i in 6:
 		await get_tree().process_frame
 	for p: Pool in pools:
-		p.mm.visible_instance_count = p.items.size()
+		p.swarm.show(p.items.size())
 		p.node.visible = not p.items.is_empty()
 
 ## Not part of the view contract's list, but harmless to call: shadows follow the level.
@@ -137,16 +136,9 @@ static func _centred(mesh: Mesh, scale: float) -> Mesh:
 
 func _pool(mesh: Mesh, mat: Material, capacity: int) -> Pool:
 	var p := Pool.new()
-	p.mm = MultiMesh.new()
-	p.mm.transform_format = MultiMesh.TRANSFORM_3D
-	p.mm.use_custom_data = true
 	# without instance colours the Compatibility renderer turns vertex colours black
-	p.mm.use_colors = true
-	p.mm.mesh = mesh
-	p.mm.instance_count = capacity
-	p.mm.visible_instance_count = 0
-	p.node = MultiMeshInstance3D.new()
-	p.node.multimesh = p.mm
+	p.swarm = Swarm.new(mesh, capacity, 0, true, true)
+	p.node = p.swarm.node
 	p.node.material_override = mat
 	# the whole island: instances come and go, the bounds must not be recomputed each time
 	p.node.custom_aabb = AABB(Vector3(-170, -30, -170), Vector3(340, 110, 340))
@@ -162,7 +154,7 @@ func on_event(e: Dictionary) -> void:
 			var it: Item = _built.get(e.piece)
 			if it:
 				it.custom.r = clampf(1.0 - e.hp, 0.0, 1.0)
-				it.pool.mm.set_instance_custom_data(it.slot, it.custom)
+				it.pool.swarm.custom(it.slot, it.custom)
 				it.hit = 0.0
 				_moving[it] = true
 		"broken":
@@ -244,7 +236,7 @@ func _place(it: Item) -> bool:
 			basis = basis * Basis(Vector3.RIGHT, (it.seed - 0.5) * 0.7 * k) * Basis(Vector3.BACK, (fposmod(it.seed * 7.0, 1.0) - 0.5) * 0.6 * k)
 			size *= Vector3(1.0 - 0.45 * k * k, maxf(1.0 - k * k, 0.02), 1.0 - 0.45 * k * k)
 			at.y += sin(k * PI) * 0.25 - k * k * 0.5
-	it.pool.mm.set_instance_transform(it.slot, Transform3D(basis * Basis.from_scale(size), at))
+	it.pool.swarm.place(it.slot, Transform3D(basis * Basis.from_scale(size), at))
 	return it.born >= pop and it.hit >= SHAKE and it.gone < 0.0
 
 func _process(dt: float) -> void:

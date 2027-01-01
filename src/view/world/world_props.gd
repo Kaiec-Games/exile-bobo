@@ -9,7 +9,7 @@ const SWAY := {"palm": [0.22, 2.0, 7.0], "pine": [0.11, 2.0, 8.0], "bush": [0.06
 const WOBBLE := 0.45
 const SHRINK := 0.3
 
-var _where := {}       # prop id -> [MultiMesh, index, Transform3D]
+var _where := {}       # prop id -> [Swarm, index, Transform3D]
 var _busy := {}        # prop id -> [seconds, removing]
 var _groups: Array[MultiMeshInstance3D] = []
 var _materials := {}   # kind -> ShaderMaterial
@@ -34,20 +34,17 @@ func setup(island: Island) -> void:
 			var path := "res://assets/props/%s.glb" % kind
 			meshes[kind] = Look.mesh_of(path) if ResourceLoader.exists(path) else WorldPlaceholder.make(kind)
 		var ids: Array = groups[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = ids.any(func(id: int) -> bool: return island.props[id].has("tint"))
-		mm.mesh = meshes[kind]
-		mm.instance_count = ids.size()
+		var tinted := ids.any(func(id: int) -> bool: return island.props[id].has("tint"))
+		var swarm := Swarm.new(meshes[kind], ids.size(), ids.size(), tinted, false)
 		for i in ids.size():
 			var p: Dictionary = island.props[ids[i]]
 			var t := Transform3D(p.xf.basis * Basis.from_scale(Vector3.ONE * p.scale), p.xf.origin)
-			mm.set_instance_transform(i, t)
-			if mm.use_colors:
-				mm.set_instance_color(i, p.get("tint", Color.WHITE))
-			_where[ids[i]] = [mm, i, t]
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
+			swarm.place(i, t)
+			if tinted:
+				swarm.paint(i, p.get("tint", Color.WHITE))
+			_where[ids[i]] = [swarm, i, t]
+		var node := swarm.node
+		swarm.flush()
 		node.material_override = _material(kind)
 		node.set_meta("kind", kind)
 		add_child(node)
@@ -93,7 +90,7 @@ func _process(dt: float) -> void:
 	for id in _busy.keys():
 		var b: Array = _busy[id]
 		var w: Array = _where[id]
-		var mm: MultiMesh = w[0]
+		var swarm: Swarm = w[0]
 		var base: Transform3D = w[2]
 		b[0] += dt
 		var t: Transform3D = base
@@ -111,6 +108,6 @@ func _process(dt: float) -> void:
 			if k >= 1.0:
 				t = base
 				_busy.erase(id)
-		mm.set_instance_transform(w[1], t)
+		swarm.place(w[1], t)
 	if _busy.is_empty():
 		set_process(false)

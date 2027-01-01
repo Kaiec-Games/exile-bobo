@@ -35,6 +35,7 @@ const FAR := 60.0
 const FAR_EVERY := 4
 
 static var _blobs: MultiMeshInstance3D
+static var _blob_swarm: Swarm
 static var _body: ArrayMesh  # shared by all
 
 var id := 0
@@ -722,14 +723,8 @@ func _make_blobs() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = BLOB
 	quad.material = mat
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = quad
-	mm.instance_count = Rules.ACTORS
-	for i in Rules.ACTORS:
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	_blobs = MultiMeshInstance3D.new()
-	_blobs.multimesh = mm
+	_blob_swarm = Swarm.new(quad, Rules.ACTORS, Rules.ACTORS, false, false) # all of size zero
+	_blobs = _blob_swarm.node
 	_blobs.top_level = true
 	_blobs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_blobs.custom_aabb = AABB(Vector3(-200, -20, -200), Vector3(400, 100, 400))
@@ -755,4 +750,4 @@ func _place_blob(actor: Actor, at: Vector3) -> void:
 		else:
 			size = 0.0
 	var basis := Basis(Quaternion(Vector3.UP, normal.normalized())) * Basis.from_scale(Vector3.ONE * maxf(size, 0.0))
-	_blobs.multimesh.set_instance_transform(id % Rules.ACTORS, Transform3D(basis, floor_at + normal * 0.06))
+	_blob_swarm.place(id % Rules.ACTORS, Transform3D(basis, floor_at + normal * 0.06))

@@ -10,6 +10,7 @@ const REACH := {"hut": 4.6, "lighthouse": 3.6, "shipwreck": 8.0, "cliff": 2.6, "
 
 var material := ShaderMaterial.new()
 var _nodes: Array[MultiMeshInstance3D] = []
+var _swarms: Array[Swarm] = []
 
 func setup(island: Island, data: WorldData) -> void:
 	material.shader = preload("res://src/view/world/shaders/grass.gdshader")
@@ -60,22 +61,19 @@ func setup(island: Island, data: WorldData) -> void:
 			var keep: Array = list[i]
 			list[i] = list[k]
 			list[k] = keep
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = mesh
-		mm.instance_count = list.size()
+		var swarm := Swarm.new(mesh, list.size(), list.size(), false, true)
 		for i in list.size():
-			mm.set_instance_transform(i, list[i][0])
-			mm.set_instance_custom_data(i, Color(list[i][1], 0, 0, 0))
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
+			swarm.place(i, list[i][0])
+			swarm.custom(i, Color(list[i][1], 0, 0, 0))
+		var node := swarm.node
+		swarm.flush()
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var box := mm.get_aabb()
+		var box := swarm.mm.get_aabb()
 		node.visibility_range_end = NEAR_END + box.size.length() * 0.5 + 2.0
 		add_child(node)
 		_nodes.append(node)
+		_swarms.append(swarm)
 
 ## One byte per square metre, set where something solid stands.
 func _footprints(island: Island) -> PackedByteArray:
@@ -100,9 +98,9 @@ func _footprints(island: Island) -> PackedByteArray:
 
 func apply_quality() -> void:
 	var part: float = Quality.now.grass
-	for node in _nodes:
-		node.visible = part > 0.0
-		node.multimesh.visible_instance_count = int(node.multimesh.instance_count * part)
+	for i in _nodes.size():
+		_nodes[i].visible = part > 0.0
+		_swarms[i].show(int(_swarms[i].mm.instance_count * part))
 
 ## Five fat blades and one flower. UV.x: 0 blade, 1 stalk, 2 petal, 3 heart. UV.y: height along the blade.
 func _tuft() -> ArrayMesh:
