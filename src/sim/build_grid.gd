@@ -108,6 +108,55 @@ func _check(parts: Array) -> void:
 				p.fall = sim.tick + 6 + group[p] * FALL_EVERY
 				_falling = true
 
+## ---- for bots: what somebody up there stands on ----
+## Everything that hangs together with a part, and which of it holds it up.
+func whole(start: Piece) -> Array:
+	var group := {start: true}
+	var line: Array = [start]
+	while line and group.size() < 120:
+		for o in _touching(line.pop_back()):
+			if not group.has(o):
+				group[o] = true
+				line.append(o)
+	return group.keys()
+
+func feet(parts: Array) -> Array:
+	return parts.filter(func(p: Piece) -> bool: return _on_ground(p.kind, p.transform))
+
+## Where one can step from a part to the next: both ends of a ramp, the sides of a floor.
+static func _ends(p: Piece) -> Array[Vector3]:
+	if p.kind == Rules.Kind.RAMP:
+		return [p.transform * Vector3(0, 0, 2), p.transform * Vector3(0, 3, -2)]
+	return [p.transform * Vector3(0, 0, 2), p.transform * Vector3(0, 0, -2), p.transform * Vector3(2, 0, 0), p.transform * Vector3(-2, 0, 0)]
+
+## The way on foot over built parts from the ground (or the sea) to this one; empty if there is none.
+func way_up(to: Piece) -> PackedVector3Array:
+	var from := {to: null}   # part -> [the one after it, where one steps over]
+	var line: Array = [to]
+	var i := 0
+	while i < line.size() and i < 120:
+		var p: Piece = line[i]
+		i += 1
+		if p.kind == Rules.Kind.RAMP:
+			var low := _ends(p)[0]
+			if low.y < maxf(sim.island.height(low.x, low.z), sim.tide) + 1.3 or sim.ray(low + Vector3.UP * 0.8, low + Vector3.DOWN * 1.2, Rules.L_WORLD):
+				var out := PackedVector3Array([low])
+				var q := p
+				while from[q] != null:
+					out.append(from[q][1])
+					q = from[q][0]
+				out.append(q.transform * Vector3(0, 1.5 if q.kind == Rules.Kind.RAMP else 0.0, 0))
+				return out
+		for o: Piece in _touching(p):
+			if from.has(o) or o.kind == Rules.Kind.WALL:
+				continue
+			for a in _ends(p):
+				for b in _ends(o):
+					if not from.has(o) and a.distance_squared_to(b) < 1.5:
+						from[o] = [p, a]
+						line.append(o)
+	return PackedVector3Array()
+
 ## Scenery is gone: what stood on it may have lost its hold.
 func lost_ground(at: Vector3) -> void:
 	_lost.append([sim.tick + 2, at]) # the physics world knows a tick later

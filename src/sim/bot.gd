@@ -28,6 +28,23 @@ var _prey := -1             # the egg it is after
 var _prey_until := 0.0
 var _carry_until := 0.0
 var _places := 0.0          # match time until which it tries to put down a bomb
+var _high: Actor              # somebody on top of something built, whom it goes after
+var _high_until := 0.0
+var _high_next := 0.0       # when it looks for the next one
+var _stuck_at := Vector3.INF
+var _walked := 0.0          # how long it has tried to get away from there
+var _walked_from := Vector3.ZERO
+var _fails := 0             # times it got stuck at the same place
+var _aside := Vector3.ZERO
+var _aside_until := 0.0
+var _climb := PackedVector3Array() # the way up there over built parts
+var _step := 0
+var _break: Piece           # the part it wants to destroy
+var _sap := Vector3.INF     # it has put a bomb there and stays away
+var _route := PackedVector3Array()
+var _route_goal := Vector3.INF
+var _route_until := 0.0
+var _leg := 0
 var _rest_until := 0.0      # leaves its own egg alone until then
 
 func _init(a: Actor, facing: float) -> void:
@@ -44,6 +61,9 @@ func _init(a: Actor, facing: float) -> void:
 func reborn() -> void:
 	target = null
 	visible = false
+	_high = null
+	_break = null
+	_sap = Vector3.INF
 	_prey = -1
 	_t_goal = 0.0
 
@@ -76,11 +96,18 @@ func think(dt: float) -> void:
 		_decide(c)
 	var p := me.global_position
 	var danger := p.y < sim.tide + 2.2
-	var to := goal - p
+	while _step > 0 and _step < _climb.size() and Vector2(_climb[_step].x - p.x, _climb[_step].z - p.z).length() < 0.9:
+		_step += 1
+	if _step > 0 and (_step >= _climb.size() or p.y < _climb[_step - 1].y - 3.5): # up there, or fallen off
+		_let_go()
+		_t_goal = 0.0
+	var to := _way(p) - p
 	to.y = 0
 	if target and visible and not me.held:
 		_seen += dt
-		to = _fight(dt, c, to, danger)
+		to = _fight(dt, c, to, danger or _step > 0)
+	elif _tear_down(dt, c, p):
+		to = Vector3.ZERO
 	else:
 		_seen = 0.0
 		_pitch = lerpf(_pitch, 0.0, 4.0 * dt)
@@ -113,6 +140,14 @@ func think(dt: float) -> void:
 	else:
 		_stuck = maxf(0.0, _stuck - dt)
 	_last = p
+	# hopping on the spot is not getting anywhere either
+	_walked = _walked + dt if walks and not (target and visible) else 0.0
+	if _walked == 0.0 or Vector2(p.x - _walked_from.x, p.z - _walked_from.z).length() > 1.2:
+		_walked = 0.0
+		_walked_from = p
+	elif _walked > 1.6:
+		_walked = 0.0
+		_give_way()
 	c.yaw = _yaw
 	c.pitch = _pitch
 	var local := Basis(Vector3.UP, -_yaw) * (to.normalized() if walks else Vector3.ZERO)
@@ -121,6 +156,28 @@ func think(dt: float) -> void:
 		c.buttons |= Command.RUN
 	c.build = _build
 	_build = Rules.Kind.NONE
+
+## Where to go next: straight to the goal on the island, along the paths on maps with walls and storeys.
+func _way(p: Vector3) -> Vector3:
+	if sim.time < _aside_until:
+		_route_until = 0.0
+		return _aside
+	if _climb and _step > 0:
+		return _climb[mini(_step, _climb.size() - 1)]
+	var plan := sim.island.plan
+	if plan == null:
+		return goal
+	if goal.distance_squared_to(_route_goal) > 2.0 or sim.time > _route_until:
+		_route = plan.route(p, goal)
+		_route_goal = goal
+		_route_until = sim.time + 4.0
+		_leg = 0
+	while _leg < _route.size():
+		var q := _route[_leg]
+		if absf(q.y - p.y) > 2.0 or Vector2(q.x - p.x, q.z - p.z).length() > (1.5 if _leg == 0 else 0.9):
+			return q
+		_leg += 1
+	return goal
 
 func _fight(dt: float, c: Command, to: Vector3, danger: bool) -> Vector3:
 	var aim := target.global_position + Vector3(0, 1.0, 0) + _err * maxf(0.45, 2.0 - _seen * (0.25 + _skill * 0.6))
@@ -145,17 +202,43 @@ func _unstick(dt: float, c: Command) -> void:
 	if _stuck > 0.25:
 		c.buttons |= Command.JUMP
 	if _stuck > 1.1:
-		_stuck = 0.0
-		_strafe = -_strafe
-		_t_goal = 0.0
-		if me.timber >= 30 and sim.rng.randf() < 0.6:
-			_build = Rules.Kind.RAMP
+		_give_way()
+
+func _give_way() -> void:
+	_stuck = 0.0
+	if me.global_position.distance_to(_stuck_at) > 3.0:
+		_stuck_at = me.global_position
+		_fails = 0
+	_fails += 1
+	if _wall_ahead():
+		return
+	_strafe = -_strafe
+	_t_goal = 0.0
+	_route_until = 0.0
+	if _fails > 1:
+		_step_aside()
+	if me.timber >= 30 and sim.rng.randf() < (0.6 if sim.island.plan == null or _fails > 3 else 0.0):
+		_build = Rules.Kind.RAMP
+
+## The straight way does not work here: a few metres to where there is room, then on from there.
+func _step_aside() -> void:
+	var p := me.global_position
+	var best := 0.0
+	var first := sim.rng.randf() * TAU
+	for i in 10:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, first + i * TAU / 10.0)
+		var hit := sim.ray(p + Vector3.UP * 0.9, p + Vector3.UP * 0.9 + d * 7.0, Rules.L_WORLD | Rules.L_PIECE)
+		var free: float = (hit.position.distance_to(p + Vector3.UP * 0.9) if hit else 7.0) * sim.rng.randf_range(0.6, 1.0)
+		if free > best:
+			best = free
+			_aside = p + d * free
+	_aside_until = sim.time + 0.5 + minf(_fails, 5) * 0.3
 
 func _decide(c: Command) -> void:
 	var p := me.global_position
 	if target and (not target.alive or p.distance_to(target.global_position) > 60):
 		target = null
-	var best := 26.0 + _skill * 10.0 + sim.stage * 4.0
+	var best := 26.0 + _skill * 10.0 + maxf(sim.stage, sim.time / 45.0 if sim.dry else 0.0) * 4.0
 	var pick: Actor = null
 	for a in sim.actors:
 		if a != me and a.alive:
@@ -179,6 +262,8 @@ func _decide(c: Command) -> void:
 	_watch_bombs(c, p)
 	_plan_bomb(c, p)
 	_look_for_eggs()
+	if _go_after(p):
+		return
 	if _egg_errand(c, p):
 		return
 	if _t_goal > 0 and p.distance_to(goal) > 2.0:
@@ -192,6 +277,13 @@ func _decide(c: Command) -> void:
 		# stay around the own egg
 		goal = me.egg.global_position + Vector3(sim.rng.randf_range(-9, 9), 0, sim.rng.randf_range(-9, 9))
 		return
+	if sim.dry and sim.time > 60.0 and sim.rng.randf() < 0.6: # no sea brings them together
+		var others := sim.actors.filter(func(a: Actor) -> bool: return a != me and a.in_match())
+		if others:
+			var a: Actor = others[sim.rng.randi() % others.size()]
+			goal = a.global_position if a.alive else a.egg.global_position
+			_t_goal = 9.0
+			return
 	var crate: Variant = sim.nearest_crate(p, 45.0)
 	goal = crate if crate != null and sim.rng.randf() < 0.8 else sim.dry_point()
 
@@ -215,6 +307,7 @@ func _watch_bombs(c: Command, p: Vector3) -> void:
 			return
 		for a in sim.actors:
 			worth = worth or (a != me and a.alive and a.global_position.distance_to(b.global_position) < 2.6)
+		worth = worth or b.global_position.distance_to(_sap) < 4.0
 	if not worth or sim.rng.randf() > 0.3 + _skill * 0.5:
 		return
 	if me.weapon == Rules.Weapon.BOMB:
@@ -244,6 +337,139 @@ func _plan_bomb(c: Command, p: Vector3) -> void:
 		return
 	_places = sim.time + 0.8
 	c.weapon = Rules.Weapon.BOMB
+
+## ---- somebody who has built high up ----
+## Waiting on top of a ramp is no way out: it climbs after them or brings down what they stand on.
+func _go_after(p: Vector3) -> bool:
+	if me.held or me.laying > 0 or p.y < sim.tide - 1.0 and _step == 0 and not me.in_water:
+		return false
+	if _high and (not _high.alive or sim.time > _high_until or _high.global_position.y < p.y + 1.0 and _step == 0):
+		_let_go()
+	if _high == null:
+		if sim.time < _high_next:
+			return false
+		_high_next = sim.time + sim.rng.randf_range(1.0, 2.0)
+		_choose_high(p)
+		if _high == null:
+			return false
+	if _sap != Vector3.INF:
+		if not sim.bombs.any(func(b: Bomb) -> bool: return b.by == me.id):
+			_sap = Vector3.INF
+			_plan_attack(p)
+		else: # away from the bomb
+			goal = p + ((p - _sap) * Vector3(1, 0, 1)).normalized() * 8.0
+			return true
+	if _climb:
+		if _step == 0:
+			goal = _climb[0]
+			if Vector2(p.x - goal.x, p.z - goal.z).length() < 1.3 and absf(p.y - goal.y) < 2.5:
+				_step = 1
+		return true
+	if not is_instance_valid(_break) or _break.hp <= 0 or _break.is_queued_for_deletion():
+		_plan_attack(p)
+	if is_instance_valid(_break):
+		goal = _break.global_position
+	return _high != null
+
+func _let_go() -> void:
+	_high = null
+	_climb.clear()
+	_step = 0
+	_break = null
+	_sap = Vector3.INF
+
+func _choose_high(p: Vector3) -> void:
+	var best := 55.0
+	var after := 0
+	for b in sim.actors:
+		after += int(b.bot != null and b.alive and b.bot._high != null)
+	if after >= 4:
+		return
+	for a in sim.actors:
+		if a == me or not a.alive or a.global_position.y < p.y + 2.5:
+			continue
+		var q := a.global_position
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d < best and q.y > maxf(sim.island.height(q.x, q.z), sim.tide) + 3.5 and sim.grid._under(a):
+			best = d
+			_high = a
+	if _high and sim.rng.randf() > 0.35 + _skill * 0.4:
+		_high = null
+	if _high:
+		_high_until = sim.time + 30.0
+		_plan_attack(p)
+
+## Up after them if there is a way, or at the parts that hold everything.
+func _plan_attack(p: Vector3) -> void:
+	_climb.clear()
+	_step = 0
+	_break = null
+	var on := sim.grid._under(_high)
+	if on == null:
+		_high = null
+		return
+	var parts := sim.grid.whole(on)
+	var way := sim.grid.way_up(on)
+	var mine := sim.grid._under(me)
+	var feet := [] if mine in parts else sim.grid.feet(parts).filter(func(f: Piece) -> bool: return f.position.y + 2.5 > sim.tide)
+	if way and (feet.is_empty() or feet.size() > 8 or sim.rng.randf() < 0.5):
+		_climb = way
+		return
+	var best := 1e9
+	for f: Piece in feet:
+		var d := f.global_position.distance_to(p)
+		if d < best:
+			best = d
+			_break = f
+	if _break == null:
+		_high = null
+
+## Stands still and breaks the part, if it is in reach. True while it does.
+func _tear_down(dt: float, c: Command, p: Vector3) -> bool:
+	if not is_instance_valid(_break) or _break.hp <= 0 or me.held:
+		return false
+	var mid := _break.global_position + Vector3(0, 1.3, 0)
+	if _break.kind == Rules.Kind.DECK:
+		mid.y -= 1.3
+	var d := mid - me.eye()
+	var flat := Vector2(d.x, d.z).length()
+	if flat > 16.0 or sim.time < _places:
+		return false
+	var hit := sim.ray(me.eye(), me.eye() + d * 1.1, Rules.L_WORLD | Rules.L_PIECE)
+	if hit and not hit.collider is Piece:
+		return false
+	# a bomb does it at once
+	if flat < 4.0 and me.ammo[Rules.Weapon.BOMB] > 0 and me.tiers[Rules.Weapon.BOMB] > 0 and _sap == Vector3.INF:
+		_places = sim.time + 0.8
+		_sap = p
+		c.weapon = Rules.Weapon.BOMB
+		return true
+	var near: float = hit.position.distance_to(me.eye()) if hit else d.length()
+	var w := Rules.Weapon.HOOK
+	for i: int in [Rules.Weapon.RATTLER, Rules.Weapon.HORN]:
+		if me.tiers[i] > 0 and w == Rules.Weapon.HOOK and near > 2.6:
+			w = i as Rules.Weapon
+	if w == Rules.Weapon.HOOK and near > 2.6:
+		return false
+	if me.weapon != w:
+		c.weapon = w
+	_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), minf(1.0, 8.0 * dt))
+	_pitch = lerpf(_pitch, atan2(d.y, flat), minf(1.0, 8.0 * dt))
+	if me.weapon == w and (-Rules.look_basis(_yaw, _pitch).z).angle_to(d) < 0.25:
+		c.buttons |= Command.FIRE
+	return true
+
+## Something built bars the way: that goes first.
+func _wall_ahead() -> bool:
+	var to := _way(me.global_position) - me.global_position
+	to.y = 0.0
+	for h: float in [0.9, 0.3, 1.6]:
+		var from := me.global_position + Vector3.UP * h
+		var hit := sim.ray(from, from + to.normalized() * 2.5, Rules.L_PIECE)
+		if hit:
+			_break = hit.collider as Piece
+			return true
+	return false
 
 func _look_for_eggs() -> void:
 	for g in sim.eggs:
