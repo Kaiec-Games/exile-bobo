@@ -5,7 +5,7 @@ Guidance for AI coding agents working in this repository. What the game is becom
 Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on old integrated graphics. PC game with mouse and keyboard or a controller, unlike its sister apps. GPL-3.0-or-later.
 
 ## Ground rules
-- No tracking, no ads, no server of our own. Network is only used to play with others (`src/net`): in the local network, nothing is sent before its page is opened; in browsers over the internet with a code, off until the player allows it, and nothing is sent unless a game is opened or joined. Name every outside service on that page (`Menus._ask_online`). No outside assets. No names of other games anywhere, including commits.
+- No tracking, no ads, no server of our own. Network is only used to play with others (`src/net`): in the local network, nothing is sent before its page is opened; with a code over the internet, off until the player allows it, and nothing is sent unless a game is opened or joined. Name every outside service on that page (`Menus._ask_online`). No outside assets. No names of other games anywhere, including commits.
 - English and German: every text through `tr()`, German in `src/ui/texts.gd`. Plain language, no jokes.
 - `src/sim` must run without a window and never refer to views, input or sound.
 - Nothing may flicker: draw positions interpolated between ticks, no full-screen flashes, no coplanar faces.
@@ -16,6 +16,7 @@ Godot 4.7.2, GDScript, Compatibility renderer (OpenGL 3.3) because it runs on ol
 
 ## Commands
 ```sh
+./webrtc.sh                                                          # once: fetches the WebRTC extension, needed to play with a code
 godot --headless --path . --import                                   # after adding files or classes
 tests/run.sh --headless --fixed-fps 60 -s tests/sim.gd               # rules, four full bot matches, 20 s
 tests/run.sh --headless --fixed-fps 60 -s tests/egg.gd               # rules of the egg; with "-- roll": rolling on the island
@@ -33,6 +34,7 @@ TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/pad.gd -- --level=lo
 LIMIT=80 tests/run.sh --headless -s tests/lan.gd                     # two devices over a bad line, 40 s; tests/lan_app.gd: the whole game twice
 tests/run.sh --headless -s tests/meet.gd -- --meet=ws://127.0.0.1:8493   # codes, encryption, meeting point, failures
 tests/online/run.sh [public]                                         # two browser pages play together, 1 min; public: through the real services
+tests/online/apps.sh macOS Android                                   # installed versions that play by themselves, against each other or a page (one.mjs)
 tests/run.sh --headless -s tests/clip.gd                             # weapons, beaks and tails stay out of walls
 tests/balance.sh                                                     # numbers from 16 bot matches, under a minute
 TW_HOME=/tmp/tw tests/run.sh --resolution 1280x720 -s tests/play.gd -- --level=low    # whole game by script: smoothness, building, budget

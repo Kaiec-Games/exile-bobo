@@ -21,7 +21,7 @@ Background #0d1830, panel #17264a, text #fff6e0, links #ffc95c, buttons #ff6b57.
 
 Every dodo has one egg. Knocked out, you hatch from it as a chick and play on. Without an egg you are extinct. So hide yours well, or carry off the eggs of others. Carrying an egg makes you slower, and you can neither shoot nor build.
 
-- Alone against the computer, or with up to eight devices in the same local network; in the browser with a code, also over the internet (not together with the installed versions)
+- Alone against the computer, or with up to eight devices in the same local network, or with a code over the internet, in the browser and in the installed versions together
 - Practice island that shows every move
 - Mouse and keyboard, controller or touch; every key and button can be changed
 - Runs on ordinary computers, with a low graphics level for older laptops
@@ -54,7 +54,7 @@ Generative AI was used to assist in creating the code and assets.
 
 Jeder Dodo hat ein Ei. Wirst du besiegt, schlüpfst du daraus als Küken und spielst weiter. Ohne Ei bist du ausgestorben. Versteck deins also gut, oder trag die Eier der anderen davon. Wer ein Ei trägt, ist langsamer und kann weder schießen noch bauen.
 
-- Allein gegen den Computer oder mit bis zu acht Geräten im selben lokalen Netzwerk; im Browser mit einem Code, auch übers Internet (nicht zusammen mit den installierten Fassungen)
+- Allein gegen den Computer oder mit bis zu acht Geräten im selben lokalen Netzwerk, oder mit einem Code übers Internet, im Browser und in den installierten Fassungen zusammen
 - Übungsinsel, die alles zeigt
 - Maus und Tastatur, Controller oder Touch, alle Tasten änderbar
 - Läuft auf gewöhnlichen Computern, mit niedriger Grafikstufe für ältere Laptops

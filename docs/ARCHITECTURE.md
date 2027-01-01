@@ -46,14 +46,14 @@ One device hosts and runs the match, up to seven join. ENet for the match (UDP 4
 - `Rewind` judges a guest's shot by where the others were on the guest's screen.
 - A menu does not stop such a match. A device that stays silent for 10 to 20 seconds counts as gone.
 
-### From browser to browser
-Browsers can neither search a network nor use ENet. There `Main` takes `Online`, a `Lan` with another connection underneath; everything above it is the same. `--online` shows its pages on a computer, but only browsers can connect.
+### With a code
+Browsers can neither search a network nor use ENet. `Online` is a `Lan` with another connection underneath; everything above it is the same. Browsers only have this way; installed versions offer both (`Menus.use`, setting "way"), so they can play with browsers. They need the WebRTC extension of the Godot project, which `webrtc.sh` fetches into `addons/` (not in the repository). There is none for 32-bit Android: `Online.possible` is false there and only the local network is offered. The extension still tidies up in the background when a connection ends, so `Online._exit_tree` waits a moment.
 
 1. The host gets a random code (`RoomCode`). Slowly worked out from it: the name of a meeting place and two keys. The code itself is never sent.
 2. Host and guest meet at `MeetingPoint`, a public MQTT service (test.mosquitto.org) over a web socket. Each listens to a box of its own. Everything is encrypted and sealed for its box; what does not open is ignored. The guest repeats its greeting until the host answers.
 3. `DirectLine` is the WebRTC connection: three channels like those of ENet. STUN (stun.cloudflare.com) is only asked for the own internet address. In the same Wi-Fi the devices talk without a detour. There is no relay, so some mobile and company networks cannot be connected.
 4. The guest leaves the meeting point once it is connected; the host stays for others.
 
-Browsers stop a page in the background completely. Hence the long patience in the lobby, where people switch to another app to pass on the code. The public service promises nothing and is meant for trying things out; before a real release it needs a replacement, only `MeetingPoint` knows it.
+Browsers stop a page in the background completely, phones an app. Hence the long patience in the lobby, where people switch to another app to pass on the code. The public service promises nothing and is meant for trying things out; before a real release it needs a replacement, only `MeetingPoint` knows it.
 
 `Practice` is a `MatchSim` without opponents, tide and end; its seed is `Island.PRACTICE`. It counts the steps, `src/ui/hud/coach.gd` words them, `PracticeView` marks the place.
