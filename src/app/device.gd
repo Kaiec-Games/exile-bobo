@@ -24,6 +24,10 @@ static func can_quit() -> bool:
 static func can_fullscreen() -> bool:
 	return not app and not ios
 
+## Browsers on Android can put the page sideways after a tap, those on iPhones cannot.
+static func can_turn() -> bool:
+	return web and handheld and bool(JavaScriptBridge.eval("!!(screen.orientation && screen.orientation.lock)"))
+
 ## Defaults that differ from the ones for computers.
 static func default(key: String, usual: Variant) -> Variant:
 	if handheld:

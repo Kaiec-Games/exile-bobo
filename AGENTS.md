@@ -61,6 +61,7 @@ If only the browser version has changed, `./build.sh Web` and `./itch.sh web` ar
 
 ## Renderer pitfalls
 - The first use of a material costs up to 0.1 s. Draw it once unseen at the start (`BuildView._warm_up`, `EggView._warm`, `Fx.setup`).
+- In browsers the frame may have no height or width for a while (itch.io, when a phone leaves full screen). Sizes then become endless and controls lose theirs for good. `html/head_include` in the Web preset keeps the last real size and puts upright phones sideways after a tap; `tests/online/shrink.mjs` shows it.
 - A MultiMesh with custom data also needs `use_colors = true`, or vertex colours turn black.
 - `sway.gdshader` and `fighter.gdshader` repeat the lighting of `stylized.gdshader`; change all three together.
 - `ALBEDO` takes sRGB values here; vertex colours are stored as sRGB.

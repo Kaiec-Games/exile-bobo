@@ -72,7 +72,7 @@ func _ready() -> void:
 	top.add_child(_fps)
 	_pad.slot_at = func(at: Vector2) -> int: return hud.slot_at(at)
 	_pad.pause.connect(pause)
-	_turn = _cover(top, tr("Turn the device sideways"))
+	_turn = _cover(top, tr("Tap here or turn the device sideways" if Device.can_turn() else "Turn the device sideways")) # the page does it, see html/head_include
 	(_turn.get_child(0) as Label).add_theme_font_size_override("font_size", 76)
 	_turn.visible = false
 	_load_behind(_cover(top, tr("Loading")))

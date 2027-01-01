@@ -131,7 +131,7 @@ func _add_button(b: String) -> void:
 	_buttons[b] = p
 	add_child(p)
 	var r := _radius(b)
-	p.size = Vector2.ONE * r * 2.4 # a little larger than the picture
+	p.size = _room(b)
 	p.reach = func(at: Vector2) -> bool: return at.distance_to(p.size * 0.5) < r * 1.15
 	p.draw.connect(_draw_button.bind(b, p))
 	p.pressed.connect(func(_at: Vector2): _press(b))
@@ -141,6 +141,9 @@ func _add_button(b: String) -> void:
 
 func _radius(b: String) -> float:
 	return 42.0 if WATCH.has(b) else BUTTONS[b][1]
+
+func _room(b: String) -> Vector2:
+	return Vector2.ONE * _radius(b) * 2.4 # a little larger than the picture
 
 func _show_parts() -> void:
 	for p: Control in [_view, _joystick, _slots]:
@@ -159,7 +162,8 @@ func arrange(inset: Vector2) -> void:
 	_view.size = Vector2(size.x - left.x, size.y)
 	_slots.size = size
 	for b: String in _buttons:
-		_buttons[b].position = centre(b) - _buttons[b].size * 0.5
+		_buttons[b].size = _room(b) # again: a window without height or width takes it away
+		_buttons[b].position = centre(b) - _room(b) * 0.5
 	_redraw()
 
 func show_pad(on: bool) -> void:
